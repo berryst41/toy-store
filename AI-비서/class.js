@@ -80,7 +80,7 @@ function progParse(txt) {
     return { ...o, d: '' };
   }).filter(o => o.c || o.u);
 }
-const progs = () => cls('prog').sort((a, b) => subjList().indexOf(a.subj) - subjList().indexOf(b.subj));
+const progs = () => cls('prog').filter(x => !x.arch).sort((a, b) => subjList().indexOf(a.subj) - subjList().indexOf(b.subj));
 function progToday(d) { // 오늘 시간표 과목마다 나갈 진도 (오늘 한 것 + 다음 것)
   const tt = ttFor(d), cnt = {}, out = [];
   tt.forEach(s => { if (s) cnt[subjNorm(s)] = (cnt[subjNorm(s)] || 0) + 1; });
@@ -120,7 +120,7 @@ const nowSem = () => `${curAY()}-${semOf()}`;
 const semLabel = k => { const [y, s] = k.split('-'); return `${y}학년도 ${s}학기`; };
 const evals = (sem = evSem || nowSem()) => cls('eval').filter(x => evSemKey(x) === sem);
 function evStat(x) {
-  const r = roster(), vals = r.map(s => x.res?.[s.no]).filter(v => v !== undefined && v !== '');
+  const r = rosterFor(curAY(x.date)), vals = r.map(s => x.res?.[s.no]).filter(v => v !== undefined && v !== '');
   if (!SCALES[x.scale]) { const n = vals.map(Number).filter(v => !isNaN(v)); return `${vals.length}/${r.length}명${n.length ? ` · 평균 ${Math.round(n.reduce((a, b) => a + b, 0) / n.length * 10) / 10}` : ''}`; }
   return `${vals.length}/${r.length}명 · ${SCALES[x.scale].map(v => `${v} ${vals.filter(z => z === v).length}`).join(' · ')}`;
 }
@@ -144,7 +144,7 @@ function cEval() {
   return h;
 }
 function evDetail(x) {
-  const r = roster(), sc = SCALES[x.scale];
+  const r = rosterFor(curAY(x.date)), sc = SCALES[x.scale];
   return `<div class="bar"><button class="g" data-xev="back">← 목록</button>${sc ? `<button class="g" data-xev="fill">빈 칸 모두 '${sc[0]}'</button>` : ''}<button class="g" data-xev="csv">⬇️ 엑셀</button><button class="g" data-xev="print">🖨️</button><button class="g" data-xev="del">🗑️</button></div>
   <div class="row2"><input class="fld" id="evES" value="${esc(x.subj)}" list="evSL2" style="max-width:110px">${subjDL('evSL2')}<select class="fld" id="evEK" style="max-width:120px">${EKINDS.map(k => `<option ${x.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select><input class="fld" type="date" id="evED" value="${esc(x.date)}" style="max-width:160px"></div>
   <input class="fld" id="evET" value="${esc(x.title || '')}" placeholder="평가 이름" style="font-weight:700">
@@ -153,7 +153,7 @@ function evDetail(x) {
   <p class="hint">메모는 📝 과목별 종합의견 초안을 쓸 때 근거로 써요.</p>`;
 }
 function evStudents() {
-  const r = roster(), l = evals().filter(y => !evSubj || y.subj === evSubj).sort((a, b) => a.subj.localeCompare(b.subj) || (a.date || '').localeCompare(b.date || ''));
+  const r = rosterFor(+(evSem || nowSem()).split('-')[0]), l = evals().filter(y => !evSubj || y.subj === evSubj).sort((a, b) => a.subj.localeCompare(b.subj) || (a.date || '').localeCompare(b.date || ''));
   if (!l.length) return '<div class="box"><div class="none">이번 학기 평가가 없어요</div></div>';
   const subs = [...new Set(evals().map(y => y.subj))];
   return `<div class="sub" style="flex-wrap:wrap"><button class="chip ${!evSubj ? 'on' : ''}" data-xevs="">전체</button>${subs.map(s => `<button class="chip ${evSubj === s ? 'on' : ''}" data-xevs="${esc(s)}">${esc(s)}</button>`).join('')}<button class="chip" data-xev="stucsv">⬇️ 엑셀</button></div>
@@ -165,7 +165,7 @@ function evOpinions() {
   if (!evSubj || !subs.includes(evSubj)) evSubj = subs[0] || '';
   let h = `<div class="sub" style="flex-wrap:wrap">${subs.map(s => `<button class="chip ${evSubj === s ? 'on' : ''}" data-xevs="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
   if (!evSubj) return h + '<div class="box"><div class="none">이번 학기 평가를 먼저 넣으면 과목이 생겨요</div></div>';
-  const o = CL(opId(sem, evSubj)) || {}, l = evals().filter(y => y.subj === evSubj), r = roster(), empty = r.filter(s => !o.text?.[s.no]).length;
+  const o = CL(opId(sem, evSubj)) || {}, l = evals().filter(y => y.subj === evSubj), r = rosterFor(+(evSem || nowSem()).split('-')[0]), empty = r.filter(s => !o.text?.[s.no]).length;
   h += `<div class="hint">평가 결과와 메모를 바탕으로 ✨ 초안을 써 줘요. 이름은 AI에게 보내지 않아요. 초안은 꼭 읽고 고쳐 주세요. 나이스엔 복사해서 붙여넣어요.</div>
   <div class="bar"><button class="p" data-xop="allai">✨ 빈 칸 모두 초안 (${empty}명 · AI ${empty}번)</button><button class="g" data-xop="copy">📋 모두 복사</button><button class="g" data-xop="csv">⬇️ 엑셀</button></div>${needRoster()}`;
   h += r.map(s => { const res = l.map(y => `${y.title || y.kind} ${y.res?.[s.no] ?? '-'}`).join(' · '), t = o.text?.[s.no] || ''; return `<div class="card"><div class="meta"><b style="color:var(--text)">${s.no}. ${esc(s.name)}</b> · ${esc(res) || '평가 없음'}</div><textarea class="fld" data-xopt="${s.no}" rows="3" placeholder="${esc(evSubj)} 종합의견">${esc(t)}</textarea><div class="row2" style="justify-content:space-between"><small class="hint" data-xopn="${s.no}">${t.length}자</small><span><button class="chip" data-xopai="${s.no}">✨ 초안</button> <button class="chip" data-xopc="${s.no}">📋</button></span></div></div>`; }).join('');
@@ -275,6 +275,52 @@ function cPw() {
   <p class="hint">🔐 잠금 비밀번호 없이 바로 열려요. 서버·백업 파일에는 섞은 글자로만 올라가고 AI에게는 보내지 않아요. 앱 로그인과 폰·PC 화면 잠금이 자물쇠 역할을 하니 꼭 걸어 두세요. 은행·공인인증서 비밀번호는 넣지 않는 걸 권해요.</p>`;
 }
 
+/* ============ 📑 생기부 점검 (v0.30) — 학생마다 빈 곳 찾기 ============ */
+let sgSem = '';
+function sgData(sem) {
+  const ay = +sem.split('-')[0], r = rosterFor(ay), evs = evals(sem);
+  const subs = [...new Set([...evs.map(x => x.subj), ...cls('op').filter(o => `${o.ay}-${o.sem}` === sem).map(o => o.subj)])].sort((a, b) => subjList().indexOf(a) - subjList().indexOf(b) || a.localeCompare(b));
+  const recs = S.cls.filter(y => y.t === 'counsel' && y.date && curAY(y.date) === ay && rkOf(y) === '관찰·누가기록');
+  const rows = r.map(s => {
+    const no = String(s.no), obs = recs.filter(y => String(y.no) === no).length, beh = (behOf(no, ay)?.text || '').trim().length;
+    const op = subs.map(sj => (CL(opId(sem, sj))?.text?.[no] || '').trim().length), evMiss = evs.filter(x => (x.res?.[no] ?? '') === '');
+    return { s, obs, beh, op, evMiss, holes: (obs ? 0 : 1) + (beh ? 0 : 1) + op.filter(n => !n).length + (evMiss.length ? 1 : 0) };
+  });
+  return { ay, r, subs, rows, evs };
+}
+function cSgb() {
+  const sems = [...new Set([nowSem(), ...cls('eval').map(evSemKey), ...cls('op').map(o => `${o.ay}-${o.sem}`)])].sort().reverse();
+  const sem = sgSem || nowSem(), D = sgData(sem);
+  let h = `<div class="row2"><select class="fld" id="sgSem" style="max-width:190px">${sems.map(s => `<option value="${s}" ${s === sem ? 'selected' : ''}>${s.split('-')[0]}학년도 ${s.split('-')[1]}학기</option>`).join('')}</select><button class="g" data-xsg="csv" style="padding:8px 12px">⬇️ 엑셀</button><button class="g" data-xsg="print" style="padding:8px 12px">🖨️ 인쇄</button></div>`;
+  if (!D.r.length) return h + needRoster();
+  const bad = D.rows.filter(x => x.holes).length, red = '<span style="color:#e03131;font-weight:700">빈칸</span>';
+  h += `<div class="hint" style="line-height:1.6">${bad ? `⚠️ 빈 곳이 있는 학생 <b>${bad}명</b> / ${D.r.length}명` : '모든 학생 다 채웠어요 👍'} · 숫자는 글자 수(👀 누가기록은 개수, 📊는 결과 안 적은 평가 수) · 줄을 누르면 그 학생 기록으로 가요<br>${D.subs.length ? '' : '📊 이 학기 평가·과목별 종합의견이 아직 없어서 과목 칸은 없어요. '}행동특성 및 종합의견은 학년도에 하나예요.</div>`;
+  h += `<div style="overflow-x:auto"><table class="tt" style="min-width:${330 + D.subs.length * 70}px"><thead><tr><th style="width:110px">학생</th><th>👀 누가기록</th><th>🧒 행발</th>${D.subs.map(sj => `<th>📝 ${esc(sj)}</th>`).join('')}<th>📊 평가</th></tr></thead><tbody>
+  ${D.rows.map(x => `<tr data-xsggo="${x.s.no}" style="cursor:pointer;${x.holes ? '' : 'opacity:.55'}"><td style="text-align:left">${x.s.no}. ${esc(x.s.name)}</td><td>${x.obs || red}</td><td>${x.beh ? x.beh + '자' : red}</td>${x.op.map(n => `<td>${n ? n + '자' : red}</td>`).join('')}<td>${D.evs.length ? (x.evMiss.length ? `<span style="color:#e03131;font-weight:700" title="${esc(x.evMiss.map(e => e.subj + ' ' + (e.title || e.kind)).join(', '))}">${x.evMiss.length}개 안 적음</span>` : '✓') : '-'}</td></tr>`).join('')}</tbody></table></div>`;
+  return h;
+}
+
+/* ============ 📨 쿨메신저 → 📮 제출 확인표 (v0.30) ============ */
+const CK_RE = /동의서|회신|신청서|제출|조사서|설문|확인서|가정통신|참가비|희망서|서약서|안내장/;
+const ckOfCool = id => cls('chk').find(c => c.cool === id);
+window.ckCoolBtn = (id, text) => {
+  if (!isSchool() || !roster().length || !CK_RE.test(text || '')) return '';
+  const ex = ckOfCool(id);
+  return `<button class="chip" data-cool-ck="${esc(id)}" title="낸 학생을 체크하는 제출 확인표" style="flex:none;align-self:center">📮 ${ex ? `${ckGot(ex)}/${roster().length}` : '걷기'}</button>`;
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cool-ck]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const id = b.dataset.coolCk, c = (typeof C !== 'undefined' ? C : []).find(z => z.id === id);
+  let x = ckOfCool(id);
+  if (!x) {
+    const title = String(c?.text || '쿨메신저에서 온 것').replace(/\s+/g, ' ').trim().slice(0, 40);
+    x = { id: uid('ck'), t: 'chk', title, due: c?.due || '', made: today(), got: {}, closed: false, cool: id }; put('class', x);
+    toast('📮 제출 확인표를 만들었어요 — 낸 학생을 눌러 주세요', 3500);
+  }
+  ckOpen = x.id; clsTab = 'chk'; ls.set('clsTab', clsTab); goPage('pClass');
+}, true);
+
 /* ============ ☀️ 오늘 화면 · 🤖 AI가 아는 것 ============ */
 function clsToday(d) {
   let h = '';
@@ -298,7 +344,7 @@ function clsPrompt() { // 학생 이름·비밀번호는 넣지 않아요
 }
 
 /* ============ 누르기·고치기 ============ */
-Object.assign(CFN, { chk: cChk, prog: cProg, eval: cEval, res: cRes, bud: cBud, pw: cPw });
+Object.assign(CFN, { chk: cChk, prog: cProg, eval: cEval, sgb: cSgb, res: cRes, bud: cBud, pw: cPw });
 window.cAfter = tab => {
   if (tab !== 'pw') { vtShow.clear(); vtEdit = ''; } // 다른 칸으로 가면 보이던 비밀번호를 다시 가려요
   const x = CL('cls_vault'); if (tab === 'pw' && VK && x && x.iv !== VK.iv) vSync().then(() => cRender()); // 다른 기기에서 바뀐 것
@@ -354,7 +400,7 @@ $('pClass').addEventListener('click', async e => {
   if ((d = g('xevo'))) { evOpen = d.xevo; return cRender(); }
   if ((d = g('xevr'))) { const x = CL(evOpen); if (!x) return; const [no, v] = d.xevr.split(/:(.*)/s); const res = { ...(x.res || {}) }; if (res[no] === v) delete res[no]; else res[no] = v; put('class', { ...x, res }); return cRender(); }
   if ((d = g('xev'))) {
-    const a = d.xev, x = CL(evOpen), r = roster();
+    const a = d.xev, x = CL(evOpen), r = x ? rosterFor(curAY(x.date)) : roster();
     if (a === 'new') { const subj = $('xeS').value.trim(); if (!subj) return toast('과목을 적어 주세요'); const o = { id: uid('ev'), t: 'eval', subj, kind: $('xeK').value, title: $('xeT').value.trim(), date: $('xeD').value || today(), scale: $('xeSc').value, res: {}, note: {} }; put('class', o); evOpen = o.id; evSubj = subj; evSem = evSemKey(o); return cRender(); }
     if (a === 'stucsv') { const l = evals().filter(y => !evSubj || y.subj === evSubj); return csvDown(`평가-${evSubj || '전체'}`, [['번호', '이름', ...l.map(y => `${y.subj} ${y.title || y.kind}`)], ...r.map(s => [s.no, s.name, ...l.map(y => y.res?.[s.no] ?? '')])]); }
     if (a === 'back') { evOpen = ''; return cRender(); }
@@ -365,7 +411,7 @@ $('pClass').addEventListener('click', async e => {
     if (a === 'del') { if (!confirm('이 평가를 지울까요?')) return; remove('class', x.id); evOpen = ''; return cRender(); }
   }
   if ((d = g('xopai')) || (d = g('xop'))) {
-    const sem = evSem || nowSem(), o = CL(opId(sem, evSubj)) || { text: {} }, r = roster();
+    const sem = evSem || nowSem(), o = CL(opId(sem, evSubj)) || { text: {} }, r = rosterFor(+sem.split('-')[0]);
     if (d.xopai) { const b = e.target.closest('button'); b.disabled = true; b.textContent = '✨ 쓰는 중…'; try { await opDraft(d.xopai); } catch (err) { toast('⚠️ ' + err.message, 4000); } return cRender(); }
     if (d.xop === 'copy') return copyText(r.filter(s => o.text?.[s.no]).map(s => `${s.no}. ${s.name}\t${o.text[s.no]}`).join('\n'), '📋 번호·이름·의견을 복사했어요');
     if (d.xop === 'csv') return csvDown(`종합의견-${evSubj}`, [['번호', '이름', `${evSubj} 종합의견`], ...r.map(s => [s.no, s.name, o.text?.[s.no] || ''])]);
@@ -421,6 +467,15 @@ $('pClass').addEventListener('click', async e => {
     if (a === 'print') return printH(`예산 — ${x.name}`, `<p>총액 ${won(x.total)} · 쓴 돈 ${won(bdUsed(x))} · 남은 돈 ${won((+x.total || 0) - bdUsed(x))}</p><table><tr><th>날짜</th><th>품의명</th><th>항목</th><th>단가</th><th>수량</th><th>금액</th></tr>${(x.spends || []).map(s => `<tr><td>${esc(s.date)}</td><td>${esc(s.title)}</td><td>${esc(s.cat || '')}</td><td>${won(s.price)}</td><td>${esc(s.qty || 1)}</td><td>${won((+s.price || 0) * (+s.qty || 1))}</td></tr>`).join('')}</table>`);
     if (a === 'del') { if (!confirm(`"${x.name}" 예산을 지울까요? 지출 기록도 같이 지워져요`)) return; remove('class', x.id); bdOpen = ''; return cRender(); }
   }
+  // 📑 생기부 점검
+  if ((d = g('xsggo'))) { csAY = +(sgSem || nowSem()).split('-')[0]; csF = String(d.xsggo); csView = 'list'; ls.set('csView', 'list'); clsTab = 'counsel'; ls.set('clsTab', clsTab); return cRender(); }
+  if ((d = g('xsg'))) {
+    const sem = sgSem || nowSem(), D = sgData(sem), nm = `생기부점검_${sem.replace('-', '학년도_')}학기`;
+    const head = ['번호', '이름', '누가기록(개)', '행발(자)', ...D.subs.map(s => s + ' 종합의견(자)'), '평가 안 적음'];
+    const rows = D.rows.map(x => [x.s.no, x.s.name, x.obs || '빈칸', x.beh || '빈칸', ...x.op.map(n => n || '빈칸'), x.evMiss.map(e => e.subj + ' ' + (e.title || e.kind)).join(', ')]);
+    if (d.xsg === 'csv') return csvDown(nm, [head, ...rows]);
+    return printH(nm.replace(/_/g, ' '), `<table><tr>${head.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`);
+  }
   // 🔐 비밀번호
   if ((d = g('xvtg')) && 'xvtg' in d) { vtG = d.xvtg; return cRender(); }
   if ((d = g('xvts'))) { vtShow.has(d.xvts) ? vtShow.delete(d.xvts) : vtShow.add(d.xvts); return cRender(); }
@@ -450,6 +505,7 @@ $('pClass').addEventListener('change', e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'ckTitle' && t.value.trim()) ckSave({ title: t.value.trim() });
   else if (t.id === 'ckDue') { ckSave({ due: t.value }); cRender(); }
+  else if (t.id === 'sgSem') { sgSem = t.value; cRender(); }
   else if (t.id === 'evSem') { evSem = t.value; evOpen = ''; cRender(); }
   else if (/^evE[SKDT]$/.test(t.id)) { const x = CL(evOpen); if (x) put('class', { ...x, subj: $('evES').value.trim() || x.subj, kind: $('evEK').value, date: $('evED').value || x.date, title: $('evET').value.trim() }); }
   else if (d.xevn) { const x = CL(evOpen); if (!x) return; const res = { ...(x.res || {}) }; if (t.value === '') delete res[d.xevn]; else res[d.xevn] = t.value; put('class', { ...x, res }); if ($('evStat')) $('evStat').textContent = evStat(CL(evOpen)); }

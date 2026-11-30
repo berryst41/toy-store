@@ -335,6 +335,15 @@ async function buildBrief(uid: string) {
   const nd = st.sdays?.days?.[t];
   if (sch && nd?.t?.some((x: string) => x)) lines.push('📚 ' + (nd.t as string[]).map((x, i) => x ? `${i + 1}.${x}` : '').filter(Boolean).join(' '));
   if (sch && nd?.m?.length) lines.push('🍱 ' + (nd.m as string[]).slice(0, 5).join(', '));
+  // ✅ (v0.30) 오늘 출결: 앱 🏫 학급 → ✅ 출결에 적어 둔 것(체험학습처럼 미리 넣은 것 포함) — 사용자 결정으로 이름까지
+  if (sch) {
+    const { data: cl } = await admin.from('ai_items').select('id,data').eq('user_id', uid).eq('kind', 'class').eq('deleted', false).in('id', ['att_' + t, 'cls_roster']);
+    const att = (cl || []).find((x: any) => x.id === 'att_' + t)?.data, ro = ((cl || []).find((x: any) => x.id === 'cls_roster')?.data?.list || []) as any[];
+    const g: Record<string, string[]> = {};
+    for (const [no, v] of Object.entries((att?.marks || {}) as Record<string, any>)) if (v?.k) (g[v.k] ||= []).push(`${ro.find(s => String(s.no) === no)?.name || no + '번'}${v.why ? '(' + v.why + ')' : ''}`);
+    const ks = ['결석', '지각', '조퇴', '결과'].filter(k => g[k]);
+    if (ks.length) lines.push('✅ 오늘 출결: ' + ks.map(k => `${k} ${g[k].length}명 ${g[k].join(', ')}`).join(' · '));
+  }
   // 할 일: 쉬는 날엔 학교 할 일은 오늘 마감만 (지난 것·내일 것은 학교 가는 날에)
   const mine = (x: any) => sch || x.mode !== 'school';
   const late = todos.filter((x: any) => x.due && x.due < t && mine(x)), dueToday = todos.filter((x: any) => x.due === t), dueTom = todos.filter((x: any) => x.due === tm && (mine(x) || tmSch));

@@ -277,6 +277,26 @@ async function findSchool(q, key) {
 /* ---------- 🏫 학급 탭 (오늘·시간표·명렬표·출결·상담·학급 일지·도구·서류철) ---------- */
 const CL = id => S.cls.find(x => x.id === id);
 const roster = () => (CL('cls_roster')?.list || []);
+// v0.30 🌱 학년도: 명렬표에 ay(학년도)를 붙이고, 새 학년도엔 지난 반을 roster_<학년도>로 보관해요 (기록은 날짜로 학년도를 나눠요)
+function rosterAY() {
+  const x = CL('cls_roster'); if (!x) return curAY();
+  if (x.ay != null) return +x.ay;
+  const last = S.cls.filter(y => /^(att|counsel|log)$/.test(y.t) && y.date).map(y => y.date).sort().pop(); // 옛 명렬표는 마지막 기록 날짜로 짐작
+  const ay = last ? curAY(last) : curAY(); if (x.list?.length) put('class', { ...x, ay }); return ay;
+}
+const rosterFor = ay => +ay === rosterAY() ? roster() : (CL('roster_' + ay)?.list || []);
+const behId = (no, ay = curAY()) => `beh_${ay}_${no}`;
+const behOf = (no, ay = curAY()) => CL(behId(no, ay)) || (b => b && b.ay == null && curAY(ymd(new Date(b.at || Date.now()))) === +ay ? b : null)(CL('beh_' + no)); // 옛 beh_번호도 읽어요
+function rosterArchive() { // 지난 반 보관: 명렬표 → roster_<학년도>, 열린 제출 확인 닫기, 진도표 접기
+  const x = CL('cls_roster'), ay = rosterAY();
+  put('class', { id: 'roster_' + ay, t: 'roster_old', ay, list: x?.list || [], at: Date.now() });
+  for (const c of S.cls.filter(c => c.t === 'chk' && !c.closed)) put('class', { ...c, closed: true });
+  for (const p of S.cls.filter(c => c.t === 'prog' && !c.arch)) put('class', { ...p, arch: ay });
+  put('class', { ...(x || {}), id: 'cls_roster', t: 'roster', ay: curAY(), list: [] });
+  csAY = curAY(); csF = '';
+  return ay;
+}
+const newYearNeed = () => roster().length && rosterAY() < curAY();
 const PERIODS0 = ['09:00-09:40', '09:50-10:30', '10:40-11:20', '11:30-12:10', '13:00-13:40', '13:50-14:30'];
 const ttCfg = () => ({ periods: PERIODS0, week: {}, prefer: 'neis', ...(CL('cls_tt') || {}) });
 function ttFor(d) {
@@ -287,7 +307,7 @@ function ttFor(d) {
 }
 function nowPeriod() { const n = new Date(), hm = pad(n.getHours()) + ':' + pad(n.getMinutes()); return ttCfg().periods.findIndex(p => { const [a, b] = p.split('-'); return a && b && hm >= a && hm <= b; }); }
 let clsTab = ls.get('clsTab', 'today'), clsDay = today();
-const CTABS = [['today', '☀️ 오늘'], ['tt', '📚 시간표'], ['att', '✅ 출결'], ['counsel', '🗣️ 학생 기록'], ['log', '📝 학급 일지'], ['roster', '📋 명렬표'], ['chk', '📮 제출 확인'], ['prog', '📖 진도표'], ['eval', '📊 평가'], ['res', '🧩 수업 자료'], ['bud', '💰 예산'], ['tools', '🎲 교실 도구'], ['files', '📁 서류철'], ['pw', '🔐 비밀번호']];
+const CTABS = [['today', '☀️ 오늘'], ['tt', '📚 시간표'], ['att', '✅ 출결'], ['counsel', '🗣️ 학생 기록'], ['log', '📝 학급 일지'], ['roster', '📋 명렬표'], ['chk', '📮 제출 확인'], ['prog', '📖 진도표'], ['eval', '📊 평가'], ['sgb', '📑 생기부 점검'], ['res', '🧩 수업 자료'], ['bud', '💰 예산'], ['tools', '🎲 교실 도구'], ['files', '📁 서류철'], ['pw', '🔐 비밀번호']];
 const CFN = { today: cToday, tt: cTT, att: cAtt, counsel: cCounsel, log: cLog, roster: cRoster, tools: cTools, files: cFiles }; // class.js(v0.29)가 제출 확인·진도표·평가·수업 자료·예산·비밀번호를 더해요
 function cRender() {
   $('clsSub').innerHTML = CTABS.filter(([k]) => CFN[k]).map(([k, l]) => `<button class="chip ${clsTab === k ? 'on' : ''}" data-ct="${k}">${l}</button>`).join('');
@@ -336,6 +356,7 @@ function cToday() {
   if (!s.code) h += `<div class="banner2">🏫 <b>⚙️ 설정 → 🏫 학교</b>에서 학교를 고르면 시간표·급식·학사일정이 저절로 와요. <button class="chip" data-open-set="1">⚙️ 열기</button></div>`;
   else if ((s.ay || 0) < curAY()) h += `<div class="banner2">🌱 새 학년도예요! ${esc(s.name)} · ${s.grade || '?'}학년 ${esc(s.cls || '?')}반이 맞는지 확인해 주세요. <button class="chip" data-open-set="1">⚙️ 확인</button></div>`;
   if (NC.err?.length && s.code) h += `<div class="hint">⚠️ ${esc(NC.err.join(' / '))}</div>`;
+  if (newYearNeed()) h += `<div class="banner2">🌱 새 학년도예요! 📋 명렬표에서 <b>${rosterAY()}학년도 반을 보관</b>하고 새 반을 넣어 주세요. 지난 기록은 지워지지 않아요. <button class="chip" data-ct-go="roster">명렬표로</button></div>`;
   h += dayNav(d, 'cls');
   h += `<div class="dhead">📚 시간표</div>${ttTable(d)}`;
   const ml = NC.meal?.[d];
@@ -383,15 +404,16 @@ function rosterParse(txt) {
   }).filter(s => s.name);
 }
 function cRoster() {
-  const r = roster();
-  let h = `<div class="hint">엑셀·한글의 <b>학급 명부(비상연락망)</b>를 제목 줄까지 복사해서 📋 붙여넣기에 넣으면 칸 이름을 보고 알아서 나눠요. 표의 칸을 눌러 바로 고쳐도 돼요(저절로 저장). 학생 정보는 내 계정에만 저장되고 AI에게는 보내지 않아요.</div>
+  const r = roster(), olds = S.cls.filter(y => y.t === 'roster_old').sort((a, b) => b.ay - a.ay);
+  let h = (newYearNeed() ? `<div class="card" style="background:#fff9db"><h4>🌱 새 학년도 (${curAY()}학년도)</h4><div class="hint" style="line-height:1.6">지금 명렬표는 <b>${rosterAY()}학년도</b> 반(${r.length}명)이에요. 보관하면:<br>• 명렬표가 비워져서 새 반을 넣을 수 있어요<br>• 지난 반 학생 기록·생기부 점검·평가는 지워지지 않고, 학년도를 골라 다시 볼 수 있어요<br>• 열려 있던 📮 제출 확인은 닫고, 📖 진도표는 접어 둬요</div><div class="bar"><button class="p" data-rost="arch">📦 ${rosterAY()}학년도 반 보관하고 새로 시작</button></div></div>` : '')
+    + (olds.length ? `<div class="hint" style="margin-bottom:6px">📦 보관한 반: ${olds.map(o => `${o.ay}학년도 ${o.list?.length || 0}명 <button class="chip" data-rost-old="${o.ay}">⬇️ 엑셀</button>`).join(' · ')}</div>` : '') + `<div class="hint">엑셀·한글의 <b>학급 명부(비상연락망)</b>를 제목 줄까지 복사해서 📋 붙여넣기에 넣으면 칸 이름을 보고 알아서 나눠요. 표의 칸을 눌러 바로 고쳐도 돼요(저절로 저장). 학생 정보는 내 계정에만 저장되고 AI에게는 보내지 않아요.</div>
   <div class="bar"><button class="g" data-rost="paste">📋 엑셀에서 붙여넣기</button><button class="g" data-rost="add">＋ 학생</button><button class="g" data-rost="print">🖨️ 인쇄</button><button class="g" data-rost="csv">⬇️ 엑셀 받기</button><span class="hint" style="align-self:center">지금 ${r.length}명</span></div>
   <div id="rostPaste" style="display:none"><textarea class="fld" id="rosterT" rows="8" placeholder="엑셀에서 복사한 그대로 붙여넣기 (제목 줄 포함)&#10;제목 줄이 없으면 이 순서로 봐요: ${RF.map(f => f[1]).join(', ')}&#10;이름만 한 줄에 하나씩 적어도 돼요"></textarea>
   <div class="bar"><button class="p" data-rost="pasteok">넣기 (지금 명렬표를 바꿔요)</button><button class="g" data-rost="pastecancel">취소</button></div></div>`;
   h += r.length ? `<div style="overflow-x:auto;border-radius:12px"><table class="tt" style="min-width:${RF.reduce((a, f) => a + f[2], 40)}px"><thead><tr>${RF.map(f => `<th style="width:${f[2]}px">${f[1]}</th>`).join('')}<th style="width:40px"></th></tr></thead><tbody>${r.map((s, i) => `<tr>${RF.map(([c]) => `<td><input data-rf="${i}:${c}" value="${esc(s[c] ?? '')}"${c === 'addr' || c === 'note' ? ' style="text-align:left"' : ''}></td>`).join('')}<td><button class="del" data-rdel="${i}" title="빼기">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="box"><div class="none">아직 명렬표가 없어요. 📋 붙여넣기로 한 번에 넣어요</div></div>';
   return h;
 }
-function saveRoster(list) { put('class', { ...(CL('cls_roster') || {}), id: 'cls_roster', t: 'roster', list }); }
+function saveRoster(list) { put('class', { ...(CL('cls_roster') || {}), id: 'cls_roster', t: 'roster', ay: rosterAY(), list }); }
 function csvDown(name, rows) { // 엑셀에서 한글이 안 깨지게 BOM 붙인 CSV
   const q = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
@@ -442,7 +464,9 @@ const attChips = (v, key) => `${attNeedDoc(v) ? `<button class="chip ${v.doc ? '
 const RK = [['학생상담', '🧒'], ['학부모상담', '👪'], ['관찰·누가기록', '👀']];
 const rkOf = y => y.k || (/학부모/.test(y.who || '') ? '학부모상담' : '학생상담'); // 옛 상담 기록은 대상으로 나눠요
 let csEdit = '', csF = '', csK = ls.get('csK', ''), csView = ls.get('csView', 'list'), csCur = ls.get('csNew', '관찰·누가기록');
-const csRecs = () => S.cls.filter(y => y.t === 'counsel');
+let csAY = curAY(); // 🗣️ 학생 기록은 학년도별로 봐요 (v0.30)
+const csRecs = () => S.cls.filter(y => y.t === 'counsel' && (!y.date || curAY(y.date) === csAY));
+const csYears = () => [...new Set([curAY(), rosterAY(), ...S.cls.filter(y => y.t === 'counsel' && y.date).map(y => curAY(y.date)), ...S.cls.filter(y => y.t === 'roster_old').map(y => +y.ay)])].sort((a, b) => b - a);
 const ymdDot = d => (d || '').replace(/-/g, '.') + '.';
 function csForm(k) { // 고른 종류에 맞게 칸 보이기·안내 바꾸기 (다시 그리지 않아서 적던 글이 남아요)
   const obs = k === '관찰·누가기록';
@@ -454,7 +478,7 @@ function csForm(k) { // 고른 종류에 맞게 칸 보이기·안내 바꾸기 
   if (!obs && $('csWho') && !csEdit) $('csWho').value = k === '학부모상담' ? '학부모' : '학생';
 }
 function cCounsel() {
-  const r = roster(), x = csEdit ? CL(csEdit) || {} : {}, k = csEdit ? (csCur || rkOf(x)) : csCur;
+  const r = rosterFor(csAY), x = csEdit ? CL(csEdit) || {} : {}, k = csEdit ? (csCur || rkOf(x)) : csCur;
   let h = `<div class="card"><h4>${csEdit ? '✏️ 기록 고치기' : '＋ 새 기록'}</h4>
   <div class="sub" style="padding:0;margin:2px 0 0;flex-wrap:wrap">${RK.map(([v, i]) => `<button class="chip ${k === v ? 'on' : ''}" data-csk="${v}">${i} ${v}</button>`).join('')}</div>
   <div class="row2"><input class="fld" type="date" id="csD" value="${esc(x.date || today())}" style="max-width:160px">
@@ -465,7 +489,7 @@ function cCounsel() {
   <textarea class="fld" id="csFollow" rows="2" placeholder="후속 조치 (예: 다음 주 다시 확인)">${esc(x.follow || '')}</textarea>
   <div class="bar"><button class="p" data-cs="save">저장</button><button class="g" data-cs="ai" id="csAiB"></button>${csEdit ? '<button class="g" data-cs="cancel">취소</button>' : ''}</div></div>`;
   // 보기 고르기
-  h += `<div class="sub" style="flex-wrap:wrap;margin-top:6px">${[['list', '📋 기록 목록'], ['stu', '👤 학생별 모아 보기']].map(([v, l]) => `<button class="chip ${csView === v ? 'on' : ''}" data-csv="${v}">${l}</button>`).join('')}</div>`;
+  h += `<div class="sub" style="flex-wrap:wrap;margin-top:6px">${[['list', '📋 기록 목록'], ['stu', '👤 학생별 모아 보기']].map(([v, l]) => `<button class="chip ${csView === v ? 'on' : ''}" data-csv="${v}">${l}</button>`).join('')}${csYears().length > 1 ? `<select class="fld" id="csAYsel" style="max-width:130px;margin:0">${csYears().map(y => `<option value="${y}" ${y === csAY ? 'selected' : ''}>${y}학년도</option>`).join('')}</select>` : ''}</div>`;
   if (csView === 'stu') return h + csByStudent();
   const all = csRecs().filter(y => (!csF || String(y.no) === csF) && (!csK || rkOf(y) === csK)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   h += `<div class="sub" style="flex-wrap:wrap">${[['', '전체'], ...RK.map(([v, i]) => [v, i + ' ' + v])].map(([v, l]) => `<button class="chip ${csK === v ? 'on' : ''}" data-cskf="${v}">${l} ${csRecs().filter(y => (!csF || String(y.no) === csF) && (!v || rkOf(y) === v)).length}</button>`).join('')}</div>`;
@@ -475,7 +499,7 @@ function cCounsel() {
   return h;
 }
 function csByStudent() {
-  const r = roster(), recs = csRecs();
+  const r = rosterFor(csAY), recs = csRecs();
   if (!r.length) return '<div class="banner2">📋 명렬표를 먼저 넣어 주세요. <button class="chip" data-ct-go="roster">명렬표 넣기</button></div>';
   const rows = r.map(s => { const l = recs.filter(y => String(y.no) === String(s.no)); return { s, c: RK.map(([v]) => l.filter(y => rkOf(y) === v).length), last: l.map(y => y.date).sort().pop() || '' }; });
   const none = rows.filter(x => !x.c[2]).length;
@@ -484,14 +508,14 @@ function csByStudent() {
   ${rows.map(x => `<tr data-csgo="${x.s.no}" style="cursor:pointer;${x.c[2] ? '' : 'opacity:.5'}"><td style="text-align:left">${x.s.no}. ${esc(x.s.name)}</td>${x.c.map(n => `<td>${n || '-'}</td>`).join('')}<td style="font-size:12px">${x.last ? esc(x.last.slice(5).replace('-', '/')) : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function csStudentCard(no) {
-  const s = roster().find(z => String(z.no) === no); if (!s) return '';
-  const l = csRecs().filter(y => String(y.no) === no), obs = l.filter(y => rkOf(y) === '관찰·누가기록'), beh = CL('beh_' + no);
+  const s = rosterFor(csAY).find(z => String(z.no) === no); if (!s) return '';
+  const l = csRecs().filter(y => String(y.no) === no), obs = l.filter(y => rkOf(y) === '관찰·누가기록'), beh = behOf(no, csAY);
   return `<div class="card" style="background:var(--soft)"><h4>👤 ${s.no}. ${esc(s.name)}</h4><div class="meta">${RK.map(([v, i]) => `${i} ${v} ${l.filter(y => rkOf(y) === v).length}`).join(' · ')}</div>
   <div class="bar"><button class="g" data-cs="nice">📋 누가기록 복사 (나이스 붙여넣기용)</button><button class="g" data-cs="beh">✨ 행동특성 및 종합의견 초안</button></div>
   ${beh?.text || obs.length ? `<textarea class="fld" id="behT" rows="4" placeholder="✨ 초안을 누르면 관찰·누가기록과 상담 기록을 바탕으로 써 줘요 (이름은 AI에게 보내지 않아요)">${esc(beh?.text || '')}</textarea><div class="hint">${beh?.text ? `${beh.text.length}자 · 고치면 저절로 저장 · ` : ''}나이스엔 직접 붙여넣어요(앱이 나이스에 바로 넣을 수는 없어요)</div>` : ''}</div>`;
 }
 function csMask(t) { // AI에게 보낼 때 우리 반 이름은 '학생'으로 바꿔요
-  let o = String(t || ''); for (const s of roster()) if (s.name && s.name.length >= 2) o = o.split(s.name).join('학생'); return o;
+  let o = String(t || ''); for (const s of [...roster(), ...rosterFor(csAY)]) if (s.name && s.name.length >= 2) o = o.split(s.name).join('학생'); return o;
 }
 let logT = null;
 function cLog() {
@@ -541,13 +565,16 @@ $('pClass').addEventListener('click', async e => {
     if (a === 'pastecancel') { $('rostPaste').style.display = 'none'; return; }
     if (a === 'pasteok') {
       const list = rosterParse($('rosterT').value); if (!list.length) return toast('붙여넣은 내용에서 학생을 못 찾았어요');
-      if (r.length && !confirm(`지금 명렬표(${r.length}명)를 새로 붙여넣은 ${list.length}명으로 바꿀까요?\n(출결·기록은 번호로 이어져요)`)) return;
+      if (newYearNeed()) { if (!confirm(`${rosterAY()}학년도 반(${r.length}명)은 보관하고, 새로 붙여넣은 ${list.length}명을 ${curAY()}학년도 반으로 넣을까요?\n(지난 기록은 지워지지 않아요)`)) return; rosterArchive(); }
+      else if (r.length && !confirm(`지금 명렬표(${r.length}명)를 새로 붙여넣은 ${list.length}명으로 바꿀까요?\n(출결·기록은 번호로 이어져요)`)) return;
       saveRoster(list); toast(`📋 ${list.length}명 넣었어요 — 칸이 맞는지 한 번 봐 주세요`, 4000); return cRender();
     }
+    if (a === 'arch') { if (!confirm(`${rosterAY()}학년도 반(${r.length}명)을 보관하고 명렬표를 비울까요?\n지난 기록은 지워지지 않아요`)) return; const ay = rosterArchive(); toast(`📦 ${ay}학년도 반을 보관했어요 — 새 반을 넣어 주세요`, 4000); return cRender(); }
     if (a === 'add') { const no = Math.max(0, ...r.map(s => +s.no || 0)) + 1; saveRoster([...r, { no, name: '새 학생' }]); cRender(); const i = document.querySelector(`[data-rf="${r.length}:name"]`); i?.focus(); i?.select(); return; }
     if (a === 'csv') return csvDown('명렬표', [RF.map(f => f[1]), ...r.map(s => RF.map(([c]) => s[c] ?? ''))]);
     if (a === 'print') { const cs = RF.filter(([c]) => r.some(s => s[c])); return printH('학생 명렬표', `<table><tr>${cs.map(f => `<th>${f[1]}</th>`).join('')}</tr>${r.map(s => `<tr>${cs.map(([c]) => `<td>${esc(s[c] ?? '')}</td>`).join('')}</tr>`).join('')}</table>`); }
   }
+  if ((d = g('rostOld'))) { const o = CL('roster_' + d.rostOld); if (o) csvDown(`명렬표_${o.ay}학년도`, [RF.map(f => f[1]), ...(o.list || []).map(s => RF.map(([c]) => s[c] ?? ''))]); return; }
   if ((d = g('rdel'))) { const r = roster(), s = r[+d.rdel]; if (s && confirm(`${s.no}. ${s.name} 학생을 명렬표에서 뺄까요?`)) { saveRoster(r.filter((_, i) => i !== +d.rdel)); cRender(); } return; }
   if ((d = g('att'))) { const [no, k] = d.att.split(':'); const cur = CL('att_' + clsDay)?.marks?.[no]?.k; attSave(no, { k: cur === k ? '' : k, why: cur === k ? '' : (CL('att_' + clsDay)?.marks?.[no]?.why || '질병') }); return cRender(); }
   if ((d = g('attx'))) { const [day, no, f] = d.attx.split('|'), v = CL('att_' + day)?.marks?.[no]; if (v) { attSave(no, { [f]: !v[f] }, day); cRender(); } return; }
@@ -570,7 +597,7 @@ $('pClass').addEventListener('click', async e => {
     if (a === 'cancel') { csEdit = ''; csCur = ls.get('csNew', '관찰·누가기록'); return cRender(); }
     const list = () => csRecs().filter(y => (!csF || String(y.no) === csF) && (!csK || rkOf(y) === csK)).sort((x, y) => (x.date || '').localeCompare(y.date || ''));
     if (a === 'print') { const l = list(); return printH(csK || '학생 기록', `<table><tr><th style="width:90px">날짜</th><th style="width:90px">학생</th><th style="width:80px">종류</th><th>내용</th><th style="width:20%">후속 조치</th></tr>${l.map(y => `<tr><td>${esc(y.date)}<br>${esc(y.how || '')}</td><td>${esc(y.name || '')}<br>${esc(y.who || '')}</td><td>${esc(rkOf(y))}</td><td class="pre">${esc(y.text || '')}</td><td class="pre">${esc(y.follow || '')}</td></tr>`).join('')}</table>`); }
-    if (a === 'csv') { const r = roster(); return csvDown(csK || '학생기록', [['번호', '이름', '날짜', '종류', '대상', '방법', '내용', '후속 조치'], ...list().map(y => [y.no === 'etc' ? '' : y.no, y.name || r.find(s => String(s.no) === String(y.no))?.name || '', y.date, rkOf(y), y.who || '', y.how || '', y.text || '', y.follow || ''])]); }
+    if (a === 'csv') { const r = rosterFor(csAY); return csvDown(csK || '학생기록', [['번호', '이름', '날짜', '종류', '대상', '방법', '내용', '후속 조치'], ...list().map(y => [y.no === 'etc' ? '' : y.no, y.name || r.find(s => String(s.no) === String(y.no))?.name || '', y.date, rkOf(y), y.who || '', y.how || '', y.text || '', y.follow || ''])]); }
     if (a === 'nice') { const l = csRecs().filter(y => String(y.no) === csF && rkOf(y) === '관찰·누가기록').sort((x, y) => (x.date || '').localeCompare(y.date || '')); if (!l.length) return toast('이 학생의 관찰·누가기록이 없어요'); return copyText(l.map(y => `${ymdDot(y.date)} ${String(y.text || '').replace(/\s*\n\s*/g, ' ')}`).join('\n'), `📋 ${l.length}개를 복사했어요 — 나이스 칸에 붙여넣어요`); }
     if (a === 'beh') {
       const l = csRecs().filter(y => String(y.no) === csF).sort((x, y) => (x.date || '').localeCompare(y.date || ''));
@@ -579,7 +606,7 @@ $('pClass').addEventListener('click', async e => {
       try {
         const r = await gemini([{ role: 'user', parts: [{ text: l.map(y => `[${rkOf(y)} ${y.date}] ${csMask(y.text)}`).join('\n') }] }], { system: '너는 초등학교 교사의 학교생활기록부 "행동특성 및 종합의견" 초안 도우미야. 받은 관찰·누가기록과 상담 기록에 있는 사실만 근거로, 학생의 강점과 성장 모습 중심으로 써. 이름은 쓰지 말고, 문장 끝은 ~함/~임/~보임 같은 생활기록부 문체로. 가정사·건강·성적 같은 민감한 내용과 부정적 낙인은 빼고, 고칠 점은 성장 가능성으로 표현해. 없는 내용은 지어내지 마. 3~6문장, 500자 안. JSON {text}로만 답해.', schema: { type: 'OBJECT', properties: { text: { type: 'STRING' } }, required: ['text'] }, temp: 0.4 });
         const txt = (r.text || r.reply || '').trim();
-        if (txt) { put('class', { id: 'beh_' + csF, t: 'beh', no: csF, text: txt, at: Date.now() }); toast('✨ 초안을 썼어요 — 꼭 읽고 고쳐 주세요', 4000); }
+        if (txt) { put('class', { id: behId(csF, csAY), t: 'beh', no: csF, ay: csAY, text: txt, at: Date.now() }); toast('✨ 초안을 썼어요 — 꼭 읽고 고쳐 주세요', 4000); }
       } catch (err) { toast('⚠️ ' + err.message, 4000); }
       return cRender();
     }
@@ -620,11 +647,12 @@ $('pClass').addEventListener('change', e => {
   else if (t.dataset.attw) attSave(t.dataset.attw, { why: t.value });
   else if (t.dataset.attm) attSave(t.dataset.attm, { memo: t.value.trim() });
   else if (t.id === 'csFilter') { csF = t.value; cRender(); }
+  else if (t.id === 'csAYsel') { csAY = +t.value; csF = ''; csEdit = ''; cRender(); }
   else if (t.dataset.rf) { const [i, c] = t.dataset.rf.split(':'), r = roster().map(s => ({ ...s })); if (!r[+i]) return; r[+i][c] = c === 'no' ? (+t.value || t.value) : t.value.trim(); saveRoster(r); }
 });
 let behT = null;
 $('pClass').addEventListener('input', e => {
-  if (e.target.id === 'behT') { clearTimeout(behT); const no = csF, v = e.target.value; behT = setTimeout(() => put('class', { ...(CL('beh_' + no) || {}), id: 'beh_' + no, t: 'beh', no, text: v }), 700); return; }
+  if (e.target.id === 'behT') { clearTimeout(behT); const no = csF, v = e.target.value, ay = csAY; behT = setTimeout(() => put('class', { ...(behOf(no, ay) || {}), id: behId(no, ay), t: 'beh', no, ay, text: v, at: Date.now() }), 700); return; }
   if (e.target.id !== 'logT') return;
   clearTimeout(logT); const day = clsDay, v = e.target.value;
   logT = setTimeout(() => { put('class', { ...(CL('log_' + day) || {}), id: 'log_' + day, t: 'log', date: day, text: v }); if ($('logSaved')) $('logSaved').textContent = '저장됨 ✔️'; }, 700);
