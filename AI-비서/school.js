@@ -1,6 +1,7 @@
 /* 🏫 학교 모드 기능 (v0.26~) — index.html 다음에 읽혀요.
    index.html의 전역(S, put, remove, ls, $, esc, toast, gemini, gcall, G, owner, isSchool, allEvents, coolOpen, renderPlan, renderTodo, pushProfile, openSet, md …)을 그대로 써요.
-   저장: S.notes(kind 'note' = 📝 노트·회의록·일기), S.cls(kind 'class' = 🏫 학급: t='roster'|'att'|'counsel'|'log'|'tt'|'file')
+   저장: S.notes(kind 'note' = 📝 노트·회의록·일기), S.cls(kind 'class' = 🏫 학급: t='roster'|'att'|'counsel'(k=학생상담|학부모상담|관찰·누가기록)|'beh'|'log'|'tt'|'file'
+         + class.js(v0.29): 'chk' 제출 확인 | 'prog' 진도표 | 'eval' 평가 | 'op' 종합의견 | 'res' 수업 자료 | 'bud' 예산 | 'vault' 🔐 비밀번호(잠근 것만))
    나이스: 교육정보 개방 포털(open.neis.go.kr, CORS 열림) — 학교 설정은 ls 'school' + ai_profile.settings.school(폰·PC 같이), 받아 온 것은 ls 'neisC'(하루 한 번) */
 
 /* ---------- 모양 ---------- */
@@ -50,9 +51,6 @@ textarea.fld{line-height:1.6;resize:vertical}
 .bign{font-size:min(16vw,30vh);font-weight:800;text-align:center;line-height:1.1;word-break:keep-all}
 #tool.flash{animation:fl 0.5s 6 alternate}@keyframes fl{to{background:#c92a2a}}
 .seats{display:grid;gap:8px;width:100%;max-width:1100px}.seats div{background:#2b2f38;border-radius:10px;padding:14px 4px;text-align:center;font-size:clamp(14px,2.6vw,26px);font-weight:700}
-.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;width:100%;max-width:1200px}
-.team{background:#2b2f38;border-radius:14px;padding:12px;text-align:center}.team input{width:100%;text-align:center;font-weight:700}
-.team .sc{font-size:min(16vw,120px);font-weight:800;margin:6px 0}
 .brk{display:flex;gap:16px;overflow:auto;width:100%;align-items:stretch}.brk .rd{display:flex;flex-direction:column;justify-content:space-around;gap:10px;min-width:140px}
 .brk .m{background:#2b2f38;border-radius:10px;overflow:hidden}.brk .m div{padding:8px 10px;cursor:pointer;border-bottom:1px solid #15171c;font-size:16px}
 .brk .m div.w{background:var(--main)}.brk .m div.l{opacity:.4}
@@ -289,12 +287,16 @@ function ttFor(d) {
 }
 function nowPeriod() { const n = new Date(), hm = pad(n.getHours()) + ':' + pad(n.getMinutes()); return ttCfg().periods.findIndex(p => { const [a, b] = p.split('-'); return a && b && hm >= a && hm <= b; }); }
 let clsTab = ls.get('clsTab', 'today'), clsDay = today();
-const CTABS = [['today', '☀️ 오늘'], ['tt', '📚 시간표'], ['att', '✅ 출결'], ['counsel', '🗣️ 상담'], ['log', '📝 학급 일지'], ['roster', '📋 명렬표'], ['tools', '🎲 교실 도구'], ['files', '📁 서류철']];
+const CTABS = [['today', '☀️ 오늘'], ['tt', '📚 시간표'], ['att', '✅ 출결'], ['counsel', '🗣️ 학생 기록'], ['log', '📝 학급 일지'], ['roster', '📋 명렬표'], ['chk', '📮 제출 확인'], ['prog', '📖 진도표'], ['eval', '📊 평가'], ['res', '🧩 수업 자료'], ['bud', '💰 예산'], ['tools', '🎲 교실 도구'], ['files', '📁 서류철'], ['pw', '🔐 비밀번호']];
+const CFN = { today: cToday, tt: cTT, att: cAtt, counsel: cCounsel, log: cLog, roster: cRoster, tools: cTools, files: cFiles }; // class.js(v0.29)가 제출 확인·진도표·평가·수업 자료·예산·비밀번호를 더해요
 function cRender() {
-  $('clsSub').innerHTML = CTABS.map(([k, l]) => `<button class="chip ${clsTab === k ? 'on' : ''}" data-ct="${k}">${l}</button>`).join('');
-  const f = { today: cToday, tt: cTT, att: cAtt, counsel: cCounsel, log: cLog, roster: cRoster, tools: cTools, files: cFiles }[clsTab] || cToday;
+  $('clsSub').innerHTML = CTABS.filter(([k]) => CFN[k]).map(([k, l]) => `<button class="chip ${clsTab === k ? 'on' : ''}" data-ct="${k}">${l}</button>`).join('');
+  const f = CFN[clsTab] || cToday;
   $('clsBody').innerHTML = f();
   if (clsTab === 'files') cFilesAfter();
+  if (clsTab === 'counsel' && $('csText')) csForm(csCur);
+  window.cAfter?.(clsTab);
+  const on = $('clsSub').querySelector('.on'); if (on) $('clsSub').scrollLeft = Math.max(0, on.offsetLeft - 40);
 }
 $('clsSub').onclick = e => { const b = e.target.closest('[data-ct]'); if (b) { clsTab = b.dataset.ct; ls.set('clsTab', clsTab); cRender(); } };
 const dayNav = (d, k) => `<div class="calhead"><button data-dnav="${k}:-1">‹</button><b style="font-size:15px">${dLabel(d)}</b><button data-dnav="${k}:0" style="font-size:13px">오늘</button><button data-dnav="${k}:1">›</button></div>`;
@@ -319,6 +321,7 @@ function cToday() {
   h += `<div class="dhead">🍚 급식</div><div class="box"><div style="padding:8px 0;line-height:1.7">${ml ? ml.map(esc).join(' · ') : '<span class="none" style="padding:0">' + (s.code ? '급식 정보가 없어요' : '학교를 고르면 보여요') + '</span>'}</div></div>`;
   const att = attSummary(d);
   h += `<div class="dhead">✅ 출결</div><div class="box"><div style="padding:8px 0">${att || (roster().length ? '모두 출석 (적은 것 없음)' : '📋 명렬표를 먼저 넣어 주세요')} <button class="chip" data-ct-go="att" style="margin-left:6px">출결 적기</button></div></div>`;
+  if (window.clsToday) h += clsToday(d); // 📖 오늘 진도 · 📮 아직 다 안 걷힌 것 (class.js)
   const up = neisEvents().filter(e => e.date >= d && e.date <= addDays(d, 21));
   h += `<div class="dhead">🏫 다가오는 학사일정 <small style="font-weight:400">3주</small></div><div class="box">${up.length ? up.map(e => `<div class="row"><span class="when">${esc(dLabel(e.date))}</span><div class="t"><div style="${e.off ? 'color:#e03131' : ''}">${esc(e.title)}</div></div></div>`).join('') : '<div class="none">없어요</div>'}</div>`;
   h += `<div class="bar" style="margin-top:12px"><button class="g" data-tool="timer">⏱️ 타이머</button><button class="g" data-tool="draw">🎲 뽑기</button><button class="g" data-ct-go="log">📝 오늘 학급 일지</button></div>`;
@@ -335,12 +338,46 @@ function cTT() {
   return h;
 }
 function saveTT(fn) { const c = ttCfg(); const n = { id: 'cls_tt', t: 'tt', periods: [...c.periods], week: JSON.parse(JSON.stringify(c.week || {})), prefer: c.prefer }; fn(n); put('class', n); }
+// 📋 명렬표 칸 (v0.29: 노션 교무수첩처럼 명부 칸을 다 담아요. 전화 걸기 링크는 넣지 않음 — 사용자 결정)
+const RF = [['no', '번호', 50], ['name', '이름', 80], ['sex', '성별', 50], ['birth', '생년월일', 104], ['addr', '주소', 220], ['p1', '주양육자', 84], ['p1t', '연락처(주)', 122], ['p2', '부양육자', 84], ['p2t', '연락처(부)', 122], ['stel', '학생 연락처', 122], ['sib', '형제자매', 110], ['first', '맏이', 50], ['note', '특이사항', 220]];
+const RMAP = [[/학생.*(연락|전화|휴대)|본인.*(연락|전화|휴대)/, 'stel'], [/(연락|전화|휴대).*[(（]\s*부\s*[)）]|^부.*(연락처|전화)|보호자\s*2.*(연락|전화)/, 'p2t'], [/연락|전화|휴대/, 'p1t'],
+  [/부양육|보호자\s*2|^부$|아버지/, 'p2'], [/주양육|보호자|^모$|어머니|학부모/, 'p1'], [/^(번호|번|no\.?)$/i, 'no'], [/이름|성명/, 'name'], [/성별/, 'sex'], [/생년|생일/, 'birth'], [/주소/, 'addr'], [/형제|자매/, 'sib'], [/맏이/, 'first'], [/특이|비고|메모|참고/, 'note']];
+function rosterParse(txt) {
+  let rows = txt.split(/\r?\n/).map(l => l.split('\t').map(x => x.trim())).filter(r => r.some(Boolean));
+  if (!rows.length) return [];
+  let cols = null;
+  const hk = rows[0].map(h => { const m = RMAP.find(([re]) => re.test(h.replace(/\s+/g, ' '))); return m ? m[1] : ''; });
+  if (hk.includes('name') && hk.filter(Boolean).length >= 2) { // 제목 줄이 있어요 → 칸 이름으로 나눠요
+    const used = new Set(); cols = hk.map(k => { if (!k) return ''; if (used.has(k)) { k = /t$/.test(k) ? ['p1t', 'p2t', 'stel'].find(x => !used.has(x)) || '' : ''; } if (k) used.add(k); return k; });
+    rows.shift();
+  }
+  let k = 0;
+  return rows.map(r => {
+    const s = {};
+    if (cols) cols.forEach((c, i) => { if (c && r[i]) s[c] = r[i]; });
+    else if (r.length === 1) { const m = r[0].match(/^(\d+)[\s.,)번]*\s*(.+)$/); if (m) { s.no = m[1]; s.name = m[2]; } else s.name = r[0]; }
+    else if (/^\d+$/.test(r[0])) RF.forEach(([c], i) => { if (r[i]) s[c] = r[i]; });
+    else RF.slice(1).forEach(([c], i) => { if (r[i]) s[c] = r[i]; });
+    k = /^\d+$/.test(String(s.no || '')) ? +s.no : k + 1; s.no = k;
+    return s;
+  }).filter(s => s.name);
+}
 function cRoster() {
   const r = roster();
-  return `<div class="hint">한 줄에 한 명씩 "번호 이름" (엑셀에서 두 칸을 복사해 붙여도 돼요). 번호 없이 이름만 적으면 차례로 번호를 붙여요. 학생 이름은 내 계정에만 저장돼요.</div>
-  <textarea class="fld" id="rosterT" rows="12" placeholder="1 김하늘&#10;2 이바다&#10;3 박나래">${esc(r.map(s => `${s.no} ${s.name}`).join('\n'))}</textarea>
-  <div class="bar"><button class="p" data-rost="save">저장</button><span class="hint" style="align-self:center">지금 ${r.length}명</span></div>`;
+  let h = `<div class="hint">엑셀·한글의 <b>학급 명부(비상연락망)</b>를 제목 줄까지 복사해서 📋 붙여넣기에 넣으면 칸 이름을 보고 알아서 나눠요. 표의 칸을 눌러 바로 고쳐도 돼요(저절로 저장). 학생 정보는 내 계정에만 저장되고 AI에게는 보내지 않아요.</div>
+  <div class="bar"><button class="g" data-rost="paste">📋 엑셀에서 붙여넣기</button><button class="g" data-rost="add">＋ 학생</button><button class="g" data-rost="print">🖨️ 인쇄</button><button class="g" data-rost="csv">⬇️ 엑셀 받기</button><span class="hint" style="align-self:center">지금 ${r.length}명</span></div>
+  <div id="rostPaste" style="display:none"><textarea class="fld" id="rosterT" rows="8" placeholder="엑셀에서 복사한 그대로 붙여넣기 (제목 줄 포함)&#10;제목 줄이 없으면 이 순서로 봐요: ${RF.map(f => f[1]).join(', ')}&#10;이름만 한 줄에 하나씩 적어도 돼요"></textarea>
+  <div class="bar"><button class="p" data-rost="pasteok">넣기 (지금 명렬표를 바꿔요)</button><button class="g" data-rost="pastecancel">취소</button></div></div>`;
+  h += r.length ? `<div style="overflow-x:auto;border-radius:12px"><table class="tt" style="min-width:${RF.reduce((a, f) => a + f[2], 40)}px"><thead><tr>${RF.map(f => `<th style="width:${f[2]}px">${f[1]}</th>`).join('')}<th style="width:40px"></th></tr></thead><tbody>${r.map((s, i) => `<tr>${RF.map(([c]) => `<td><input data-rf="${i}:${c}" value="${esc(s[c] ?? '')}"${c === 'addr' || c === 'note' ? ' style="text-align:left"' : ''}></td>`).join('')}<td><button class="del" data-rdel="${i}" title="빼기">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="box"><div class="none">아직 명렬표가 없어요. 📋 붙여넣기로 한 번에 넣어요</div></div>';
+  return h;
 }
+function saveRoster(list) { put('class', { ...(CL('cls_roster') || {}), id: 'cls_roster', t: 'roster', list }); }
+function csvDown(name, rows) { // 엑셀에서 한글이 안 깨지게 BOM 붙인 CSV
+  const q = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = name + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function copyText(t, msg = '📋 복사했어요') { try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { prompt('아래 글을 복사해 주세요 (Ctrl+C)', t); } }
 const ATT_K = ['결석', '지각', '조퇴', '결과'], ATT_WHY = ['질병', '미인정', '기타', '출석인정'];
 function cAtt() {
   const r = roster(), a = CL('att_' + clsDay) || { marks: {} };
@@ -365,21 +402,60 @@ function attSave(no, patch) {
   if (!marks[no].k) delete marks[no];
   put('class', { ...a, marks });
 }
-let csEdit = '', csF = '';
+// 🗣️ 학생 기록 (v0.29): 학생상담 · 학부모상담 · 👀 관찰·누가기록 + 학생별 모아 보기 + 나이스 붙여넣기용
+const RK = [['학생상담', '🧒'], ['학부모상담', '👪'], ['관찰·누가기록', '👀']];
+const rkOf = y => y.k || (/학부모/.test(y.who || '') ? '학부모상담' : '학생상담'); // 옛 상담 기록은 대상으로 나눠요
+let csEdit = '', csF = '', csK = ls.get('csK', ''), csView = ls.get('csView', 'list'), csCur = ls.get('csNew', '관찰·누가기록');
+const csRecs = () => S.cls.filter(y => y.t === 'counsel');
+const ymdDot = d => (d || '').replace(/-/g, '.') + '.';
+function csForm(k) { // 고른 종류에 맞게 칸 보이기·안내 바꾸기 (다시 그리지 않아서 적던 글이 남아요)
+  const obs = k === '관찰·누가기록';
+  document.querySelectorAll('[data-csk]').forEach(b => b.classList.toggle('on', b.dataset.csk === k));
+  if ($('csMeta')) $('csMeta').style.display = obs ? 'none' : '';
+  if ($('csFollow')) $('csFollow').style.display = obs ? 'none' : '';
+  if ($('csText')) $('csText').placeholder = obs ? '본 것·들은 말·행동을 사실대로 (예: 모둠 활동에서 친구 의견을 먼저 듣고 정리함). 대충 적고 ✨ 다듬기를 눌러도 돼요' : '상담 내용 (대충 적고 ✨ 다듬기를 눌러도 돼요)';
+  if ($('csAiB')) $('csAiB').textContent = obs ? '✨ 누가기록 문체로 다듬기' : '✨ 상담 기록 문체로 다듬기';
+  if (!obs && $('csWho') && !csEdit) $('csWho').value = k === '학부모상담' ? '학부모' : '학생';
+}
 function cCounsel() {
-  const r = roster(), x = csEdit ? CL(csEdit) || {} : {};
-  let h = `<div class="card"><h4>${csEdit ? '✏️ 상담 기록 고치기' : '＋ 새 상담 기록'}</h4>
+  const r = roster(), x = csEdit ? CL(csEdit) || {} : {}, k = csEdit ? (csCur || rkOf(x)) : csCur;
+  let h = `<div class="card"><h4>${csEdit ? '✏️ 기록 고치기' : '＋ 새 기록'}</h4>
+  <div class="sub" style="padding:0;margin:2px 0 0;flex-wrap:wrap">${RK.map(([v, i]) => `<button class="chip ${k === v ? 'on' : ''}" data-csk="${v}">${i} ${v}</button>`).join('')}</div>
   <div class="row2"><input class="fld" type="date" id="csD" value="${esc(x.date || today())}" style="max-width:160px">
-  <select class="fld" id="csS"><option value="">학생 고르기</option>${r.map(s => `<option value="${s.no}" ${String(x.no) === String(s.no) ? 'selected' : ''}>${s.no}. ${esc(s.name)}</option>`).join('')}<option value="etc" ${x.no === 'etc' ? 'selected' : ''}>그 밖(반 전체 등)</option></select></div>
-  <div class="row2"><select class="fld" id="csWho">${['학생', '학부모', '학생·학부모', '동료 교사', '기타'].map(w => `<option ${x.who === w ? 'selected' : ''}>${w}</option>`).join('')}</select>
+  <select class="fld" id="csS"><option value="">학생 고르기</option>${r.map(s => `<option value="${s.no}" ${String(x.no ?? csF) === String(s.no) ? 'selected' : ''}>${s.no}. ${esc(s.name)}</option>`).join('')}<option value="etc" ${x.no === 'etc' ? 'selected' : ''}>그 밖(반 전체 등)</option></select></div>
+  <div class="row2" id="csMeta"><select class="fld" id="csWho">${['학생', '학부모', '학생·학부모', '동료 교사', '기타'].map(w => `<option ${x.who === w ? 'selected' : ''}>${w}</option>`).join('')}</select>
   <select class="fld" id="csHow">${['대면', '전화', '문자·메신저', '온라인'].map(w => `<option ${x.how === w ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
-  <textarea class="fld" id="csText" rows="5" placeholder="상담 내용 (대충 적고 ✨ 다듬기를 눌러도 돼요)">${esc(x.text || '')}</textarea>
+  <textarea class="fld" id="csText" rows="5">${esc(x.text || '')}</textarea>
   <textarea class="fld" id="csFollow" rows="2" placeholder="후속 조치 (예: 다음 주 다시 확인)">${esc(x.follow || '')}</textarea>
-  <div class="bar"><button class="p" data-cs="save">저장</button><button class="g" data-cs="ai">✨ 기록 문체로 다듬기</button>${csEdit ? '<button class="g" data-cs="cancel">취소</button>' : ''}</div></div>`;
-  const all = S.cls.filter(y => y.t === 'counsel' && (!csF || String(y.no) === csF)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  h += `<div class="row2"><select class="fld" id="csFilter" style="max-width:220px"><option value="">모든 학생</option>${r.map(s => `<option value="${s.no}" ${csF === String(s.no) ? 'selected' : ''}>${s.no}. ${esc(s.name)}</option>`).join('')}</select><button class="g" data-cs="print" style="padding:8px 12px">🖨️ 인쇄</button></div>`;
-  h += all.length ? all.map(y => `<div class="card"><div class="meta">${esc(dLabel(y.date))} · ${esc(y.name || '')} · ${esc(y.who || '')} · ${esc(y.how || '')} <span style="float:right"><button class="del" data-cse="${y.id}">✏️</button><button class="del" data-csd="${y.id}">✕</button></span></div><div style="white-space:pre-wrap;margin-top:4px">${esc(y.text || '')}</div>${y.follow ? `<div class="meta" style="margin-top:4px">➡️ ${esc(y.follow)}</div>` : ''}</div>`).join('') : '<div class="box" style="margin-top:8px"><div class="none">상담 기록이 없어요</div></div>';
+  <div class="bar"><button class="p" data-cs="save">저장</button><button class="g" data-cs="ai" id="csAiB"></button>${csEdit ? '<button class="g" data-cs="cancel">취소</button>' : ''}</div></div>`;
+  // 보기 고르기
+  h += `<div class="sub" style="flex-wrap:wrap;margin-top:6px">${[['list', '📋 기록 목록'], ['stu', '👤 학생별 모아 보기']].map(([v, l]) => `<button class="chip ${csView === v ? 'on' : ''}" data-csv="${v}">${l}</button>`).join('')}</div>`;
+  if (csView === 'stu') return h + csByStudent();
+  const all = csRecs().filter(y => (!csF || String(y.no) === csF) && (!csK || rkOf(y) === csK)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  h += `<div class="sub" style="flex-wrap:wrap">${[['', '전체'], ...RK.map(([v, i]) => [v, i + ' ' + v])].map(([v, l]) => `<button class="chip ${csK === v ? 'on' : ''}" data-cskf="${v}">${l} ${csRecs().filter(y => (!csF || String(y.no) === csF) && (!v || rkOf(y) === v)).length}</button>`).join('')}</div>`;
+  h += `<div class="row2"><select class="fld" id="csFilter" style="max-width:220px"><option value="">모든 학생</option>${r.map(s => `<option value="${s.no}" ${csF === String(s.no) ? 'selected' : ''}>${s.no}. ${esc(s.name)}</option>`).join('')}</select><button class="g" data-cs="print" style="padding:8px 12px">🖨️ 인쇄</button><button class="g" data-cs="csv" style="padding:8px 12px">⬇️ 엑셀</button></div>`;
+  if (csF && csF !== 'etc') h += csStudentCard(csF);
+  h += all.length ? all.map(y => { const kk = rkOf(y), ic = RK.find(z => z[0] === kk)?.[1] || ''; return `<div class="card"><div class="meta">${ic} ${esc(kk)} · ${esc(dLabel(y.date))} · ${esc(y.name || '')}${kk === '관찰·누가기록' ? '' : ` · ${esc(y.who || '')} · ${esc(y.how || '')}`} <span style="float:right"><button class="del" data-cse="${y.id}">✏️</button><button class="del" data-csd="${y.id}">✕</button></span></div><div style="white-space:pre-wrap;margin-top:4px">${esc(y.text || '')}</div>${y.follow ? `<div class="meta" style="margin-top:4px">➡️ ${esc(y.follow)}</div>` : ''}</div>`; }).join('') : '<div class="box" style="margin-top:8px"><div class="none">기록이 없어요</div></div>';
   return h;
+}
+function csByStudent() {
+  const r = roster(), recs = csRecs();
+  if (!r.length) return '<div class="banner2">📋 명렬표를 먼저 넣어 주세요. <button class="chip" data-ct-go="roster">명렬표 넣기</button></div>';
+  const rows = r.map(s => { const l = recs.filter(y => String(y.no) === String(s.no)); return { s, c: RK.map(([v]) => l.filter(y => rkOf(y) === v).length), last: l.map(y => y.date).sort().pop() || '' }; });
+  const none = rows.filter(x => !x.c[2]).length;
+  return `<div class="hint">${none ? `👀 관찰·누가기록이 아직 없는 학생 <b>${none}명</b> (흐리게 보여요)` : '모든 학생에게 관찰·누가기록이 있어요 👍'} · 줄을 누르면 그 학생 기록만 봐요</div>
+  <div style="overflow-x:auto"><table class="tt" style="min-width:420px"><thead><tr><th style="width:110px">학생</th>${RK.map(([v, i]) => `<th>${i} ${v.replace('·누가기록', '')}</th>`).join('')}<th style="width:100px">최근</th></tr></thead><tbody>
+  ${rows.map(x => `<tr data-csgo="${x.s.no}" style="cursor:pointer;${x.c[2] ? '' : 'opacity:.5'}"><td style="text-align:left">${x.s.no}. ${esc(x.s.name)}</td>${x.c.map(n => `<td>${n || '-'}</td>`).join('')}<td style="font-size:12px">${x.last ? esc(x.last.slice(5).replace('-', '/')) : ''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function csStudentCard(no) {
+  const s = roster().find(z => String(z.no) === no); if (!s) return '';
+  const l = csRecs().filter(y => String(y.no) === no), obs = l.filter(y => rkOf(y) === '관찰·누가기록'), beh = CL('beh_' + no);
+  return `<div class="card" style="background:var(--soft)"><h4>👤 ${s.no}. ${esc(s.name)}</h4><div class="meta">${RK.map(([v, i]) => `${i} ${v} ${l.filter(y => rkOf(y) === v).length}`).join(' · ')}</div>
+  <div class="bar"><button class="g" data-cs="nice">📋 누가기록 복사 (나이스 붙여넣기용)</button><button class="g" data-cs="beh">✨ 행동특성 및 종합의견 초안</button></div>
+  ${beh?.text || obs.length ? `<textarea class="fld" id="behT" rows="4" placeholder="✨ 초안을 누르면 관찰·누가기록과 상담 기록을 바탕으로 써 줘요 (이름은 AI에게 보내지 않아요)">${esc(beh?.text || '')}</textarea><div class="hint">${beh?.text ? `${beh.text.length}자 · 고치면 저절로 저장 · ` : ''}나이스엔 직접 붙여넣어요(앱이 나이스에 바로 넣을 수는 없어요)</div>` : ''}</div>`;
+}
+function csMask(t) { // AI에게 보낼 때 우리 반 이름은 '학생'으로 바꿔요
+  let o = String(t || ''); for (const s of roster()) if (s.name && s.name.length >= 2) o = o.split(s.name).join('학생'); return o;
 }
 let logT = null;
 function cLog() {
@@ -423,36 +499,69 @@ $('pClass').addEventListener('click', async e => {
     if (a === 'print') { const c = ttCfg(); return printH('시간표', `<table><tr><th>교시</th>${['월', '화', '수', '목', '금'].map(w => `<th>${w}</th>`).join('')}</tr>${c.periods.map((p, i) => `<tr><th>${i + 1}교시<br><small>${esc(p)}</small></th>${[1, 2, 3, 4, 5].map(w => `<td>${esc(c.week[w]?.[i] || '')}</td>`).join('')}</tr>`).join('')}</table>`); }
     return cRender();
   }
-  if (g('rost')) {
-    let k = 0; const list = $('rosterT').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(\d+)[\s\t.,)번]*\s*(.+)$/); k = m ? +m[1] : k + 1; return { no: m ? +m[1] : k, name: (m ? m[2] : l).replace(/\t.*/, '').trim() }; });
-    put('class', { id: 'cls_roster', t: 'roster', list }); toast(`📋 ${list.length}명 저장했어요`); return cRender();
+  if ((d = g('rost'))) {
+    const a = d.rost, r = roster();
+    if (a === 'paste') { $('rostPaste').style.display = 'block'; $('rosterT').focus(); return; }
+    if (a === 'pastecancel') { $('rostPaste').style.display = 'none'; return; }
+    if (a === 'pasteok') {
+      const list = rosterParse($('rosterT').value); if (!list.length) return toast('붙여넣은 내용에서 학생을 못 찾았어요');
+      if (r.length && !confirm(`지금 명렬표(${r.length}명)를 새로 붙여넣은 ${list.length}명으로 바꿀까요?\n(출결·기록은 번호로 이어져요)`)) return;
+      saveRoster(list); toast(`📋 ${list.length}명 넣었어요 — 칸이 맞는지 한 번 봐 주세요`, 4000); return cRender();
+    }
+    if (a === 'add') { const no = Math.max(0, ...r.map(s => +s.no || 0)) + 1; saveRoster([...r, { no, name: '새 학생' }]); cRender(); const i = document.querySelector(`[data-rf="${r.length}:name"]`); i?.focus(); i?.select(); return; }
+    if (a === 'csv') return csvDown('명렬표', [RF.map(f => f[1]), ...r.map(s => RF.map(([c]) => s[c] ?? ''))]);
+    if (a === 'print') { const cs = RF.filter(([c]) => r.some(s => s[c])); return printH('학생 명렬표', `<table><tr>${cs.map(f => `<th>${f[1]}</th>`).join('')}</tr>${r.map(s => `<tr>${cs.map(([c]) => `<td>${esc(s[c] ?? '')}</td>`).join('')}</tr>`).join('')}</table>`); }
   }
+  if ((d = g('rdel'))) { const r = roster(), s = r[+d.rdel]; if (s && confirm(`${s.no}. ${s.name} 학생을 명렬표에서 뺄까요?`)) { saveRoster(r.filter((_, i) => i !== +d.rdel)); cRender(); } return; }
   if ((d = g('att'))) { const [no, k] = d.att.split(':'); const cur = CL('att_' + clsDay)?.marks?.[no]?.k; attSave(no, { k: cur === k ? '' : k, why: cur === k ? '' : (CL('att_' + clsDay)?.marks?.[no]?.why || '질병') }); return cRender(); }
   if (g('attp')) {
     const r = roster(), mon = clsDay.slice(0, 7), days = S.cls.filter(x => x.t === 'att' && x.date?.startsWith(mon) && Object.keys(x.marks || {}).length).sort((a, b) => a.date.localeCompare(b.date));
     return printH(`${+mon.slice(5)}월 출결`, `<table><tr><th>날짜</th><th>학생</th><th>구분</th><th>사유</th><th>메모</th></tr>${days.flatMap(x => Object.entries(x.marks).map(([no, v]) => `<tr><td>${esc(dLabel(x.date))}</td><td>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')}</td><td>${esc(v.k)}</td><td>${esc(v.why || '')}</td><td>${esc(v.memo || '')}</td></tr>`)).join('') || '<tr><td colspan="5">기록 없음</td></tr>'}</table>`);
   }
+  if ((d = g('csk'))) { csCur = d.csk; if (!csEdit) ls.set('csNew', csCur); return csForm(csCur); }
+  if ((d = g('csv'))) { csView = d.csv; ls.set('csView', csView); return cRender(); }
+  if ((d = g('cskf')) && 'cskf' in d) { csK = d.cskf; ls.set('csK', csK); return cRender(); }
+  if ((d = g('csgo'))) { csF = String(d.csgo); csView = 'list'; ls.set('csView', 'list'); return cRender(); }
   if ((d = g('cs'))) {
-    const a = d.cs;
-    if (a === 'cancel') { csEdit = ''; return cRender(); }
-    if (a === 'print') { const l = S.cls.filter(y => y.t === 'counsel' && (!csF || String(y.no) === csF)).sort((x, y) => (x.date || '').localeCompare(y.date || '')); return printH('상담 기록', `<table><tr><th style="width:90px">날짜</th><th style="width:80px">대상</th><th>내용</th><th style="width:22%">후속 조치</th></tr>${l.map(y => `<tr><td>${esc(y.date)}<br>${esc(y.how || '')}</td><td>${esc(y.name || '')}<br>${esc(y.who || '')}</td><td class="pre">${esc(y.text || '')}</td><td class="pre">${esc(y.follow || '')}</td></tr>`).join('')}</table>`); }
+    const a = d.cs, obs = csCur === '관찰·누가기록';
+    if (a === 'cancel') { csEdit = ''; csCur = ls.get('csNew', '관찰·누가기록'); return cRender(); }
+    const list = () => csRecs().filter(y => (!csF || String(y.no) === csF) && (!csK || rkOf(y) === csK)).sort((x, y) => (x.date || '').localeCompare(y.date || ''));
+    if (a === 'print') { const l = list(); return printH(csK || '학생 기록', `<table><tr><th style="width:90px">날짜</th><th style="width:90px">학생</th><th style="width:80px">종류</th><th>내용</th><th style="width:20%">후속 조치</th></tr>${l.map(y => `<tr><td>${esc(y.date)}<br>${esc(y.how || '')}</td><td>${esc(y.name || '')}<br>${esc(y.who || '')}</td><td>${esc(rkOf(y))}</td><td class="pre">${esc(y.text || '')}</td><td class="pre">${esc(y.follow || '')}</td></tr>`).join('')}</table>`); }
+    if (a === 'csv') { const r = roster(); return csvDown(csK || '학생기록', [['번호', '이름', '날짜', '종류', '대상', '방법', '내용', '후속 조치'], ...list().map(y => [y.no === 'etc' ? '' : y.no, y.name || r.find(s => String(s.no) === String(y.no))?.name || '', y.date, rkOf(y), y.who || '', y.how || '', y.text || '', y.follow || ''])]); }
+    if (a === 'nice') { const l = csRecs().filter(y => String(y.no) === csF && rkOf(y) === '관찰·누가기록').sort((x, y) => (x.date || '').localeCompare(y.date || '')); if (!l.length) return toast('이 학생의 관찰·누가기록이 없어요'); return copyText(l.map(y => `${ymdDot(y.date)} ${String(y.text || '').replace(/\s*\n\s*/g, ' ')}`).join('\n'), `📋 ${l.length}개를 복사했어요 — 나이스 칸에 붙여넣어요`); }
+    if (a === 'beh') {
+      const l = csRecs().filter(y => String(y.no) === csF).sort((x, y) => (x.date || '').localeCompare(y.date || ''));
+      if (!l.length) return toast('이 학생의 기록이 없어요');
+      e.target.disabled = true; e.target.textContent = '✨ 쓰는 중…';
+      try {
+        const r = await gemini([{ role: 'user', parts: [{ text: l.map(y => `[${rkOf(y)} ${y.date}] ${csMask(y.text)}`).join('\n') }] }], { system: '너는 초등학교 교사의 학교생활기록부 "행동특성 및 종합의견" 초안 도우미야. 받은 관찰·누가기록과 상담 기록에 있는 사실만 근거로, 학생의 강점과 성장 모습 중심으로 써. 이름은 쓰지 말고, 문장 끝은 ~함/~임/~보임 같은 생활기록부 문체로. 가정사·건강·성적 같은 민감한 내용과 부정적 낙인은 빼고, 고칠 점은 성장 가능성으로 표현해. 없는 내용은 지어내지 마. 3~6문장, 500자 안. JSON {text}로만 답해.', schema: { type: 'OBJECT', properties: { text: { type: 'STRING' } }, required: ['text'] }, temp: 0.4 });
+        const txt = (r.text || r.reply || '').trim();
+        if (txt) { put('class', { id: 'beh_' + csF, t: 'beh', no: csF, text: txt, at: Date.now() }); toast('✨ 초안을 썼어요 — 꼭 읽고 고쳐 주세요', 4000); }
+      } catch (err) { toast('⚠️ ' + err.message, 4000); }
+      return cRender();
+    }
     if (a === 'ai') {
       const raw = $('csText').value.trim(); if (!raw) return toast('내용을 먼저 적어 주세요');
       e.target.disabled = true; e.target.textContent = '✨ 다듬는 중…';
       try {
-        const r = await gemini([{ role: 'user', parts: [{ text: raw }] }], { system: '너는 초등학교 교사의 상담 기록 도우미야. 받은 메모를 학교 상담 기록부 문체(~함, ~하기로 함)로 사실 위주로 다듬어. 없는 내용은 지어내지 마. 3~8문장. JSON {text}로만 답해.', schema: { type: 'OBJECT', properties: { text: { type: 'STRING' } }, required: ['text'] }, temp: 0.3 });
+        const sys = obs ? '너는 초등학교 교사의 관찰·누가기록 도우미야. 받은 메모를 학교생활기록부 누가기록 문체(~함, ~하였음)로 다듬어. 본 사실·행동·말 위주로 1~3문장, 교사의 짐작이나 평가는 줄이고 없는 내용은 지어내지 마. JSON {text}로만 답해.' : '너는 초등학교 교사의 상담 기록 도우미야. 받은 메모를 학교 상담 기록부 문체(~함, ~하기로 함)로 사실 위주로 다듬어. 없는 내용은 지어내지 마. 3~8문장. JSON {text}로만 답해.';
+        const r = await gemini([{ role: 'user', parts: [{ text: raw }] }], { system: sys, schema: { type: 'OBJECT', properties: { text: { type: 'STRING' } }, required: ['text'] }, temp: 0.3 });
         $('csText').value = r.text || r.reply || raw;
       } catch (err) { toast('⚠️ ' + err.message, 4000); }
-      e.target.disabled = false; e.target.textContent = '✨ 기록 문체로 다듬기'; return;
+      e.target.disabled = false; csForm(csCur); return;
     }
     if (a === 'save') {
       const no = $('csS').value, st = roster().find(s => String(s.no) === no);
-      if (!$('csText').value.trim()) return toast('상담 내용을 적어 주세요');
-      put('class', { ...(csEdit ? CL(csEdit) : {}), id: csEdit || uid('cs'), t: 'counsel', date: $('csD').value || today(), no, name: st ? st.name : no === 'etc' ? '그 밖' : '', who: $('csWho').value, how: $('csHow').value, text: $('csText').value.trim(), follow: $('csFollow').value.trim() });
-      csEdit = ''; toast('🗣️ 상담 기록을 저장했어요'); return cRender();
+      if (!$('csText').value.trim()) return toast('내용을 적어 주세요');
+      if (obs && !no) return toast('어느 학생 기록인지 골라 주세요');
+      put('class', { ...(csEdit ? CL(csEdit) : {}), id: csEdit || uid('cs'), t: 'counsel', k: csCur, date: $('csD').value || today(), no, name: st ? st.name : no === 'etc' ? '그 밖' : '', who: obs ? '' : $('csWho').value, how: obs ? '' : $('csHow').value, text: $('csText').value.trim(), follow: obs ? '' : $('csFollow').value.trim() });
+      toast(obs ? '👀 관찰 기록을 저장했어요' : '🗣️ 상담 기록을 저장했어요');
+      if (csEdit) { csEdit = ''; csCur = ls.get('csNew', '관찰·누가기록'); return cRender(); }
+      $('csText').value = ''; if ($('csFollow')) $('csFollow').value = ''; $('csText').focus(); // 같은 종류를 이어서 적기 좋게 칸만 비워요
+      const keep = { d: $('csD').value, s: $('csS').value }; cRender(); $('csD').value = keep.d; $('csS').value = keep.s; return;
     }
   }
-  if ((d = g('cse'))) { csEdit = d.cse; cRender(); $('pClass').scrollTop = 0; return; }
+  if ((d = g('cse'))) { csEdit = d.cse; csCur = rkOf(CL(csEdit) || {}); cRender(); $('pClass').scrollTop = 0; return; }
   if ((d = g('csd'))) { if (confirm('이 상담 기록을 지울까요?')) { remove('class', d.csd); cRender(); } return; }
   if ((d = g('logd'))) { clsDay = d.logd; return cRender(); }
   if (g('logp')) {
@@ -468,8 +577,11 @@ $('pClass').addEventListener('change', e => {
   else if (t.dataset.attw) attSave(t.dataset.attw, { why: t.value });
   else if (t.dataset.attm) attSave(t.dataset.attm, { memo: t.value.trim() });
   else if (t.id === 'csFilter') { csF = t.value; cRender(); }
+  else if (t.dataset.rf) { const [i, c] = t.dataset.rf.split(':'), r = roster().map(s => ({ ...s })); if (!r[+i]) return; r[+i][c] = c === 'no' ? (+t.value || t.value) : t.value.trim(); saveRoster(r); }
 });
+let behT = null;
 $('pClass').addEventListener('input', e => {
+  if (e.target.id === 'behT') { clearTimeout(behT); const no = csF, v = e.target.value; behT = setTimeout(() => put('class', { ...(CL('beh_' + no) || {}), id: 'beh_' + no, t: 'beh', no, text: v }), 700); return; }
   if (e.target.id !== 'logT') return;
   clearTimeout(logT); const day = clsDay, v = e.target.value;
   logT = setTimeout(() => { put('class', { ...(CL('log_' + day) || {}), id: 'log_' + day, t: 'log', date: day, text: v }); if ($('logSaved')) $('logSaved').textContent = '저장됨 ✔️'; }, 700);
@@ -525,7 +637,7 @@ $('pClass').addEventListener('click', async e => {
 
 /* ---------- 🎲 교실 도구 (타이머·뽑기·자리 바꾸기·점수판·대진표) ---------- */
 function cTools() {
-  return `<div class="bar" style="flex-direction:column;align-items:stretch">${[['timer', '⏱️ 타이머', '큰 숫자, 끝나면 소리'], ['draw', '🎲 뽑기', '명렬표에서 한 명씩 (번호로도)'], ['seats', '🪑 자리 바꾸기', '모둠·줄 수 정해서 섞기, 인쇄'], ['score', '🏆 점수판', '모둠 대결 점수'], ['bracket', '🥇 대진표', '토너먼트, 이긴 쪽 누르기']].map(([k, l, s]) => `<button class="g" data-tool="${k}" style="text-align:left;padding:14px"><b>${l}</b> <small style="color:var(--sub)">${s}</small></button>`).join('')}</div><p class="hint">TV에 띄울 땐 도구를 열고 브라우저 전체 화면(F11)을 쓰세요.</p>`;
+  return `<div class="bar" style="flex-direction:column;align-items:stretch">${[['timer', '⏱️ 타이머', '큰 숫자, 끝나면 소리'], ['draw', '🎲 뽑기', '명렬표에서 한 명씩 (번호로도)'], ['seats', '🪑 자리 바꾸기', '모둠·줄 수 정해서 섞기, 인쇄'], ['bracket', '🥇 대진표', '토너먼트, 이긴 쪽 누르기']].map(([k, l, s]) => `<button class="g" data-tool="${k}" style="text-align:left;padding:14px"><b>${l}</b> <small style="color:var(--sub)">${s}</small></button>`).join('')}</div><p class="hint">TV에 띄울 땐 도구를 열고 브라우저 전체 화면(F11)을 쓰세요.</p>`;
 }
 let toolK = '', TMR = null;
 const TS = (() => { try { return JSON.parse(ls.get('tools') || '{}'); } catch (e) { return {}; } })();
@@ -556,10 +668,6 @@ function tRender() {
     T.innerHTML = head('🪑 자리 바꾸기') + `<div class="tb"><div class="bar" style="justify-content:center">한 줄에 <input data-se="cols" type="number" min="2" max="10" value="${se.cols}" style="width:70px"> 자리 <button class="p" data-se="go">🔀 섞기</button><button data-se="print">🖨️ 인쇄</button></div>
     <div style="background:#2f9e44;border-radius:8px;padding:8px 40px;font-weight:700">칠판</div>
     ${l.length ? `<div class="seats" style="grid-template-columns:repeat(${se.cols},1fr)">${l.map(n => `<div>${esc(n)}</div>`).join('')}</div>` : '<div style="color:#aaa">📋 명렬표를 먼저 넣어 주세요</div>'}</div>`;
-  } else if (toolK === 'score') {
-    const sc = TS.score ||= { teams: [['1모둠', 0], ['2모둠', 0], ['3모둠', 0], ['4모둠', 0]] };
-    T.innerHTML = head('🏆 점수판') + `<div class="tb"><div class="bar" style="justify-content:center"><button data-sc="add">＋ 모둠</button><button data-sc="del">－ 모둠</button><button data-sc="zero">점수 0으로</button></div>
-    <div class="teams">${sc.teams.map(([n, s], i) => `<div class="team"><input data-scn="${i}" value="${esc(n)}"><div class="sc">${s}</div><div class="bar" style="justify-content:center"><button class="p" data-sc="+:${i}" style="font-size:22px;padding:8px 20px">＋1</button><button data-sc="-:${i}" style="font-size:22px;padding:8px 16px">－1</button></div></div>`).join('')}</div></div>`;
   } else if (toolK === 'bracket') {
     const bk = TS.bracket ||= { rounds: [] };
     T.innerHTML = head('🥇 대진표') + `<div class="tb">${bk.rounds.length ? `<div class="bar" style="justify-content:center"><button data-bk="reset">새로 만들기</button></div><div class="brk">${bk.rounds.map((rd, ri) => `<div class="rd">${rd.map((m, mi) => `<div class="m">${m.map((n, k) => `<div data-bk="w:${ri}:${mi}:${k}" class="${m.w == null ? '' : m.w === k ? 'w' : 'l'}">${n == null ? '…' : esc(n || '(부전승)')}</div>`).join('')}</div>`).join('')}</div>`).join('')}${(() => { const f = bk.rounds[bk.rounds.length - 1]?.[0]; return f && f.w != null && bk.rounds[bk.rounds.length - 1].length === 1 ? `<div class="rd"><div class="bign" style="font-size:40px">🏆 ${esc(f[f.w])}</div></div>` : ''; })()}</div>` : `<textarea id="bkT" rows="8" style="width:min(500px,100%)" placeholder="한 줄에 하나 (모둠·학생 이름)">${esc(names().join('\n'))}</textarea><button class="p" data-bk="make">대진표 만들기</button>`}</div>`;
@@ -606,14 +714,6 @@ $('tool').addEventListener('click', e => {
   if (d.dr === 'clear') { TS.draw.used = []; TS.draw.last = ''; tsave(); return tRender(); }
   if (d.se === 'go') { TS.seats.list = shuffle(names()); tsave(); return tRender(); }
   if (d.se === 'print') { const se = TS.seats, l = se.list.length ? se.list : names(); const rows = []; for (let i = 0; i < l.length; i += se.cols) rows.push(l.slice(i, i + se.cols)); return printH('자리 배치', `<p style="text-align:center;font-weight:700;border:2px solid #333;padding:6px">칠판</p><table>${rows.map(r => `<tr>${r.map(n => `<td style="text-align:center;padding:14px 4px;font-size:16px">${esc(n)}</td>`).join('')}</tr>`).join('')}</table>`); }
-  if (d.sc) {
-    const sc = TS.score, [a, i] = d.sc.split(':');
-    if (a === '+') sc.teams[+i][1]++; if (a === '-') sc.teams[+i][1]--;
-    if (a === 'add' && sc.teams.length < 8) sc.teams.push([`${sc.teams.length + 1}모둠`, 0]);
-    if (a === 'del' && sc.teams.length > 2) sc.teams.pop();
-    if (a === 'zero') sc.teams.forEach(x => { x[1] = 0; });
-    tsave(); return tRender();
-  }
   if (d.bk === 'make') { const l = $('bkT').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean); if (l.length < 2) return toast('두 개 이상 적어 주세요'); TS.bracket.rounds = bkBuild(l); tsave(); return tRender(); }
   if (d.bk === 'reset') { TS.bracket.rounds = []; tsave(); return tRender(); }
   if (d.bk?.startsWith('w:')) { const [, ri, mi, k] = d.bk.split(':').map(Number); const m = TS.bracket.rounds[ri][mi]; if (m[0] == null || m[1] == null || !m[k]) return; bkWin(TS.bracket.rounds, ri, mi, k); tsave(); return tRender(); }
@@ -622,7 +722,6 @@ $('tool').addEventListener('change', e => {
   const d = e.target.dataset;
   if (d.dr) { TS.draw[d.dr] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; if (d.dr === 'mode' || d.dr === 'n') TS.draw.used = []; tsave(); tRender(); }
   if (d.se === 'cols') { TS.seats.cols = Math.min(10, Math.max(2, +e.target.value || 6)); tsave(); tRender(); }
-  if (d.scn) { TS.score.teams[+d.scn][0] = e.target.value; tsave(); }
 });
 function stopT() { if (TMR) { clearInterval(TMR.iv); TMR = null; } }
 function tickT() {
@@ -901,6 +1000,7 @@ function scPrompt() {
     const a = attSummary(t); if (roster().length) out.push(`[오늘 출결] ${a || '모두 출석(적은 것 없음)'} / 우리 반 ${roster().length}명`);
     const ns = S.notes.filter(n => n.date >= addDays(t, -14)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     if (ns.length) out.push(`[최근 노트] ${ns.map(n => `${n.date} ${n.title}${n.sum?.summary ? ': ' + n.sum.summary.replace(/\s+/g, ' ').slice(0, 160) : ''}`).join(' / ')}`);
+    if (window.clsPrompt) out.push(...clsPrompt()); // 제출 확인·오늘 진도·예산 (학생 이름·비밀번호는 안 보내요)
   }
   return out.length ? out.join('\n') + '\n' : '';
 }
