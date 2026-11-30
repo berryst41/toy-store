@@ -310,6 +310,27 @@ function attSummary(d) {
   const l = Object.entries(a.marks || {}).filter(([, v]) => v.k).map(([no, v]) => `${esc(r.find(s => String(s.no) === no)?.name || no + '번')} ${v.k}${v.why ? '(' + v.why + ')' : ''}`);
   return l.join(', ');
 }
+// v0.29.2 오늘 누가 빠졌는지: 결석·지각·조퇴·결과별로 묶어요 (☀️ 오늘·대화 첫 화면)
+function attGroups(d) {
+  const a = CL('att_' + d), r = roster(), g = {};
+  for (const [no, v] of Object.entries(a?.marks || {})) if (v.k) (g[v.k] ||= []).push({ no, name: r.find(s => String(s.no) === no)?.name || no + '번', why: v.why, memo: v.memo });
+  for (const k in g) g[k].sort((x, y) => x.no - y.no);
+  return g;
+}
+const attWho = p => `${esc(p.name)}${p.why || p.memo ? `<small class="hint">(${esc([p.why, p.memo].filter(Boolean).join('·'))})</small>` : ''}`;
+function attTodayHTML(d) {
+  const r = roster(); if (!r.length) return '📋 명렬표를 먼저 넣어 주세요';
+  const g = attGroups(d), ks = ATT_K.filter(k => g[k]);
+  if (!ks.length) return `<b>모두 출석</b> ${r.length}명 <small class="hint">(적은 것 없음)</small>`;
+  const out = (g['결석'] || []).length;
+  return `출석 <b>${r.length - out}</b>/${r.length}명<br>` + ks.map(k => `<b style="${k === '결석' ? 'color:#e03131' : ''}">${k} ${g[k].length}명</b>: ${g[k].map(attWho).join(', ')}`).join('<br>');
+}
+function scAbsent() { // 대화 첫 화면(☀️ 브리핑 카드) — 학교 모드일 때만
+  if (!isSchool() || !roster().length) return '';
+  const g = attGroups(today()), ks = ATT_K.filter(k => g[k]);
+  return `<span data-go-att="1" style="cursor:pointer">✅ 오늘 출결: ${ks.length ? ks.map(k => `<b style="${k === '결석' ? 'color:#e03131' : ''}">${k} ${g[k].length}명</b> (${g[k].map(p => esc(p.name)).join(', ')})`).join(' · ') : `모두 출석 <small style="color:var(--sub)">(적은 것 없음)</small>`}${attTodo().length ? ` · 📌 챙길 것 ${attTodo().length}건` : ''} <small style="color:var(--sub);text-decoration:underline">출결 보기</small></span><br>`;
+}
+function goAtt() { clsTab = 'att'; clsDay = today(); ls.set('clsTab', clsTab); goPage('pClass'); }
 function cToday() {
   const s = SCH(), d = clsDay; let h = '';
   if (!s.code) h += `<div class="banner2">🏫 <b>⚙️ 설정 → 🏫 학교</b>에서 학교를 고르면 시간표·급식·학사일정이 저절로 와요. <button class="chip" data-open-set="1">⚙️ 열기</button></div>`;
@@ -319,8 +340,7 @@ function cToday() {
   h += `<div class="dhead">📚 시간표</div>${ttTable(d)}`;
   const ml = NC.meal?.[d];
   h += `<div class="dhead">🍚 급식</div><div class="box"><div style="padding:8px 0;line-height:1.7">${ml ? ml.map(esc).join(' · ') : '<span class="none" style="padding:0">' + (s.code ? '급식 정보가 없어요' : '학교를 고르면 보여요') + '</span>'}</div></div>`;
-  const att = attSummary(d);
-  h += `<div class="dhead">✅ 출결</div><div class="box"><div style="padding:8px 0">${att || (roster().length ? '모두 출석 (적은 것 없음)' : '📋 명렬표를 먼저 넣어 주세요')} <button class="chip" data-ct-go="att" style="margin-left:6px">출결 적기</button></div>${attTodo().length ? `<div class="hint" style="padding:0 0 8px">📌 서류·나이스 챙길 출결 ${attTodo().length}건 <button class="chip" data-ct-go="att">보기</button></div>` : ''}</div>`;
+  h += `<div class="dhead">✅ ${d === today() ? '오늘' : esc(dLabel(d))} 출결</div><div class="box"><div style="padding:8px 0;line-height:1.8">${attTodayHTML(d)} <button class="chip" data-ct-go="att" style="margin-left:6px">출결 적기</button></div>${attTodo().length ? `<div class="hint" style="padding:0 0 8px">📌 서류·나이스 챙길 출결 ${attTodo().length}건 <button class="chip" data-ct-go="att">보기</button></div>` : ''}</div>`;
   if (window.clsToday) h += clsToday(d); // 📖 오늘 진도 · 📮 아직 다 안 걷힌 것 (class.js)
   const up = neisEvents().filter(e => e.date >= d && e.date <= addDays(d, 21));
   h += `<div class="dhead">🏫 다가오는 학사일정 <small style="font-weight:400">3주</small></div><div class="box">${up.length ? up.map(e => `<div class="row"><span class="when">${esc(dLabel(e.date))}</span><div class="t"><div style="${e.off ? 'color:#e03131' : ''}">${esc(e.title)}</div></div></div>`).join('') : '<div class="none">없어요</div>'}</div>`;

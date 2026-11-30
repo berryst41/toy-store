@@ -403,7 +403,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.29.1';
+const VERSION = '0.29.2';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1669,6 +1669,7 @@ function welcomeHTML() {
   h += ev.length ? `오늘 일정 <b>${ev.length}개</b>: ${ev.map(e => esc((e.time ? e.time + ' ' : '') + e.title)).join(', ')}<br>` : '오늘 잡힌 일정은 없어요.<br>';
   h += td.length ? `남은 할 일 <b>${td.length}개</b>${late ? ` (마감 지난 것 <b style="color:var(--warn)">${late}개</b>)` : ''}<br>` : '';
   const ct = coolOpen().filter(x => x.kind === 'todo');
+  if (window.scAbsent) h += scAbsent(); // ✅ 오늘 결석·지각 (학교 모드, school.js)
   if (ct.length) h += `📨 쿨메신저 할 일 <b>${ct.length}개</b>${ct.some(x => x.due && x.due <= t) ? ` (오늘까지 <b style="color:var(--warn)">${ct.filter(x => x.due && x.due <= t).length}개</b>)` : ''}<br>`;
   h += `<span style="color:var(--sub);font-size:13px">일정 넣기·할 일 정리·메일 정리·궁금한 것 무엇이든 말해 주세요. 🎤로 말해도 돼요.</span>`;
   if (!user && sb) h += `<div class="banner" data-open-set="1">☁️ 로그인하면 폰·PC가 저절로 맞춰져요 → 설정 열기</div>`;
@@ -1808,8 +1809,9 @@ $('msgs').addEventListener('scroll', briefPopCheck, { passive: true });
 $('bBriefPop').onclick = () => { $('briefPop').innerHTML = welcomeHTML(); $('mBrief').classList.add('show'); };
 $('briefPopX').onclick = () => $('mBrief').classList.remove('show');
 $('briefPop').onclick = e => {
-  const hit = e.target.closest('[data-sug],[data-open-set],[data-go-work]'); if (!hit) return;
+  const hit = e.target.closest('[data-sug],[data-open-set],[data-go-work],[data-go-att]'); if (!hit) return;
   $('mBrief').classList.remove('show');
+  if (hit.dataset.goAtt) return goAtt();
   if (hit.dataset.sug != null) { const s = suggestions()[+hit.dataset.sug]; if (s) send(s[1]); }
   else if (hit.dataset.openSet) openSet();
   else document.querySelector('nav button[data-p=pWork]').click();
@@ -1819,6 +1821,7 @@ $('msgs').onclick = async e => {
   if (ob) { showOld = ob.dataset.old === '1'; renderChat(); $('msgs').querySelector('.welcome')?.scrollIntoView({ block: 'start' }); if (showOld) loadOlder(); return; }
   if (e.target.closest('[data-open-set]')) return openSet();
   if (e.target.closest('[data-go-work]')) return document.querySelector('nav button[data-p=pWork]').click();
+  if (e.target.closest('[data-go-att]')) return goAtt();
   const sgb = e.target.closest('[data-sug]');
   if (sgb) { const s = suggestions()[+sgb.dataset.sug]; if (s) send(s[1]); return; }
   const dx = e.target.closest('[data-docx]');
