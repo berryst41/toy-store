@@ -7,7 +7,7 @@
      op   📝 종합의견 {subj, ay, sem, text:{번호:글}}  (id = op_학년도_학기_과목)
      res  🧩 수업 자료 {subj, title, url, memo, date}
      bud  💰 예산     {name, total, ay, spends:[{id, date, title, cat, price, qty, memo}]}
-     vault 🔐 비밀번호 {salt, iv, ct} — 잠금 비밀번호로 이 기기에서 잠근 것만 저장(서버·AI는 내용을 몰라요)
+     vault 🔐 비밀번호 {v:2, salt, iv, ct} — 잠금 비밀번호 없이 바로 열리지만, 서버·백업엔 섞은 글자로만 저장(v:1은 예전 잠금 비밀번호 방식 → 한 번 열면 v:2로 바뀜)
    data-x… 속성만 써요(school.js의 data-cs·data-f… 와 안 겹치게). */
 
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -220,48 +220,49 @@ function cBud() {
 }
 function bdSave(patch) { const x = CL(bdOpen); if (x) put('class', { ...x, ...patch }); }
 
-/* ============ 🔐 비밀번호 (잠금 비밀번호로 이 기기에서 잠가요) ============ */
-let VK = null, vtIdle = null, vtEdit = '', vtShow = new Set(), vtG = '', vtQ = '';
-const VGRP = ['사이트', '교실·컴퓨터', '기타'];
+/* ============ 🔐 비밀번호 (v0.29.1: 잠금 비밀번호 없이 바로 열려요 — 서버·백업엔 섞은 글자로만 저장) ============ */
+let VK = null, vtBusy = false, vtErr = '', vtEdit = '', vtShow = new Set(), vtG = '', vtQ = '';
+const VGRP = ['사이트', '교실·컴퓨터', '기타'], VAPP = 'ai-secretary-vault-v2';
 const enc8 = new TextEncoder(), dec8 = new TextDecoder();
 const b64e = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
 const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-async function vKey(pass, salt) {
+async function vKey(pass, salt, iterations = 310000) {
   const base = await crypto.subtle.importKey('raw', enc8.encode(pass), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
+const vAppKey = salt => vKey(VAPP, salt, 20000); // 앱이 정한 열쇠 — 폰·PC 어디서든 로그인만 되면 열려요
 async function vSeal(list) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, VK.key, enc8.encode(JSON.stringify(list))));
-  const o = { id: 'cls_vault', t: 'vault', v: 1, salt: VK.salt, iv: b64e(iv), ct: b64e(ct), n: list.length, at: Date.now() };
+  const o = { id: 'cls_vault', t: 'vault', v: 2, salt: VK.salt, iv: b64e(iv), ct: b64e(ct), n: list.length, at: Date.now() };
   put('class', o); VK.list = list; VK.iv = o.iv;
 }
-async function vOpen(pass) {
-  const x = CL('cls_vault'), key = await vKey(pass, b64d(x.salt));
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(x.iv) }, key, b64d(x.ct)); // 비밀번호가 틀리면 여기서 실패해요
-  VK = { key, salt: x.salt, iv: x.iv, list: JSON.parse(dec8.decode(pt)) };
+async function vDec(x, key) { return JSON.parse(dec8.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(x.iv) }, key, b64d(x.ct)))); }
+async function vAuto() { // 바로 열기 (없으면 빈 보관함)
+  if (vtBusy) return; vtBusy = true; vtErr = '';
+  try {
+    const x = CL('cls_vault');
+    if (!x) { const salt = crypto.getRandomValues(new Uint8Array(16)); VK = { key: await vAppKey(salt), salt: b64e(salt), iv: '', list: [] }; }
+    else if (x.v === 2) { const key = await vAppKey(b64d(x.salt)); VK = { key, salt: x.salt, iv: x.iv, list: await vDec(x, key) }; }
+  } catch (e) { vtErr = '보관함을 열지 못했어요: ' + (e.message || e); }
+  vtBusy = false; if (clsTab === 'pw' && $('pClass').classList.contains('on')) cRender();
 }
-async function vSync() { // 다른 기기에서 바뀌었으면 같은 열쇠로 다시 열어요
+async function vSync() { // 다른 기기에서 바뀌었으면 다시 열어요
   const x = CL('cls_vault'); if (!VK || !x || x.iv === VK.iv) return;
-  if (x.salt !== VK.salt) { vLock(); return; }
-  try { VK.list = JSON.parse(dec8.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(x.iv) }, VK.key, b64d(x.ct)))); VK.iv = x.iv; } catch (e) { vLock(); }
+  if (x.salt !== VK.salt || x.v !== 2) { VK = null; return; }
+  try { VK.list = await vDec(x, VK.key); VK.iv = x.iv; } catch (e) { VK = null; }
 }
-function vLock() { VK = null; vtShow.clear(); vtEdit = ''; clearTimeout(vtIdle); }
-function vPoke() { clearTimeout(vtIdle); vtIdle = setTimeout(() => { if (VK) { vLock(); if (clsTab === 'pw' && $('pClass').classList.contains('on')) cRender(); toast('🔒 5분 동안 안 써서 비밀번호를 잠갔어요'); } }, 5 * 60e3); }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && VK) { vLock(); if (clsTab === 'pw') cRender(); } });
 function cPw() {
   const x = CL('cls_vault');
-  if (!crypto?.subtle) return '<div class="banner2">이 브라우저에서는 잠금 기능을 쓸 수 없어요 (https 주소의 크롬을 써 주세요)</div>';
-  if (!x) return `<div class="card"><h4>🔐 비밀번호 보관함 만들기</h4>
-    <div class="hint" style="line-height:1.6">교사용 사이트·교실 컴퓨터 비밀번호를 모아 둬요.<br>• <b>잠금 비밀번호</b>로 이 기기에서 잠근 뒤에만 저장돼서, 서버·백업 파일에는 알아볼 수 없는 글자만 남아요. AI에게도 보내지 않아요.<br>• ⚠️ <b>잠금 비밀번호를 잊으면 아무도 열 수 없어요</b>(Claude도 못 열어요). 꼭 기억할 수 있는 것으로 정해 주세요.<br>• 은행·공인인증서 비밀번호는 넣지 않는 걸 권해요.</div>
-    <input class="fld" type="password" id="vtP1" placeholder="잠금 비밀번호 (8자 이상)" autocomplete="new-password"><input class="fld" type="password" id="vtP2" placeholder="한 번 더" autocomplete="new-password">
-    <div class="bar"><button class="p" data-xvt="create">🔐 만들기</button></div></div>`;
-  if (!VK) return `<div class="card"><h4>🔒 잠겨 있어요 <small class="hint">${x.n ?? ''}${x.n != null ? '개' : ''}</small></h4><div class="row2"><input class="fld" type="password" id="vtP" placeholder="잠금 비밀번호" autocomplete="current-password"><button class="p" data-xvt="open" style="padding:9px 14px">열기</button></div><div class="hint">열고 5분 동안 안 쓰거나, 다른 탭·앱으로 가면 저절로 다시 잠가요.</div></div>`;
-  vPoke();
+  if (!crypto?.subtle) return '<div class="banner2">이 브라우저에서는 보관함을 쓸 수 없어요 (https 주소의 크롬을 써 주세요)</div>';
+  if (x && x.v !== 2 && !VK) return `<div class="card"><h4>🔑 예전 잠금 비밀번호로 한 번만 열어 주세요</h4><div class="hint">이제 잠금 비밀번호 없이 바로 열려요. 예전에 넣은 ${x.n ?? ''}개를 옮기려면 그때 정한 잠금 비밀번호를 한 번만 넣어 주세요.</div>
+    <div class="row2"><input class="fld" type="password" id="vtP" placeholder="예전 잠금 비밀번호" autocomplete="current-password"><button class="p" data-xvt="open" style="padding:9px 14px">열기</button></div>
+    <div class="bar"><button class="g" data-xvt="reset">잊었어요 — 비우고 새로 시작</button></div></div>`;
+  if (vtErr) return `<div class="banner2">${esc(vtErr)} <button class="chip" data-xvt="retry">다시</button></div>`;
+  if (!VK) { vAuto(); return '<div class="box"><div class="none">여는 중…</div></div>'; }
   const q = vtQ.toLowerCase(), l = VK.list.filter(y => (!vtG || (y.grp || '사이트') === vtG) && (!q || `${y.site} ${y.user} ${y.memo}`.toLowerCase().includes(q)));
   const e = vtEdit ? VK.list.find(y => y.id === vtEdit) || {} : {};
-  return `<div class="bar" style="margin-top:0"><button class="g" data-xvt="lock">🔒 잠그기</button><button class="g" data-xvt="chg">🔑 잠금 비밀번호 바꾸기</button></div>
-  <div class="sub" style="flex-wrap:wrap"><button class="chip ${!vtG ? 'on' : ''}" data-xvtg="">전체 ${VK.list.length}</button>${VGRP.map(g => `<button class="chip ${vtG === g ? 'on' : ''}" data-xvtg="${g}">${g} ${VK.list.filter(y => (y.grp || '사이트') === g).length}</button>`).join('')}</div>
+  return `<div class="sub" style="flex-wrap:wrap;margin-top:0"><button class="chip ${!vtG ? 'on' : ''}" data-xvtg="">전체 ${VK.list.length}</button>${VGRP.map(g => `<button class="chip ${vtG === g ? 'on' : ''}" data-xvtg="${g}">${g} ${VK.list.filter(y => (y.grp || '사이트') === g).length}</button>`).join('')}</div>
   <input class="fld" id="vtQ" placeholder="🔍 찾기" value="${esc(vtQ)}" style="margin-top:0">
   <div class="box" style="margin-top:8px">${l.length ? l.map(y => `<div class="row"><div class="t"><div><b>${/^https?:\/\//.test(y.url || '') ? `<a href="${esc(y.url)}" target="_blank" rel="noopener">${esc(y.site)}</a>` : esc(y.site)}</b> <small class="hint">${esc(y.grp || '사이트')}</small></div>
     <small>${y.user ? `🆔 <span class="pw">${esc(y.user)}</span> <button class="del" data-xvtc="u:${y.id}" title="아이디 복사">📋</button> · ` : ''}🔑 <span class="pw">${vtShow.has(y.id) ? esc(y.pw) : '••••••••'}</span> <button class="del" data-xvts="${y.id}" title="보기">${vtShow.has(y.id) ? '🙈' : '👁️'}</button><button class="del" data-xvtc="p:${y.id}" title="비밀번호 복사">📋</button>${y.memo ? ' · ' + esc(y.memo) : ''}</small></div>
@@ -271,7 +272,7 @@ function cPw() {
   <div class="row2"><input class="fld" id="vtUser" placeholder="아이디 (선택)" value="${esc(e.user || '')}" autocomplete="off"><input class="fld pw" id="vtPw" placeholder="비밀번호" value="${esc(e.pw || '')}" autocomplete="off"></div>
   <input class="fld" id="vtUrl" placeholder="주소 (선택, https://…)" value="${esc(e.url || '')}"><input class="fld" id="vtMemo" placeholder="메모 (선택)" value="${esc(e.memo || '')}">
   <div class="bar"><button class="p" data-xvt="save">저장</button>${vtEdit ? '<button class="g" data-xvt="cancel">취소</button>' : ''}</div></div>
-  <p class="hint">🔐 저장할 때마다 이 기기에서 잠근 뒤 올려요. 폰·PC 어디서든 같은 잠금 비밀번호로 열어요.</p>`;
+  <p class="hint">🔐 잠금 비밀번호 없이 바로 열려요. 서버·백업 파일에는 섞은 글자로만 올라가고 AI에게는 보내지 않아요. 앱 로그인과 폰·PC 화면 잠금이 자물쇠 역할을 하니 꼭 걸어 두세요. 은행·공인인증서 비밀번호는 넣지 않는 걸 권해요.</p>`;
 }
 
 /* ============ ☀️ 오늘 화면 · 🤖 AI가 아는 것 ============ */
@@ -299,7 +300,7 @@ function clsPrompt() { // 학생 이름·비밀번호는 넣지 않아요
 /* ============ 누르기·고치기 ============ */
 Object.assign(CFN, { chk: cChk, prog: cProg, eval: cEval, res: cRes, bud: cBud, pw: cPw });
 window.cAfter = tab => {
-  if (tab !== 'pw' && VK) vLock(); // 다른 칸으로 가면 다시 잠가요
+  if (tab !== 'pw') { vtShow.clear(); vtEdit = ''; } // 다른 칸으로 가면 보이던 비밀번호를 다시 가려요
   const x = CL('cls_vault'); if (tab === 'pw' && VK && x && x.iv !== VK.iv) vSync().then(() => cRender()); // 다른 기기에서 바뀐 것
 };
 $('pClass').addEventListener('click', async e => {
@@ -423,37 +424,25 @@ $('pClass').addEventListener('click', async e => {
   // 🔐 비밀번호
   if ((d = g('xvtg')) && 'xvtg' in d) { vtG = d.xvtg; return cRender(); }
   if ((d = g('xvts'))) { vtShow.has(d.xvts) ? vtShow.delete(d.xvts) : vtShow.add(d.xvts); return cRender(); }
-  if ((d = g('xvtc'))) { const [k, id] = d.xvtc.split(':'), y = VK?.list.find(z => z.id === id); if (y) copyText(k === 'u' ? y.user : y.pw, k === 'u' ? '📋 아이디를 복사했어요' : '📋 비밀번호를 복사했어요'); vPoke(); return; }
+  if ((d = g('xvtc'))) { const [k, id] = d.xvtc.split(':'), y = VK?.list.find(z => z.id === id); if (y) copyText(k === 'u' ? y.user : y.pw, k === 'u' ? '📋 아이디를 복사했어요' : '📋 비밀번호를 복사했어요'); return; }
   if ((d = g('xvte'))) { vtEdit = d.xvte; cRender(); $('vtSite')?.focus(); return; }
   if ((d = g('xvtd'))) { const y = VK?.list.find(z => z.id === d.xvtd); if (y && confirm(`"${y.site}"을(를) 지울까요?`)) { await vSeal(VK.list.filter(z => z.id !== y.id)); cRender(); } return; }
   if ((d = g('xvt'))) {
     const a = d.xvt, b = e.target.closest('button');
-    if (a === 'create') {
-      const p1 = $('vtP1').value, p2 = $('vtP2').value;
-      if (p1.length < 8) return toast('잠금 비밀번호는 8자 이상으로 해 주세요'); if (p1 !== p2) return toast('두 번 적은 게 달라요');
-      b.disabled = true; const salt = crypto.getRandomValues(new Uint8Array(16));
-      VK = { key: await vKey(p1, salt), salt: b64e(salt), list: [] }; await vSeal([]); toast('🔐 보관함을 만들었어요'); return cRender();
+    if (a === 'retry') { vtErr = ''; VK = null; return cRender(); }
+    if (a === 'open') { // 예전(v:1) 보관함을 한 번 열어 새 방식으로 옮겨요
+      const p = $('vtP').value, x = CL('cls_vault'); if (!p || !x) return; b.disabled = true; b.textContent = '여는 중…';
+      let list; try { list = await vDec(x, await vKey(p, b64d(x.salt))); } catch (err) { toast('🔒 예전 잠금 비밀번호가 달라요'); b.disabled = false; b.textContent = '열기'; $('vtP').select(); return; }
+      const salt = crypto.getRandomValues(new Uint8Array(16)); VK = { key: await vAppKey(salt), salt: b64e(salt), list }; await vSeal(list);
+      toast('🔐 옮겼어요 — 이제 잠금 비밀번호 없이 열려요'); return cRender();
     }
-    if (a === 'open') {
-      const p = $('vtP').value; if (!p) return; b.disabled = true; b.textContent = '여는 중…';
-      try { await vOpen(p); } catch (err) { toast('🔒 잠금 비밀번호가 달라요'); b.disabled = false; b.textContent = '열기'; $('vtP').select(); return; }
-      return cRender();
-    }
+    if (a === 'reset') { if (!confirm('예전 보관함을 비우고 새로 시작할까요? 넣어 둔 비밀번호는 지워져요')) return; remove('class', 'cls_vault'); VK = null; return cRender(); }
     if (!VK) return cRender();
-    if (a === 'lock') { vLock(); return cRender(); }
     if (a === 'cancel') { vtEdit = ''; return cRender(); }
     if (a === 'save') {
       const site = $('vtSite').value.trim(), pw = $('vtPw').value; if (!site || !pw) return toast('사이트(장소)와 비밀번호를 넣어 주세요');
       const o = { id: vtEdit || uid('pw'), grp: $('vtGrp').value, site, user: $('vtUser').value.trim(), pw, url: $('vtUrl').value.trim(), memo: $('vtMemo').value.trim() };
-      b.disabled = true; await vSeal(vtEdit ? VK.list.map(z => z.id === vtEdit ? o : z) : [...VK.list, o]); vtEdit = ''; toast('🔐 잠가서 저장했어요'); return cRender();
-    }
-    if (a === 'chg') {
-      const old = prompt('지금 잠금 비밀번호'); if (old == null) return;
-      try { await vKey(old, b64d(VK.salt)).then(k => crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(CL('cls_vault').iv) }, k, b64d(CL('cls_vault').ct))); } catch (err) { return toast('🔒 지금 잠금 비밀번호가 달라요'); }
-      const n1 = prompt('새 잠금 비밀번호 (8자 이상)'); if (!n1) return; if (n1.length < 8) return toast('8자 이상으로 해 주세요');
-      if (prompt('새 잠금 비밀번호 한 번 더') !== n1) return toast('두 번 적은 게 달라요');
-      const salt = crypto.getRandomValues(new Uint8Array(16)); VK.key = await vKey(n1, salt); VK.salt = b64e(salt); await vSeal(VK.list);
-      return toast('🔑 잠금 비밀번호를 바꿨어요 — 다른 기기에서도 새 것으로 열어요', 4000);
+      b.disabled = true; await vSeal(vtEdit ? VK.list.map(z => z.id === vtEdit ? o : z) : [...VK.list, o]); vtEdit = ''; toast('🔐 저장했어요'); return cRender();
     }
   }
 });
@@ -477,7 +466,6 @@ $('pClass').addEventListener('input', e => {
     clearTimeout(xT); xT = setTimeout(() => { const id = opId(sem, subj), o = CL(id) || { id, t: 'op', subj, ay: +sem.split('-')[0], sem: +sem.split('-')[1], text: {} }; put('class', { ...o, text: { ...(o.text || {}), [no]: v } }); }, 700);
   }
   else if (t.id === 'spP' || t.id === 'spQ') { if ($('spSum')) $('spSum').textContent = won((+$('spP').value || 0) * (+$('spQ').value || 1)); }
-  else if (t.id === 'rsQ' || t.id === 'vtQ') { if (t.id === 'rsQ') rsQ = t.value; else { vtQ = t.value; vPoke(); } clearTimeout(xT); xT = setTimeout(() => { cRender(); const i = $(t.id); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); }
-  if (clsTab === 'pw' && VK) vPoke();
+  else if (t.id === 'rsQ' || t.id === 'vtQ') { if (t.id === 'rsQ') rsQ = t.value; else vtQ = t.value; clearTimeout(xT); xT = setTimeout(() => { cRender(); const i = $(t.id); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); }
 });
 $('pClass').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'vtP') document.querySelector('[data-xvt="open"]')?.click(); });
