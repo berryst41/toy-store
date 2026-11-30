@@ -320,7 +320,7 @@ function cToday() {
   const ml = NC.meal?.[d];
   h += `<div class="dhead">🍚 급식</div><div class="box"><div style="padding:8px 0;line-height:1.7">${ml ? ml.map(esc).join(' · ') : '<span class="none" style="padding:0">' + (s.code ? '급식 정보가 없어요' : '학교를 고르면 보여요') + '</span>'}</div></div>`;
   const att = attSummary(d);
-  h += `<div class="dhead">✅ 출결</div><div class="box"><div style="padding:8px 0">${att || (roster().length ? '모두 출석 (적은 것 없음)' : '📋 명렬표를 먼저 넣어 주세요')} <button class="chip" data-ct-go="att" style="margin-left:6px">출결 적기</button></div></div>`;
+  h += `<div class="dhead">✅ 출결</div><div class="box"><div style="padding:8px 0">${att || (roster().length ? '모두 출석 (적은 것 없음)' : '📋 명렬표를 먼저 넣어 주세요')} <button class="chip" data-ct-go="att" style="margin-left:6px">출결 적기</button></div>${attTodo().length ? `<div class="hint" style="padding:0 0 8px">📌 서류·나이스 챙길 출결 ${attTodo().length}건 <button class="chip" data-ct-go="att">보기</button></div>` : ''}</div>`;
   if (window.clsToday) h += clsToday(d); // 📖 오늘 진도 · 📮 아직 다 안 걷힌 것 (class.js)
   const up = neisEvents().filter(e => e.date >= d && e.date <= addDays(d, 21));
   h += `<div class="dhead">🏫 다가오는 학사일정 <small style="font-weight:400">3주</small></div><div class="box">${up.length ? up.map(e => `<div class="row"><span class="when">${esc(dLabel(e.date))}</span><div class="t"><div style="${e.off ? 'color:#e03131' : ''}">${esc(e.title)}</div></div></div>`).join('') : '<div class="none">없어요</div>'}</div>`;
@@ -382,12 +382,20 @@ const ATT_K = ['결석', '지각', '조퇴', '결과'], ATT_WHY = ['질병', '�
 function cAtt() {
   const r = roster(), a = CL('att_' + clsDay) || { marks: {} };
   if (!r.length) return '<div class="banner2">📋 명렬표를 먼저 넣어 주세요. <button class="chip" data-ct-go="roster">명렬표 넣기</button></div>';
-  let h = dayNav(clsDay, 'cls') + '<div class="box">';
+  let h = '';
+  const td = attTodo();
+  if (td.length) h += `<div class="dhead">📌 챙길 것 <small class="hint">서류 받기·나이스 입력 (다 누르면 사라져요)</small></div><div class="box">${td.slice(0, 40).map(({ d, no, v }) => `<div class="row"><span class="when">${esc(dLabel(d))}</span><div class="t"><div>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')} · ${esc(v.k)}${v.why ? '(' + esc(v.why) + ')' : ''}</div>${v.memo ? `<small>${esc(v.memo)}</small>` : ''}</div>${attChips(v, `${d}|${no}`)}</div>`).join('')}${td.length > 40 ? `<div class="hint">…그리고 ${td.length - 40}건 더</div>` : ''}</div>`;
+  h += dayNav(clsDay, 'cls') + '<div class="box">';
   for (const s of r) {
     const m = a.marks?.[s.no] || {};
-    h += `<div class="stu"><span class="nm">${s.no}. ${esc(s.name)}</span>${ATT_K.map(k => `<button class="chip ${m.k === k ? 'on' : ''}" data-att="${s.no}:${k}">${k}</button>`).join('')}${m.k ? `<select data-attw="${s.no}">${ATT_WHY.map(w => `<option ${m.why === w ? 'selected' : ''}>${w}</option>`).join('')}</select><input data-attm="${s.no}" value="${esc(m.memo || '')}" placeholder="메모" style="flex:1;min-width:90px">` : ''}</div>`;
+    h += `<div class="stu"><span class="nm">${s.no}. ${esc(s.name)}</span>${ATT_K.map(k => `<button class="chip ${m.k === k ? 'on' : ''}" data-att="${s.no}:${k}">${k}</button>`).join('')}${m.k ? `<select data-attw="${s.no}">${ATT_WHY.map(w => `<option ${m.why === w ? 'selected' : ''}>${w}</option>`).join('')}</select><input data-attm="${s.no}" value="${esc(m.memo || '')}" placeholder="메모 (예: 체험학습, 장염)" style="flex:1;min-width:90px">${attChips(m, `${clsDay}|${s.no}`)}` : ''}</div>`;
   }
   h += '</div>';
+  h += `<details class="card" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">📅 여러 날 한 번에 (체험학습·며칠 결석)</summary>
+  <div class="row2" style="margin-top:8px"><select class="fld" id="atS">${r.map(s => `<option value="${s.no}">${s.no}. ${esc(s.name)}</option>`).join('')}</select><select class="fld" id="atK" style="max-width:90px">${ATT_K.map(k => `<option>${k}</option>`).join('')}</select><select class="fld" id="atW" style="max-width:110px">${ATT_WHY.map(w => `<option ${w === '출석인정' ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
+  <div class="row2"><input class="fld" type="date" id="atF" value="${clsDay}"><input class="fld" type="date" id="atT" value="${clsDay}"></div>
+  <input class="fld" id="atM" placeholder="메모 (예: 교외체험학습)"><div class="hint">토·일은 빼고 넣어요. 이미 적은 날은 새로 적은 걸로 바뀌어요.</div>
+  <div class="bar"><button class="p" data-attr="1">넣기</button></div></details>`;
   // 이번 달 모아 보기
   const mon = clsDay.slice(0, 7), cnt = {};
   for (const x of S.cls) if (x.t === 'att' && x.date?.startsWith(mon)) for (const [no, v] of Object.entries(x.marks || {})) if (v.k) { (cnt[no] ||= {})[v.k] = (cnt[no][v.k] || 0) + 1; }
@@ -396,12 +404,20 @@ function cAtt() {
   h += `<div class="bar"><button class="g" data-attp="month">🖨️ ${+mon.slice(5)}월 출결 인쇄</button></div>`;
   return h;
 }
-function attSave(no, patch) {
-  const a = CL('att_' + clsDay) || { id: 'att_' + clsDay, t: 'att', date: clsDay, marks: {} };
+function attSave(no, patch, day = clsDay) {
+  const a = CL('att_' + day) || { id: 'att_' + day, t: 'att', date: day, marks: {} };
   const marks = { ...(a.marks || {}) }; marks[no] = { ...(marks[no] || {}), ...patch };
   if (!marks[no].k) delete marks[no];
   put('class', { ...a, marks });
 }
+// v0.29.1 결석 챙기기: 표시마다 📄 서류(미인정은 필요 없음)·🖥️ 나이스 입력 체크 — 다 안 된 것만 📌 챙길 것에
+const attNeedDoc = v => v.why !== '미인정';
+function attTodo() {
+  const out = [], from = `${curAY()}-03-01`;
+  for (const x of S.cls) if (x.t === 'att' && x.date >= from) for (const [no, v] of Object.entries(x.marks || {})) if (v.k && ((attNeedDoc(v) && !v.doc) || !v.neis)) out.push({ d: x.date, no, v });
+  return out.sort((a, b) => a.d.localeCompare(b.d) || a.no - b.no);
+}
+const attChips = (v, key) => `${attNeedDoc(v) ? `<button class="chip ${v.doc ? 'on' : ''}" data-attx="${key}|doc" title="결석계·체험학습 보고서 등">📄 ${v.doc ? '서류 받음' : '서류'}</button>` : ''}<button class="chip ${v.neis ? 'on' : ''}" data-attx="${key}|neis">🖥️ ${v.neis ? '나이스 넣음' : '나이스'}</button>`;
 // 🗣️ 학생 기록 (v0.29): 학생상담 · 학부모상담 · 👀 관찰·누가기록 + 학생별 모아 보기 + 나이스 붙여넣기용
 const RK = [['학생상담', '🧒'], ['학부모상담', '👪'], ['관찰·누가기록', '👀']];
 const rkOf = y => y.k || (/학부모/.test(y.who || '') ? '학부모상담' : '학생상담'); // 옛 상담 기록은 대상으로 나눠요
@@ -514,9 +530,16 @@ $('pClass').addEventListener('click', async e => {
   }
   if ((d = g('rdel'))) { const r = roster(), s = r[+d.rdel]; if (s && confirm(`${s.no}. ${s.name} 학생을 명렬표에서 뺄까요?`)) { saveRoster(r.filter((_, i) => i !== +d.rdel)); cRender(); } return; }
   if ((d = g('att'))) { const [no, k] = d.att.split(':'); const cur = CL('att_' + clsDay)?.marks?.[no]?.k; attSave(no, { k: cur === k ? '' : k, why: cur === k ? '' : (CL('att_' + clsDay)?.marks?.[no]?.why || '질병') }); return cRender(); }
+  if ((d = g('attx'))) { const [day, no, f] = d.attx.split('|'), v = CL('att_' + day)?.marks?.[no]; if (v) { attSave(no, { [f]: !v[f] }, day); cRender(); } return; }
+  if (g('attr')) {
+    const no = $('atS').value, k = $('atK').value, why = $('atW').value, memo = $('atM').value.trim(); let f = $('atF').value, t = $('atT').value;
+    if (!f || !t) return toast('날짜를 골라 주세요'); if (t < f) [f, t] = [t, f];
+    let n = 0; for (let x = f; x <= t && n < 60; x = addDays(x, 1)) { const w = new Date(x + 'T00:00').getDay(); if (w === 0 || w === 6) continue; attSave(no, { k, why, memo, doc: false, neis: false }, x); n++; }
+    toast(`✅ ${n}일 넣었어요`); return cRender();
+  }
   if (g('attp')) {
     const r = roster(), mon = clsDay.slice(0, 7), days = S.cls.filter(x => x.t === 'att' && x.date?.startsWith(mon) && Object.keys(x.marks || {}).length).sort((a, b) => a.date.localeCompare(b.date));
-    return printH(`${+mon.slice(5)}월 출결`, `<table><tr><th>날짜</th><th>학생</th><th>구분</th><th>사유</th><th>메모</th></tr>${days.flatMap(x => Object.entries(x.marks).map(([no, v]) => `<tr><td>${esc(dLabel(x.date))}</td><td>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')}</td><td>${esc(v.k)}</td><td>${esc(v.why || '')}</td><td>${esc(v.memo || '')}</td></tr>`)).join('') || '<tr><td colspan="5">기록 없음</td></tr>'}</table>`);
+    return printH(`${+mon.slice(5)}월 출결`, `<table><tr><th>날짜</th><th>학생</th><th>구분</th><th>사유</th><th>메모</th><th>서류</th><th>나이스</th></tr>${days.flatMap(x => Object.entries(x.marks).map(([no, v]) => `<tr><td>${esc(dLabel(x.date))}</td><td>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')}</td><td>${esc(v.k)}</td><td>${esc(v.why || '')}</td><td>${esc(v.memo || '')}</td><td>${attNeedDoc(v) ? (v.doc ? '○' : '') : '-'}</td><td>${v.neis ? '○' : ''}</td></tr>`)).join('') || '<tr><td colspan="7">기록 없음</td></tr>'}</table>`);
   }
   if ((d = g('csk'))) { csCur = d.csk; if (!csEdit) ls.set('csNew', csCur); return csForm(csCur); }
   if ((d = g('csv'))) { csView = d.csv; ls.set('csView', csView); return cRender(); }
@@ -997,7 +1020,7 @@ function scPrompt() {
     out.push(`[학사일정] ${up.map(e => `${e.date} ${e.title}${e.off ? '(쉬는 날)' : ''}`).join(' / ') || '(없음)'}`);
   }
   if (sc) {
-    const a = attSummary(t); if (roster().length) out.push(`[오늘 출결] ${a || '모두 출석(적은 것 없음)'} / 우리 반 ${roster().length}명`);
+    const a = attSummary(t); if (roster().length) out.push(`[오늘 출결] ${a || '모두 출석(적은 것 없음)'} / 우리 반 ${roster().length}명${attTodo().length ? ` / 서류·나이스 챙길 출결 ${attTodo().length}건` : ''}`);
     const ns = S.notes.filter(n => n.date >= addDays(t, -14)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     if (ns.length) out.push(`[최근 노트] ${ns.map(n => `${n.date} ${n.title}${n.sum?.summary ? ': ' + n.sum.summary.replace(/\s+/g, ' ').slice(0, 160) : ''}`).join(' / ')}`);
     if (window.clsPrompt) out.push(...clsPrompt()); // 제출 확인·오늘 진도·예산 (학생 이름·비밀번호는 안 보내요)
