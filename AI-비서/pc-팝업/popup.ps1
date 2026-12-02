@@ -43,7 +43,7 @@ public static class AiPop {
   public static void Top(IntPtr h, bool on) { SetWindowPos(h, new IntPtr(on ? -1 : -2), 0, 0, 0, 0, 0x0013); }
   public static void Front(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }
   public static bool IsFront(IntPtr h) { return GetForegroundWindow() == h; }
-  public static bool F8() { return (GetAsyncKeyState(0x77) & 1) != 0; }
+  public static bool F8Down() { return (GetAsyncKeyState(0x77) & 0x8000) != 0; }
 }
 "@
 
