@@ -116,7 +116,7 @@ const EKINDS = ['수행평가', '단원평가', '지필평가', '형성평가', 
 const SCALES = { '상중하': ['상', '중', '하'], '3단계': ['잘함', '보통', '노력요함'], '4단계': ['매우잘함', '잘함', '보통', '노력요함'], '통과': ['통과', '미통과'], '점수': null };
 let evOpen = '', evView = ls.get('evView', 'list'), evSubj = '', evSem = '', evKind = '';
 // (v0.33) 점수 평가: 만점(x.max, 없으면 100) · 줄 세우기(ls evSort: no 번호순 | score 점수 높은 순) · 점수만 복사(알림장용)
-let evSort = ls.get('evSort', 'no');
+let evSort = ls.get('evSort', 'no'), evAvg = ls.get('evAvg') === '1'; // evAvg: 복사할 때 평균 넣기 (v0.33.1)
 const evMax = x => +x.max > 0 ? +x.max : 100;
 const evNum = v => v === undefined || v === null || v === '' || isNaN(+v) ? null : +v;
 function evOrder(x, r) {
@@ -126,8 +126,9 @@ function evOrder(x, r) {
 function evCopyText(x) {
   const r = evOrder(x, rosterFor(curAY(x.date))).filter(s => evNum(x.res?.[s.no]) !== null);
   const head = `${x.subj} ${x.title || x.kind} (${evMax(x)}점 만점)`;
-  const body = evSort === 'score' ? r.map(s => `${evNum(x.res[s.no])}점`).join(', ') : r.map(s => `${s.no}번 ${evNum(x.res[s.no])}점`).join(', ');
-  return { text: `${head}\n${body}`, n: r.length };
+  const body = evSort === 'score' ? r.map(s => `${evNum(x.res[s.no])}점`).join('\n') : r.map(s => `${s.no}번 ${evNum(x.res[s.no])}점`).join('\n'); // 한 줄에 하나씩
+  const avg = r.length ? Math.round(r.reduce((a, s) => a + evNum(x.res[s.no]), 0) / r.length * 10) / 10 : 0;
+  return { text: `${head}\n${body}${evAvg && r.length ? `\n평균 ${avg}점` : ''}`, n: r.length };
 }
 const evSemKey = x => `${curAY(x.date)}-${semOf(x.date)}`;
 const nowSem = () => `${curAY()}-${semOf()}`;
@@ -160,7 +161,7 @@ function cEval() {
 function evDetail(x) {
   const r = rosterFor(curAY(x.date)), sc = SCALES[x.scale];
   return `<div class="bar"><button class="g" data-xev="back">← 목록</button>${sc ? `<button class="g" data-xev="fill">빈 칸 모두 '${sc[0]}'</button>` : ''}<button class="g" data-xev="csv">⬇️ 엑셀</button><button class="g" data-xev="print">🖨️</button><button class="g" data-xev="del">🗑️</button></div>
-  ${sc ? '' : `<div class="row2" style="align-items:center;flex-wrap:wrap;gap:6px"><span style="font-size:13.5px;display:flex;align-items:center;gap:4px"><input class="fld" type="number" id="evEM" value="${evMax(x)}" min="1" style="width:80px;margin:0">점 만점</span><button class="chip ${evSort !== 'score' ? 'on' : ''}" data-xevsort="no">🔢 번호순</button><button class="chip ${evSort === 'score' ? 'on' : ''}" data-xevsort="score">⬇️ 점수 높은 순</button><button class="p" data-xev="copy" style="padding:7px 12px">📋 점수만 복사</button></div><div class="hint">📋 점수만 복사: 이름 없이 ${evSort === 'score' ? '높은 점수부터 "100점, 95점…"' : '"1번 95점, 2번 80점…"'}으로 복사돼요 — 알림장에 붙여넣어요</div>`}
+  ${sc ? '' : `<div class="row2" style="align-items:center;flex-wrap:wrap;gap:6px"><span style="font-size:13.5px;display:flex;align-items:center;gap:4px"><input class="fld" type="number" id="evEM" value="${evMax(x)}" min="1" style="width:80px;margin:0">점 만점</span><button class="chip ${evSort !== 'score' ? 'on' : ''}" data-xevsort="no">🔢 번호순</button><button class="chip ${evSort === 'score' ? 'on' : ''}" data-xevsort="score">⬇️ 점수 높은 순</button><button class="p" data-xev="copy" style="padding:7px 12px">📋 점수만 복사</button><label style="font-size:13.5px;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="evAvgChk" ${evAvg ? 'checked' : ''}>평균 넣기</label></div><div class="hint">📋 점수만 복사: 이름 없이 ${evSort === 'score' ? '높은 점수부터' : '번호 순서로 "1번 95점"처럼'} 한 줄에 하나씩${evAvg ? ', 맨 끝에 평균까지' : ''} 복사돼요 — 알림장에 붙여넣어요</div>`}
   <div class="row2"><input class="fld" id="evES" value="${esc(x.subj)}" list="evSL2" style="max-width:110px">${subjDL('evSL2')}<select class="fld" id="evEK" style="max-width:120px">${EKINDS.map(k => `<option ${x.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select><input class="fld" type="date" id="evED" value="${esc(x.date)}" style="max-width:160px"></div>
   <input class="fld" id="evET" value="${esc(x.title || '')}" placeholder="평가 이름" style="font-weight:700">
   <div class="hint" id="evStat" style="margin-top:6px">${esc(evStat(x))}</div>
@@ -524,6 +525,7 @@ $('pClass').addEventListener('change', e => {
   else if (t.id === 'ckDue') { ckSave({ due: t.value }); cRender(); }
   else if (t.id === 'sgSem') { sgSem = t.value; cRender(); }
   else if (t.id === 'evSem') { evSem = t.value; evOpen = ''; cRender(); }
+  else if (t.id === 'evAvgChk') { evAvg = t.checked; ls.set('evAvg', evAvg ? '1' : '0'); cRender(); }
   else if (t.id === 'evEM') { const x = CL(evOpen); if (x && +t.value > 0) { put('class', { ...x, max: +t.value }); cRender(); } }
   else if (t.id === 'xeK') { if (t.value === '단원평가' || t.value === '지필평가') { $('xeSc').value = '점수'; $('xeMaxW').style.display = 'inline-flex'; } }
   else if (t.id === 'xeSc') $('xeMaxW').style.display = t.value === '점수' ? 'inline-flex' : 'none';
