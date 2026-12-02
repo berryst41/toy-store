@@ -70,7 +70,7 @@ function Find-Profile($data) {
 }
 function Get-Cfg {
   if (Test-Path $CFG_PATH) { try { return Get-Content $CFG_PATH -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
-  $c = Find-Chrome; $o = [pscustomobject]@{ exe = $c.exe; profile = (Find-Profile $c.data); sized = $false }
+  $c = Find-Chrome; $o = [pscustomobject]@{ exe = $c.exe; profile = (Find-Profile $c.data) }
   New-Item -ItemType Directory -Force $HOME_DIR | Out-Null; [IO.File]::WriteAllText($CFG_PATH, ($o | ConvertTo-Json)); return $o
 }
 
