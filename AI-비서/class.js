@@ -115,13 +115,27 @@ function pgToggle(id, i, day = today()) { const x = CL(id); if (!x?.rows[i]) ret
 const EKINDS = ['수행평가', '단원평가', '지필평가', '형성평가', '관찰평가', '기타'];
 const SCALES = { '상중하': ['상', '중', '하'], '3단계': ['잘함', '보통', '노력요함'], '4단계': ['매우잘함', '잘함', '보통', '노력요함'], '통과': ['통과', '미통과'], '점수': null };
 let evOpen = '', evView = ls.get('evView', 'list'), evSubj = '', evSem = '', evKind = '';
+// (v0.33) 점수 평가: 만점(x.max, 없으면 100) · 줄 세우기(ls evSort: no 번호순 | score 점수 높은 순) · 점수만 복사(알림장용)
+let evSort = ls.get('evSort', 'no');
+const evMax = x => +x.max > 0 ? +x.max : 100;
+const evNum = v => v === undefined || v === null || v === '' || isNaN(+v) ? null : +v;
+function evOrder(x, r) {
+  if (SCALES[x.scale] || evSort !== 'score') return r;
+  return [...r].sort((a, b) => { const va = evNum(x.res?.[a.no]), vb = evNum(x.res?.[b.no]); return (vb ?? -1e9) - (va ?? -1e9) || (+a.no || 0) - (+b.no || 0); });
+}
+function evCopyText(x) {
+  const r = evOrder(x, rosterFor(curAY(x.date))).filter(s => evNum(x.res?.[s.no]) !== null);
+  const head = `${x.subj} ${x.title || x.kind} (${evMax(x)}점 만점)`;
+  const body = evSort === 'score' ? r.map(s => `${evNum(x.res[s.no])}점`).join(', ') : r.map(s => `${s.no}번 ${evNum(x.res[s.no])}점`).join(', ');
+  return { text: `${head}\n${body}`, n: r.length };
+}
 const evSemKey = x => `${curAY(x.date)}-${semOf(x.date)}`;
 const nowSem = () => `${curAY()}-${semOf()}`;
 const semLabel = k => { const [y, s] = k.split('-'); return `${y}학년도 ${s}학기`; };
 const evals = (sem = evSem || nowSem()) => cls('eval').filter(x => evSemKey(x) === sem);
 function evStat(x) {
   const r = rosterFor(curAY(x.date)), vals = r.map(s => x.res?.[s.no]).filter(v => v !== undefined && v !== '');
-  if (!SCALES[x.scale]) { const n = vals.map(Number).filter(v => !isNaN(v)); return `${vals.length}/${r.length}명${n.length ? ` · 평균 ${Math.round(n.reduce((a, b) => a + b, 0) / n.length * 10) / 10}` : ''}`; }
+  if (!SCALES[x.scale]) { const n = vals.map(Number).filter(v => !isNaN(v)); return `${evMax(x)}점 만점 · ${vals.length}/${r.length}명${n.length ? ` · 평균 ${Math.round(n.reduce((a, b) => a + b, 0) / n.length * 10) / 10}점 · 최고 ${Math.max(...n)} · 최저 ${Math.min(...n)}` : ''}`; }
   return `${vals.length}/${r.length}명 · ${SCALES[x.scale].map(v => `${v} ${vals.filter(z => z === v).length}`).join(' · ')}`;
 }
 function cEval() {
@@ -135,7 +149,7 @@ function cEval() {
   const l = evals(), subs = [...new Set(l.map(y => y.subj))];
   h += `<div class="card"><h4>＋ 새 평가</h4><div class="row2"><input class="fld" id="xeS" list="evSL" placeholder="과목" style="max-width:120px" value="${esc(evSubj)}">${subjDL('evSL')}<select class="fld" id="xeK" style="max-width:130px">${EKINDS.map(k => `<option>${k}</option>`).join('')}</select><input class="fld" type="date" id="xeD" value="${today()}" style="max-width:160px"></div>
   <input class="fld" id="xeT" placeholder="평가 이름 (예: 3단원 글 요약하기, 2단원 단원평가)">
-  <div class="row2"><label style="font-size:13.5px">결과 적는 법</label><select class="fld" id="xeSc" style="max-width:220px">${Object.keys(SCALES).map(k => `<option value="${k}">${k === '점수' ? '점수(숫자)' : k + ' (' + SCALES[k].join('/') + ')'}</option>`).join('')}</select><button class="p" data-xev="new" style="padding:9px 14px">만들기</button></div></div>
+  <div class="row2"><label style="font-size:13.5px">결과 적는 법</label><select class="fld" id="xeSc" style="max-width:220px">${Object.keys(SCALES).map(k => `<option value="${k}">${k === '점수' ? '점수(숫자)' : k + ' (' + SCALES[k].join('/') + ')'}</option>`).join('')}</select><span id="xeMaxW" style="display:none;align-items:center;gap:4px;font-size:13.5px"><input class="fld" type="number" id="xeMax" value="100" min="1" style="width:80px;margin:0">점 만점</span><button class="p" data-xev="new" style="padding:9px 14px">만들기</button></div></div>
   ${needRoster()}
   <div class="sub" style="flex-wrap:wrap"><button class="chip ${!evSubj ? 'on' : ''}" data-xevs="">전체 ${l.length}</button>${subs.map(s => `<button class="chip ${evSubj === s ? 'on' : ''}" data-xevs="${esc(s)}">${esc(s)} ${l.filter(y => y.subj === s).length}</button>`).join('')}</div>
   <div class="sub" style="flex-wrap:wrap"><button class="chip ${!evKind ? 'on' : ''}" data-xevk="">모든 종류</button>${EKINDS.filter(k => l.some(y => y.kind === k)).map(k => `<button class="chip ${evKind === k ? 'on' : ''}" data-xevk="${k}">${k}</button>`).join('')}</div>`;
@@ -146,10 +160,11 @@ function cEval() {
 function evDetail(x) {
   const r = rosterFor(curAY(x.date)), sc = SCALES[x.scale];
   return `<div class="bar"><button class="g" data-xev="back">← 목록</button>${sc ? `<button class="g" data-xev="fill">빈 칸 모두 '${sc[0]}'</button>` : ''}<button class="g" data-xev="csv">⬇️ 엑셀</button><button class="g" data-xev="print">🖨️</button><button class="g" data-xev="del">🗑️</button></div>
+  ${sc ? '' : `<div class="row2" style="align-items:center;flex-wrap:wrap;gap:6px"><span style="font-size:13.5px;display:flex;align-items:center;gap:4px"><input class="fld" type="number" id="evEM" value="${evMax(x)}" min="1" style="width:80px;margin:0">점 만점</span><button class="chip ${evSort !== 'score' ? 'on' : ''}" data-xevsort="no">🔢 번호순</button><button class="chip ${evSort === 'score' ? 'on' : ''}" data-xevsort="score">⬇️ 점수 높은 순</button><button class="p" data-xev="copy" style="padding:7px 12px">📋 점수만 복사</button></div><div class="hint">📋 점수만 복사: 이름 없이 ${evSort === 'score' ? '높은 점수부터 "100점, 95점…"' : '"1번 95점, 2번 80점…"'}으로 복사돼요 — 알림장에 붙여넣어요</div>`}
   <div class="row2"><input class="fld" id="evES" value="${esc(x.subj)}" list="evSL2" style="max-width:110px">${subjDL('evSL2')}<select class="fld" id="evEK" style="max-width:120px">${EKINDS.map(k => `<option ${x.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select><input class="fld" type="date" id="evED" value="${esc(x.date)}" style="max-width:160px"></div>
   <input class="fld" id="evET" value="${esc(x.title || '')}" placeholder="평가 이름" style="font-weight:700">
   <div class="hint" id="evStat" style="margin-top:6px">${esc(evStat(x))}</div>
-  ${needRoster() || `<div class="box">${r.map(s => { const v = x.res?.[s.no] ?? ''; return `<div class="erow"><span class="nm">${s.no}. ${esc(s.name)}</span>${sc ? sc.map(o => `<button class="chip ${v === o ? 'on' : ''}" data-xevr="${s.no}:${esc(o)}">${o}</button>`).join('') : `<input type="number" data-xevn="${s.no}" value="${esc(v)}" style="width:80px" placeholder="점수">`}<input data-xevm="${s.no}" value="${esc(x.note?.[s.no] || '')}" placeholder="메모(잘한 점·보충할 점)" style="flex:1;min-width:120px"></div>`; }).join('')}</div>`}
+  ${needRoster() || `<div class="box">${evOrder(x, r).map(s => { const v = x.res?.[s.no] ?? ''; return `<div class="erow"><span class="nm">${s.no}. ${esc(s.name)}</span>${sc ? sc.map(o => `<button class="chip ${v === o ? 'on' : ''}" data-xevr="${s.no}:${esc(o)}">${o}</button>`).join('') : `<input type="number" data-xevn="${s.no}" value="${esc(v)}" style="width:80px${evNum(v) !== null && (evNum(v) > evMax(x) || evNum(v) < 0) ? ';color:#e03131;font-weight:700' : ''}" placeholder="점수"><span class="hint" style="margin:0 4px 0 2px">/ ${evMax(x)}</span>`}<input data-xevm="${s.no}" value="${esc(x.note?.[s.no] || '')}" placeholder="메모(잘한 점·보충할 점)" style="flex:1;min-width:120px"></div>`; }).join('')}</div>`}
   <p class="hint">메모는 📝 과목별 종합의견 초안을 쓸 때 근거로 써요.</p>`;
 }
 function evStudents() {
@@ -398,16 +413,18 @@ $('pClass').addEventListener('click', async e => {
   if ((d = g('xevs')) && 'xevs' in d) { evSubj = d.xevs; return cRender(); }
   if ((d = g('xevk')) && 'xevk' in d) { evKind = d.xevk; return cRender(); }
   if ((d = g('xevo'))) { evOpen = d.xevo; return cRender(); }
+  if ((d = g('xevsort'))) { evSort = d.xevsort; ls.set('evSort', evSort); return cRender(); }
   if ((d = g('xevr'))) { const x = CL(evOpen); if (!x) return; const [no, v] = d.xevr.split(/:(.*)/s); const res = { ...(x.res || {}) }; if (res[no] === v) delete res[no]; else res[no] = v; put('class', { ...x, res }); return cRender(); }
   if ((d = g('xev'))) {
     const a = d.xev, x = CL(evOpen), r = x ? rosterFor(curAY(x.date)) : roster();
-    if (a === 'new') { const subj = $('xeS').value.trim(); if (!subj) return toast('과목을 적어 주세요'); const o = { id: uid('ev'), t: 'eval', subj, kind: $('xeK').value, title: $('xeT').value.trim(), date: $('xeD').value || today(), scale: $('xeSc').value, res: {}, note: {} }; put('class', o); evOpen = o.id; evSubj = subj; evSem = evSemKey(o); return cRender(); }
+    if (a === 'new') { const subj = $('xeS').value.trim(); if (!subj) return toast('과목을 적어 주세요'); const o = { id: uid('ev'), t: 'eval', subj, kind: $('xeK').value, title: $('xeT').value.trim(), date: $('xeD').value || today(), scale: $('xeSc').value, ...($('xeSc').value === '점수' ? { max: +$('xeMax').value > 0 ? +$('xeMax').value : 100 } : {}), res: {}, note: {} }; put('class', o); evOpen = o.id; evSubj = subj; evSem = evSemKey(o); return cRender(); }
     if (a === 'stucsv') { const l = evals().filter(y => !evSubj || y.subj === evSubj); return csvDown(`평가-${evSubj || '전체'}`, [['번호', '이름', ...l.map(y => `${y.subj} ${y.title || y.kind}`)], ...r.map(s => [s.no, s.name, ...l.map(y => y.res?.[s.no] ?? '')])]); }
     if (a === 'back') { evOpen = ''; return cRender(); }
     if (!x) return;
     if (a === 'fill') { const res = { ...(x.res || {}) }; r.forEach(s => { if ((res[s.no] ?? '') === '') res[s.no] = SCALES[x.scale][0]; }); put('class', { ...x, res }); return cRender(); }
-    if (a === 'csv') return csvDown(`${x.subj}-${x.title || x.kind}`, [['번호', '이름', '결과', '메모'], ...r.map(s => [s.no, s.name, x.res?.[s.no] ?? '', x.note?.[s.no] || ''])]);
-    if (a === 'print') return printH(`${x.subj} ${x.kind} — ${x.title}`, `<p>${esc(x.date)} · ${esc(evStat(x))}</p><table><tr><th>번호</th><th>이름</th><th>결과</th><th>메모</th></tr>${r.map(s => `<tr><td>${s.no}</td><td>${esc(s.name)}</td><td>${esc(x.res?.[s.no] ?? '')}</td><td>${esc(x.note?.[s.no] || '')}</td></tr>`).join('')}</table>`);
+    if (a === 'copy') { const c = evCopyText(x); return c.n ? copyText(c.text, `📋 ${c.n}명 점수를 복사했어요 — 알림장에 붙여넣어요`) : toast('아직 적은 점수가 없어요'); }
+    if (a === 'csv') return csvDown(`${x.subj}-${x.title || x.kind}`, [['번호', '이름', SCALES[x.scale] ? '결과' : `점수(${evMax(x)}점 만점)`, '메모'], ...evOrder(x, r).map(s => [s.no, s.name, x.res?.[s.no] ?? '', x.note?.[s.no] || ''])]);
+    if (a === 'print') return printH(`${x.subj} ${x.kind} — ${x.title}`, `<p>${esc(x.date)} · ${esc(evStat(x))}</p><table><tr><th>번호</th><th>이름</th><th>결과</th><th>메모</th></tr>${evOrder(x, r).map(s => `<tr><td>${s.no}</td><td>${esc(s.name)}</td><td>${esc(x.res?.[s.no] ?? '')}</td><td>${esc(x.note?.[s.no] || '')}</td></tr>`).join('')}</table>`);
     if (a === 'del') { if (!confirm('이 평가를 지울까요?')) return; remove('class', x.id); evOpen = ''; return cRender(); }
   }
   if ((d = g('xopai')) || (d = g('xop'))) {
@@ -507,6 +524,9 @@ $('pClass').addEventListener('change', e => {
   else if (t.id === 'ckDue') { ckSave({ due: t.value }); cRender(); }
   else if (t.id === 'sgSem') { sgSem = t.value; cRender(); }
   else if (t.id === 'evSem') { evSem = t.value; evOpen = ''; cRender(); }
+  else if (t.id === 'evEM') { const x = CL(evOpen); if (x && +t.value > 0) { put('class', { ...x, max: +t.value }); cRender(); } }
+  else if (t.id === 'xeK') { if (t.value === '단원평가' || t.value === '지필평가') { $('xeSc').value = '점수'; $('xeMaxW').style.display = 'inline-flex'; } }
+  else if (t.id === 'xeSc') $('xeMaxW').style.display = t.value === '점수' ? 'inline-flex' : 'none';
   else if (/^evE[SKDT]$/.test(t.id)) { const x = CL(evOpen); if (x) put('class', { ...x, subj: $('evES').value.trim() || x.subj, kind: $('evEK').value, date: $('evED').value || x.date, title: $('evET').value.trim() }); }
   else if (d.xevn) { const x = CL(evOpen); if (!x) return; const res = { ...(x.res || {}) }; if (t.value === '') delete res[d.xevn]; else res[d.xevn] = t.value; put('class', { ...x, res }); if ($('evStat')) $('evStat').textContent = evStat(CL(evOpen)); }
   else if (d.xevm) { const x = CL(evOpen); if (x) put('class', { ...x, note: { ...(x.note || {}), [d.xevm]: t.value.trim() } }); }
