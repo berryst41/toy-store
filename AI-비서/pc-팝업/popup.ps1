@@ -1,4 +1,4 @@
-﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.1.2, 2026-12-03)
+﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.1.3, 2026-12-03)
 #   모드: 🖥️ 전체화면(창 최대화, 맨 위 고정 끔) · 💬 팝업(작은 창, 언제나 맨 위) · 🍓 플로팅(작은 딸기 동그라미만 맨 위)
 #   모드 바꾸기: 창 위쪽 단추 그대로 — [□ 최대화]=전체화면, [❐ 이전 크기]=팝업, [_ 최소화]=플로팅
 #               딸기 동그라미 누르기=팝업, 딸기 오른쪽 클릭=메뉴(팝업·전체화면·끝내기), 끌면 옮기기
@@ -13,7 +13,7 @@ $TITLE = 'AI berryst'                       # index.html <title>과 같아야 �
 $HOME_DIR = Join-Path $env:LOCALAPPDATA 'AI비서팝업'
 $CFG_PATH = Join-Path $HOME_DIR 'config.json'
 $LOG = Join-Path $HOME_DIR '기록.txt'
-$BUB_SIZE = 64                                 # 플로팅 딸기 동그라미 크기(픽셀)
+$BUB_SIZE = 52                                 # 플로팅 딸기 동그라미 크기(픽셀)
 function Log($m) { try { New-Item -ItemType Directory -Force $HOME_DIR | Out-Null; Add-Content -Path $LOG -Value ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $m) -Encoding UTF8 } catch {} }
 
 Add-Type @"
@@ -129,7 +129,7 @@ if ($Install) {
     $l.Save()
   }
   Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList $runArgs -WorkingDirectory $HOME_DIR   # 바로 켜 보기
-  Write-Host "설치했어요 (v1.1.2). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
+  Write-Host "설치했어요 (v1.1.3). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
 }
 
 # ---- 팝업 열기 ----
@@ -167,9 +167,16 @@ function Save-Cfg($k, $v) { $cfg | Add-Member -NotePropertyName $k -NoteProperty
 $bubble = New-Object Windows.Forms.Form
 $bubble.FormBorderStyle = 'None'; $bubble.ShowInTaskbar = $false; $bubble.TopMost = $true; $bubble.StartPosition = 'Manual'
 $bubble.AutoScaleMode = 'None'; $bubble.MinimumSize = $bubble.MaximumSize = New-Object Drawing.Size($BUB_SIZE, $BUB_SIZE); $bubble.Size = New-Object Drawing.Size($BUB_SIZE, $BUB_SIZE); $bubble.Location = New-Object Drawing.Point($bp[0], $bp[1])
-$bubble.BackColor = [Drawing.Color]::FromArgb(255, 221, 228); $bubble.Text = 'AI 딸기'; $bubble.Cursor = [Windows.Forms.Cursors]::Hand
+$bubble.BackColor = [Drawing.Color]::FromArgb(214, 40, 70); $bubble.Text = 'AI 딸기'; $bubble.Cursor = [Windows.Forms.Cursors]::Hand
 $png = Join-Path $HOME_DIR 'icon.png'
-if (Test-Path $png) { $bubble.BackgroundImage = [Drawing.Image]::FromFile($png); $bubble.BackgroundImageLayout = 'Zoom' }
+if (Test-Path $png) {   # 잘 보이게: 진한 빨강 테두리 + 하양 줄 + 딸기를 크게(그림 가장자리 여백은 잘라 냄)
+  $src = [Drawing.Image]::FromFile($png); $bmp = New-Object Drawing.Bitmap($BUB_SIZE, $BUB_SIZE); $g = [Drawing.Graphics]::FromImage($bmp)
+  $g.SmoothingMode = 'AntiAlias'; $g.InterpolationMode = 'HighQualityBicubic'; $g.Clear($bubble.BackColor)
+  $g.FillEllipse([Drawing.Brushes]::White, 3, 3, $BUB_SIZE - 6, $BUB_SIZE - 6)
+  $in = New-Object Drawing.Drawing2D.GraphicsPath; $in.AddEllipse(5, 5, $BUB_SIZE - 10, $BUB_SIZE - 10); $g.SetClip($in)
+  $cut = [int]($src.Width * 0.1); $g.DrawImage($src, (New-Object Drawing.Rectangle(5, 5, ($BUB_SIZE - 10), ($BUB_SIZE - 10))), $cut, $cut, ($src.Width - 2 * $cut), ($src.Height - 2 * $cut), [Drawing.GraphicsUnit]::Pixel)
+  $g.Dispose(); $src.Dispose(); $bubble.BackgroundImage = $bmp; $bubble.BackgroundImageLayout = 'None'
+}
 else { $lb = New-Object Windows.Forms.Label; $lb.Text = 'AI'; $lb.Dock = 'Fill'; $lb.TextAlign = 'MiddleCenter'; $lb.Font = New-Object Drawing.Font('Malgun Gothic', 14, [Drawing.FontStyle]::Bold); $lb.Enabled = $false; $bubble.Controls.Add($lb) }
 $gp = New-Object Drawing.Drawing2D.GraphicsPath; $gp.AddEllipse(0, 0, $BUB_SIZE, $BUB_SIZE); $bubble.Region = New-Object Drawing.Region($gp)   # 동그랗게 자르기
 $tip = New-Object Windows.Forms.ToolTip; $tip.SetToolTip($bubble, "AI 딸기 — 누르면 열려요`n끌면 옮겨요 · 오른쪽 클릭 = 메뉴")
