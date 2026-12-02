@@ -52,7 +52,7 @@ function cChk() {
   }
   const l = cls('chk'), open = l.filter(y => !y.closed).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), done = l.filter(y => y.closed).sort((a, b) => (b.due || b.made || '').localeCompare(a.due || a.made || ''));
   const card = y => { const g = ckGot(y), od = y.due && y.due < today() && g < r.length; return `<div class="card" data-xcko="${y.id}" style="cursor:pointer"><h4>📮 ${esc(y.title)}</h4><div class="meta">${y.due ? `마감 ${esc(dLabel(y.due))} · <span style="${od ? 'color:#e03131;font-weight:700' : ''}">${esc(dday(y.due))}</span> · ` : ''}${g}/${r.length}명 냄${r.length - g > 0 ? ` · 안 냄 ${r.length - g}` : ' 🎉'}</div>${bar(g, r.length, od)}</div>`; };
-  return `${needRoster()}<div class="card"><h4>＋ 새로 걷을 것</h4><div class="row2"><input class="fld" id="ckNew" placeholder="예: 현장체험학습 동의서, 방과후 신청서"><input class="fld" type="date" id="ckNewDue" style="max-width:170px" title="마감"><button class="p" data-xck="new" style="padding:9px 14px">만들기</button></div><div class="hint">가정통신문 회신·동의서·숙제처럼 학생마다 냈는지 확인할 것을 만들어요. 오늘 화면과 AI 비서도 안 낸 수를 알아요.</div></div>
+  return `${needRoster()}<div class="card"><h4>＋ 새로 걷을 것</h4><div class="row2"><input class="fld" id="ckNew" placeholder="예: 현장체험학습 동의서, 방과후 신청서"><input class="fld" type="date" id="ckNewDue" value="${today()}" style="max-width:170px" title="마감 (그대로 두면 오늘)"><button class="p" data-xck="new" style="padding:9px 14px">만들기</button></div><div class="hint">가정통신문 회신·동의서·숙제처럼 학생마다 냈는지 확인할 것을 만들어요. 오늘 화면과 AI 비서도 안 낸 수를 알아요.</div></div>
   ${open.length ? open.map(card).join('') : '<div class="box"><div class="none">걷는 중인 게 없어요</div></div>'}
   ${done.length ? `<details class="fold"><summary>📦 다 걷은 것 ${done.length}개</summary>${done.map(card).join('')}</details>` : ''}`;
 }
@@ -315,7 +315,7 @@ document.addEventListener('click', e => {
   let x = ckOfCool(id);
   if (!x) {
     const title = String(c?.text || '쿨메신저에서 온 것').replace(/\s+/g, ' ').trim().slice(0, 40);
-    x = { id: uid('ck'), t: 'chk', title, due: c?.due || '', made: today(), got: {}, closed: false, cool: id }; put('class', x);
+    x = { id: uid('ck'), t: 'chk', title, due: c?.due || today(), made: today(), got: {}, closed: false, cool: id }; put('class', x);
     toast('📮 제출 확인표를 만들었어요 — 낸 학생을 눌러 주세요', 3500);
   }
   ckOpen = x.id; clsTab = 'chk'; ls.set('clsTab', clsTab); goPage('pClass');
@@ -357,7 +357,7 @@ $('pClass').addEventListener('click', async e => {
   if ((d = g('xckt'))) { const x = CL(ckOpen); if (!x) return; const got = { ...(x.got || {}) }; if (got[d.xckt]) delete got[d.xckt]; else got[d.xckt] = today(); ckSave({ got }); return cRender(); }
   if ((d = g('xck'))) {
     const a = d.xck, x = CL(ckOpen), r = roster();
-    if (a === 'new') { const title = $('ckNew').value.trim(); if (!title) return toast('무엇을 걷는지 적어 주세요'); const o = { id: uid('ck'), t: 'chk', title, due: $('ckNewDue').value || '', made: today(), got: {}, closed: false }; put('class', o); ckOpen = o.id; toast('📮 만들었어요 — 낸 학생을 눌러요'); return cRender(); }
+    if (a === 'new') { const t0 = today(), title = $('ckNew').value.trim() || `${+t0.slice(5, 7)}/${+t0.slice(8)} 제출물`; const o = { id: uid('ck'), t: 'chk', title, due: $('ckNewDue').value || t0, made: t0, got: {}, closed: false }; put('class', o); ckOpen = o.id; toast('📮 만들었어요 — 낸 학생을 눌러요'); return cRender(); }
     if (a === 'back') { ckOpen = ''; return cRender(); }
     if (!x) return;
     if (a === 'all') { const got = { ...(x.got || {}) }; r.forEach(s => { got[s.no] ||= today(); }); ckSave({ got }); }
