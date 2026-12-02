@@ -98,13 +98,13 @@ function cProg() {
   if (!x || pgSel === 'new') {
     return h + `<div class="card"><h4>＋ 진도표 넣기</h4><input class="fld" id="pgSubj" list="pgSubjL" placeholder="과목 (예: 국어)">${subjDL('pgSubjL')}
     <textarea class="fld" id="pgPaste" rows="8" placeholder="엑셀·한글 진도표에서 '단원 | 학습 내용 | 쪽수' 칸을 복사해서 붙여넣기 (제목 줄이 있으면 알아서 맞춰요)&#10;칸이 하나면 한 줄 = 한 차시"></textarea>
-    <div class="bar"><button class="p" data-xpg="add">넣기</button></div><div class="hint">오늘 시간표에 이 과목이 있으면 ☀️ 오늘 화면에 그날 나갈 진도가 떠요. 교육과정 진도표 파일(PDF·한글)은 📁 서류철에 걸어 둬도 돼요.</div></div>`;
+    <div class="bar"><button class="p" data-xpg="add">넣기</button><button class="g" data-filein="pgPaste">📂 파일에서 넣기</button></div><div class="hint">오늘 시간표에 이 과목이 있으면 ☀️ 오늘 화면에 그날 나갈 진도가 떠요. 교육과정 진도표 파일(PDF·한글)은 📁 서류철에 걸어 둬도 돼요.</div></div>`;
   }
   const dn = x.rows.filter(r => r.d).length, nx = x.rows.findIndex(r => !r.d);
   h += `<div class="card"><div style="display:flex;align-items:center;gap:8px"><h4 style="flex:1;margin:0">📖 ${esc(x.subj)}</h4><span class="hint">${dn}/${x.rows.length}차시</span></div>${bar(dn, x.rows.length)}
   ${nx >= 0 ? `<div style="margin-top:8px">👉 다음: <b>${esc(x.rows[nx].u)}</b> ${esc(x.rows[nx].c)} ${x.rows[nx].p ? `<small>(${esc(x.rows[nx].p)}쪽)</small>` : ''} <button class="chip" data-xpgd="${nx}">✓ 했어요</button></div>` : '<div style="margin-top:8px">🎉 진도를 다 나갔어요</div>'}</div>
   <div class="sub" style="flex-wrap:wrap">${[['all', '전체'], ['left', '남은 것'], ['done', '한 것']].map(([k, t]) => `<button class="chip ${pgF === k ? 'on' : ''}" data-xpgf="${k}">${t}</button>`).join('')}<button class="chip" data-xpg="paste">📋 더 붙여넣기</button><button class="chip" data-xpg="ren">✏️ 과목 이름</button><button class="chip" data-xpg="print">🖨️</button><button class="chip" data-xpg="del">🗑️</button></div>
-  <div id="pgMore" style="display:none"><textarea class="fld" id="pgPaste" rows="6" placeholder="붙여넣으면 지금 진도표 아래에 이어 붙여요"></textarea><div class="bar"><button class="p" data-xpg="append">이어 붙이기</button><button class="g" data-xpg="replace">통째로 바꾸기</button></div></div>
+  <div id="pgMore" style="display:none"><textarea class="fld" id="pgPaste" rows="6" placeholder="붙여넣으면 지금 진도표 아래에 이어 붙여요"></textarea><div class="bar"><button class="p" data-xpg="append">이어 붙이기</button><button class="g" data-filein="pgPaste">📂 파일에서 넣기</button><button class="g" data-xpg="replace">통째로 바꾸기</button></div></div>
   <div style="overflow-x:auto"><table class="tt prt" style="min-width:420px"><thead><tr><th style="width:38px">#</th><th style="width:28%">단원</th><th>학습 내용</th><th style="width:70px">쪽</th><th style="width:76px">했어요</th></tr></thead><tbody>
   ${x.rows.map((r, i) => ({ r, i })).filter(({ r }) => pgF === 'all' || (pgF === 'left' ? !r.d : r.d)).map(({ r, i }) => `<tr class="${r.d ? 'done' : i === nx ? 'next' : ''}"><td>${i + 1}</td><td style="text-align:left">${esc(r.u)}</td><td style="text-align:left">${esc(r.c)}</td><td>${esc(r.p)}</td><td style="text-decoration:none"><button class="del" data-xpgd="${i}" style="text-decoration:none">${r.d ? '✅ ' + esc(r.d.slice(5).replace('-', '/')) : '⬜'}</button></td></tr>`).join('')}</tbody></table></div>`;
   return h;

@@ -194,7 +194,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
     <div class="att" id="att"><span id="attName"></span><button id="attX" title="빼기">✕</button></div>
     <div class="inbar">
       <button class="ib" id="bFile" title="파일 붙이기(사진·PDF)">📎</button>
-      <input type="file" id="file" accept="image/*,application/pdf,.txt" hidden>
+      <input type="file" id="file" accept="image/*,application/pdf,.txt,.xlsx,.xls,.xlsm,.csv,.tsv,.ods,.hwpx,.hwp" hidden>
       <textarea id="inp" rows="1" placeholder="무엇이든 물어보세요 (예: 내일 3시 학년회의 넣어줘)"></textarea>
       <button class="ib" id="bMic" title="말로 하기">🎤</button>
       <button class="ib send" id="bSend" title="보내기">➤</button>
@@ -403,7 +403,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.33.1';
+const VERSION = '0.34.0';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1898,6 +1898,7 @@ $('file').onchange = () => {
   const f = $('file').files[0]; $('file').value = '';
   if (!f) return;
   if (f.size > 15 * 1024 * 1024) return toast('파일이 너무 커요(15MB까지)');
+  if (typeof fiExt === 'function' && fiExt(f) === 'hwp') return toast(FI_HWP_MSG, 9000); // 옛 한글은 hwpx로 저장해서 (filein.js)
   attach = f; $('attName').textContent = `📎 ${f.name}`; $('att').classList.add('show');
 };
 $('attX').onclick = () => { attach = null; $('att').classList.remove('show'); };
@@ -2159,7 +2160,8 @@ async function send(text) {
   try {
     await gRefresh(); // 구글 일정·메일 (3분 안에 받아 둔 게 있으면 그걸 써요)
     const hist = S.chat.filter(m => chatIn(m, cm)).slice(-16).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
-    if (file) hist[hist.length - 1].parts.push({ inline_data: { mime_type: file.type || 'application/octet-stream', data: await toB64(file) } });
+    if (file && typeof isDocFile === 'function' && isDocFile(file)) hist[hist.length - 1].parts.push({ text: await docText(file) }); // 📂 엑셀·hwpx는 글로 바꿔서 (filein.js)
+    else if (file) hist[hist.length - 1].parts.push({ inline_data: { mime_type: file.type || 'application/octet-stream', data: await toB64(file) } });
     let r = await gemini(hist);
     const looked = [];
     for (let round = 0; round < 2 && (r.actions || []).some(x => LOOK.has(x.type)); round++) {
@@ -2558,5 +2560,6 @@ setTimeout(() => { if (!ls.get('gkey') && ls.get('keyHint') !== today()) { ls.se
 </script>
 <script src="school.js"></script>
 <script src="class.js"></script>
+<script src="filein.js"></script>
 </body>
 </html>

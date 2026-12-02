@@ -377,7 +377,7 @@ function cTT() {
   for (let p = 0; p < n; p++) h += `<tr><th><input data-pt="${p}" value="${esc(c.periods[p] || '')}" style="font-size:11px" placeholder="09:00-09:40"><div>${p + 1}교시</div></th>${[1, 2, 3, 4, 5].map(w => `<td><input data-tt="${w}:${p}" value="${esc(c.week[w]?.[p] || '')}"></td>`).join('')}</tr>`;
   h += `</tbody></table><div class="bar"><button class="g" data-tta="add">＋ 교시</button><button class="g" data-tta="del">－ 교시</button><button class="g" data-tta="paste">📋 엑셀에서 붙여넣기</button><button class="g" data-tta="neis">🏫 나이스 이번 주로 채우기</button><button class="g" data-tta="print">🖨️ 인쇄</button></div>`;
   h += `<div class="row2"><label style="font-size:13.5px">날마다 쓸 시간표:</label><select class="fld" id="ttPrefer" style="max-width:240px"><option value="neis" ${c.prefer === 'neis' ? 'selected' : ''}>나이스 먼저 (없으면 내 시간표)</option><option value="me" ${c.prefer === 'me' ? 'selected' : ''}>내 시간표 먼저</option></select></div>`;
-  h += `<div id="ttPaste" style="display:none"><textarea class="fld" id="ttPasteT" rows="6" placeholder="엑셀에서 월~금 시간표 칸을 복사해서 붙여넣기 (한 줄 = 한 교시)"></textarea><div class="bar"><button class="p" data-tta="pasteok">넣기</button></div></div>`;
+  h += `<div id="ttPaste" style="display:none"><textarea class="fld" id="ttPasteT" rows="6" placeholder="엑셀에서 월~금 시간표 칸을 복사해서 붙여넣기 (한 줄 = 한 교시)"></textarea><div class="bar"><button class="p" data-tta="pasteok">넣기</button><button class="g" data-filein="ttPasteT">📂 파일에서 넣기</button></div></div>`;
   return h;
 }
 function saveTT(fn) { const c = ttCfg(); const n = { id: 'cls_tt', t: 'tt', periods: [...c.periods], week: JSON.parse(JSON.stringify(c.week || {})), prefer: c.prefer }; fn(n); put('class', n); }
@@ -396,10 +396,11 @@ function rosterParse(txt) {
   if (!rows.length) return [];
   let cols = null;
   const RC = RCOLS(), have = new Set(RC.map(f => f[0]));
-  const hk = rows[0].map(h => { const e = RC.find(f => normH(f[1]) === normH(h)); if (e) return e[0]; const m = RMAP.find(([re]) => re.test(h.replace(/\s+/g, ' '))); return m && have.has(m[1]) ? m[1] : ''; });
-  if (hk.includes('name') && hk.filter(Boolean).length >= 2) { // 제목 줄이 있어요 → 칸 이름으로 나눠요
+  const hkOf = row => row.map(h => { const e = RC.find(f => normH(f[1]) === normH(h)); if (e) return e[0]; const m = RMAP.find(([re]) => re.test(h.replace(/\s+/g, ' '))); return m && have.has(m[1]) ? m[1] : ''; });
+  const hi = rows.slice(0, 5).findIndex(row => { const k = hkOf(row); return k.includes('name') && k.filter(Boolean).length >= 2; }), hk = hi >= 0 ? hkOf(rows[hi]) : [];
+  if (hi >= 0) { // 항목 줄이 있어요 → 칸 이름으로 나눠요 (그 위의 제목 줄은 버려요)
     const used = new Set(); cols = hk.map(k => { if (!k) return ''; if (used.has(k)) { k = /t$/.test(k) ? ['p1t', 'p2t', 'stel'].find(x => !used.has(x)) || '' : ''; } if (k) used.add(k); return k; });
-    rows.shift();
+    rows = rows.slice(hi + 1);
   }
   let k = 0;
   return rows.map(r => {
@@ -424,7 +425,7 @@ function cRoster() {
   const RC = RCOLS(), r = roster(), olds = S.cls.filter(y => y.t === 'roster_old').sort((a, b) => b.ay - a.ay);
   let h = (newYearNeed() ? `<div class="card" style="background:#fff9db"><h4>🌱 새 학년도 (${curAY()}학년도)</h4><div class="hint" style="line-height:1.6">지금 명렬표는 <b>${rosterAY()}학년도</b> 반(${r.length}명)이에요. 보관하면:<br>• 명렬표가 비워져서 새 반을 넣을 수 있어요<br>• 지난 반 학생 기록·생기부 점검·평가는 지워지지 않고, 학년도를 골라 다시 볼 수 있어요<br>• 열려 있던 📮 제출 확인은 닫고, 📖 진도표는 접어 둬요</div><div class="bar"><button class="p" data-rost="arch">📦 ${rosterAY()}학년도 반 보관하고 새로 시작</button></div></div>` : '')
     + (olds.length ? `<div class="hint" style="margin-bottom:6px">📦 보관한 반: ${olds.map(o => `${o.ay}학년도 ${o.list?.length || 0}명 <button class="chip" data-rost-old="${o.ay}">⬇️ 엑셀</button>`).join(' · ')}</div>` : '') + `<div class="hint">엑셀·한글의 <b>학급 명부(비상연락망)</b>를 제목 줄까지 복사해서 📋 붙여넣기에 넣으면 칸 이름을 보고 알아서 나눠요. <b>✏️ 표의 칸을 눌러 바로 고쳐요</b> — 고치고 다른 칸을 누르거나 잠깐 멈추면 저절로 저장돼요(초록색으로 반짝). 옆으로 넘겨도 번호·이름은 늘 보여요. 학생 정보는 내 계정에만 저장되고 AI에게는 보내지 않아요.</div>
-  <div class="bar"><button class="g" data-rost="paste">📋 엑셀에서 붙여넣기</button><button class="g" data-rost="add">＋ 학생</button><button class="g" data-rost="print">🖨️ 인쇄</button><button class="g" data-rost="csv">⬇️ 엑셀 받기</button><button class="g" data-rost="coledit">✏️ 항목 고치기</button><span class="hint" style="align-self:center">지금 ${r.length}명</span></div>
+  <div class="bar"><button class="g" data-rost="paste">📋 엑셀에서 붙여넣기</button><button class="g" data-filein="rosterT">📂 파일에서 넣기</button><button class="g" data-rost="add">＋ 학생</button><button class="g" data-rost="print">🖨️ 인쇄</button><button class="g" data-rost="csv">⬇️ 엑셀 받기</button><button class="g" data-rost="coledit">✏️ 항목 고치기</button><span class="hint" style="align-self:center">지금 ${r.length}명</span></div>
   <div id="rostPaste" style="display:none"><textarea class="fld" id="rosterT" rows="8" placeholder="엑셀에서 복사한 그대로 붙여넣기 (제목 줄 포함)&#10;제목 줄이 없으면 이 순서로 봐요: ${RC.map(f => f[1]).join(', ')}&#10;이름만 한 줄에 하나씩 적어도 돼요"></textarea>
   <div class="bar"><button class="p" data-rost="pasteok">넣기 (지금 명렬표를 바꿔요)</button><button class="g" data-rost="pastecancel">취소</button></div></div>`;
   if (rcEdit) h += rcEditor();
