@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $URL = 'https://berryst41.github.io/toy-store/AI-%EB%B9%84%EC%84%9C/'
 $TITLE = 'AI berryst'                       # index.html <title>과 같아야 해요
 $HOME_DIR = Join-Path $env:LOCALAPPDATA 'AI비서팝업'
-$CFG = Join-Path $HOME_DIR 'config.json'
+$CFG_PATH = Join-Path $HOME_DIR 'config.json'
 $LOG = Join-Path $HOME_DIR '기록.txt'
 function Log($m) { try { New-Item -ItemType Directory -Force $HOME_DIR | Out-Null; Add-Content -Path $LOG -Value ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $m) -Encoding UTF8 } catch {} }
 
@@ -42,6 +42,8 @@ public static class AiPop {
   public static bool IsTop(IntPtr h) { return (GetWindowLong(h, -20) & 0x8) != 0; }
   public static void Top(IntPtr h, bool on) { SetWindowPos(h, new IntPtr(on ? -1 : -2), 0, 0, 0, 0, 0x0013); }
   public static void Front(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }
+  [DllImport("user32.dll")] static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
+  public static void Move(IntPtr h, int x, int y, int w, int hh) { if (IsIconic(h)) ShowWindow(h, 9); ShowWindow(h, 1); MoveWindow(h, x, y, w, hh, true); }
   public static bool IsFront(IntPtr h) { return GetForegroundWindow() == h; }
   public static bool F8Down() { return (GetAsyncKeyState(0x77) & 0x8000) != 0; }
 }
@@ -66,9 +68,9 @@ function Find-Profile($data) {
   if ($best) { $best } else { 'Default' }
 }
 function Get-Cfg {
-  if (Test-Path $CFG) { try { return Get-Content $CFG -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
+  if (Test-Path $CFG_PATH) { try { return Get-Content $CFG_PATH -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
   $c = Find-Chrome; $o = [pscustomobject]@{ exe = $c.exe; profile = (Find-Profile $c.data); sized = $false }
-  New-Item -ItemType Directory -Force $HOME_DIR | Out-Null; $o | ConvertTo-Json | Set-Content $CFG -Encoding UTF8; return $o
+  New-Item -ItemType Directory -Force $HOME_DIR | Out-Null; [IO.File]::WriteAllText($CFG_PATH, ($o | ConvertTo-Json)); return $o
 }
 
 $self = Join-Path $HOME_DIR 'popup.ps1'
@@ -89,7 +91,7 @@ if ($Install) {
     $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]1); $w.Write([byte]0); $w.Write([byte]0); $w.Write([byte]0); $w.Write([byte]0)
     $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$b.Length); $w.Write([uint32]22); $w.Write($b); $w.Flush(); [IO.File]::WriteAllBytes($ico, $ms.ToArray())
   }
-  Remove-Item $CFG -ErrorAction SilentlyContinue; $c = Get-Cfg
+  Remove-Item $CFG_PATH -ErrorAction SilentlyContinue; $c = Get-Cfg
   $sh = New-Object -ComObject WScript.Shell
   foreach ($dir in $desk, $startup) {
     $l = $sh.CreateShortcut((Join-Path $dir $lnkName))
@@ -108,15 +110,17 @@ $h = [AiPop]::Find($TITLE)
 if (-not $mx.WaitOne(0)) { if ([AiPop]::Alive($h)) { [AiPop]::Front($h) }; return }   # 이미 지키는 중 → 앞으로만
 $cfg = Get-Cfg
 if (-not [AiPop]::Alive($h)) {
-  $args2 = @("--profile-directory=`"$($cfg.profile)`"", "--app=$URL")
-  if (-not $cfg.sized) { # 처음 한 번만 크기·자리 정하기 (그다음부턴 사용자가 옮긴 자리를 크롬이 기억)
-    Add-Type -AssemblyName System.Windows.Forms; $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    $args2 += "--window-size=430,$([Math]::Min(860, $wa.Height - 40))", "--window-position=$($wa.Right - 450),$($wa.Top + 20)"
-    $cfg.sized = $true; $cfg | ConvertTo-Json | Set-Content $CFG -Encoding UTF8
-  }
-  Start-Process -FilePath $cfg.exe -ArgumentList $args2
+  Start-Process -FilePath $cfg.exe -ArgumentList @("--profile-directory=`"$($cfg.profile)`"", "--app=$URL")
   for ($i = 0; $i -lt 60 -and -not [AiPop]::Alive($h); $i++) { Start-Sleep -Milliseconds 500; $h = [AiPop]::Find($TITLE) }
   if (-not [AiPop]::Alive($h)) { Log "창을 못 찾았어요 (크롬: $($cfg.exe), 프로필: $($cfg.profile))"; return }
+  Start-Sleep -Milliseconds 400
+  if (-not $cfg.sized) { # 처음 한 번만 크기·자리 정하기: 오른쪽 위, 쿨메신저 비서 창이 있으면 그 왼쪽 (그다음부턴 옮긴 자리를 크롬이 기억)
+    Add-Type -AssemblyName System.Windows.Forms; $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $x = $wa.Right - 450
+    try { $ui = Get-Content "$env:LOCALAPPDATA\CoolAI\ui.json" -Raw | ConvertFrom-Json; if ($ui.x -gt $wa.Left + 500) { $x = [Math]::Min($x, $ui.x - 440) } } catch {}
+    [AiPop]::Front($h); [AiPop]::Move($h, $x, $wa.Top + 20, 430, [Math]::Min(860, $wa.Height - 40))
+    $cfg.sized = $true; [IO.File]::WriteAllText($CFG_PATH, ($cfg | ConvertTo-Json))
+  }
 }
 [AiPop]::Top($h, $true); [AiPop]::Front($h); Log '팝업 열고 맨 위로 고정'
 # 창이 있는 동안 맨 위 고정을 지켜요 (F8 = 고정 켜기/끄기). 창을 닫으면 이 프로그램도 끝나요
