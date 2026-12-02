@@ -1,4 +1,4 @@
-﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.1, 2026-12-02)
+﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.1.2, 2026-12-03)
 #   모드: 🖥️ 전체화면(창 최대화, 맨 위 고정 끔) · 💬 팝업(작은 창, 언제나 맨 위) · 🍓 플로팅(작은 딸기 동그라미만 맨 위)
 #   모드 바꾸기: 창 위쪽 단추 그대로 — [□ 최대화]=전체화면, [❐ 이전 크기]=팝업, [_ 최소화]=플로팅
 #               딸기 동그라미 누르기=팝업, 딸기 오른쪽 클릭=메뉴(팝업·전체화면·끝내기), 끌면 옮기기
@@ -13,7 +13,7 @@ $TITLE = 'AI berryst'                       # index.html <title>과 같아야 �
 $HOME_DIR = Join-Path $env:LOCALAPPDATA 'AI비서팝업'
 $CFG_PATH = Join-Path $HOME_DIR 'config.json'
 $LOG = Join-Path $HOME_DIR '기록.txt'
-$BUBBLE = 64                                 # 플로팅 딸기 동그라미 크기(픽셀)
+$BUB_SIZE = 64                                 # 플로팅 딸기 동그라미 크기(픽셀)
 function Log($m) { try { New-Item -ItemType Directory -Force $HOME_DIR | Out-Null; Add-Content -Path $LOG -Value ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $m) -Encoding UTF8 } catch {} }
 
 Add-Type @"
@@ -129,7 +129,7 @@ if ($Install) {
     $l.Save()
   }
   Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList $runArgs -WorkingDirectory $HOME_DIR   # 바로 켜 보기
-  Write-Host "설치했어요 (v1.1). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
+  Write-Host "설치했어요 (v1.1.2). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
 }
 
 # ---- 팝업 열기 ----
@@ -160,18 +160,18 @@ if ($rc.Count -ne 4 -or -not (OnScreen $rc[0] $rc[1])) {
 }
 # 플로팅 딸기 자리: 지난번 자리, 처음이면 오른쪽 아래쪽
 $bp = @($cfg.bubble)
-if ($bp.Count -ne 2 -or -not (OnScreen $bp[0] $bp[1])) { $bp = @(($wa.Right - $BUBBLE - 16), ($wa.Bottom - $BUBBLE - 120)) }
+if ($bp.Count -ne 2 -or -not (OnScreen $bp[0] $bp[1])) { $bp = @(($wa.Right - $BUB_SIZE - 16), ($wa.Bottom - $BUB_SIZE - 120)) }
 function Save-Cfg($k, $v) { $cfg | Add-Member -NotePropertyName $k -NotePropertyValue $v -Force; try { [IO.File]::WriteAllText($CFG_PATH, ($cfg | ConvertTo-Json)) } catch {} }
 
 # ---- 🍓 플로팅 딸기 동그라미 (언제나 맨 위, 누르면 팝업, 끌면 옮기기, 오른쪽 클릭 메뉴) ----
 $bubble = New-Object Windows.Forms.Form
 $bubble.FormBorderStyle = 'None'; $bubble.ShowInTaskbar = $false; $bubble.TopMost = $true; $bubble.StartPosition = 'Manual'
-$bubble.AutoScaleMode = 'None'; $bubble.Size = New-Object Drawing.Size($BUBBLE, $BUBBLE); $bubble.Location = New-Object Drawing.Point($bp[0], $bp[1])
+$bubble.AutoScaleMode = 'None'; $bubble.MinimumSize = $bubble.MaximumSize = New-Object Drawing.Size($BUB_SIZE, $BUB_SIZE); $bubble.Size = New-Object Drawing.Size($BUB_SIZE, $BUB_SIZE); $bubble.Location = New-Object Drawing.Point($bp[0], $bp[1])
 $bubble.BackColor = [Drawing.Color]::FromArgb(255, 221, 228); $bubble.Text = 'AI 딸기'; $bubble.Cursor = [Windows.Forms.Cursors]::Hand
 $png = Join-Path $HOME_DIR 'icon.png'
 if (Test-Path $png) { $bubble.BackgroundImage = [Drawing.Image]::FromFile($png); $bubble.BackgroundImageLayout = 'Zoom' }
 else { $lb = New-Object Windows.Forms.Label; $lb.Text = 'AI'; $lb.Dock = 'Fill'; $lb.TextAlign = 'MiddleCenter'; $lb.Font = New-Object Drawing.Font('Malgun Gothic', 14, [Drawing.FontStyle]::Bold); $lb.Enabled = $false; $bubble.Controls.Add($lb) }
-$gp = New-Object Drawing.Drawing2D.GraphicsPath; $gp.AddEllipse(0, 0, $BUBBLE, $BUBBLE); $bubble.Region = New-Object Drawing.Region($gp)   # 동그랗게 자르기
+$gp = New-Object Drawing.Drawing2D.GraphicsPath; $gp.AddEllipse(0, 0, $BUB_SIZE, $BUB_SIZE); $bubble.Region = New-Object Drawing.Region($gp)   # 동그랗게 자르기
 $tip = New-Object Windows.Forms.ToolTip; $tip.SetToolTip($bubble, "AI 딸기 — 누르면 열려요`n끌면 옮겨요 · 오른쪽 클릭 = 메뉴")
 $menu = New-Object Windows.Forms.ContextMenuStrip
 [void]$menu.Items.Add('💬 팝업으로 열기', $null, { Set-Mode 'popup' })
@@ -198,7 +198,7 @@ function Set-Mode($m) {
   $script:mode = $m
   if ($m -eq 'float') {          # 🍓 플로팅: 크롬 창은 숨기고(작업 표시줄에서도 사라짐) 딸기 동그라미만 맨 위에
     [AiPop]::Top($script:h, $false); [AiPop]::Show($script:h, 0)
-    $bubble.Show(); [AiPop]::Top($bubble.Handle, $true)
+    $bubble.Show(); $bubble.Size = New-Object Drawing.Size($BUB_SIZE, $BUB_SIZE); [AiPop]::Top($bubble.Handle, $true)   # 윈도우가 창 너비를 136으로 늘려서 띄운 뒤 다시 맞춤
   } elseif ($m -eq 'full') {     # 🖥️ 전체화면: 창 최대화, 맨 위 고정은 끔(다른 창도 쓸 수 있게)
     $bubble.Hide(); [AiPop]::Show($script:h, 3); [AiPop]::Top($script:h, $false); [AiPop]::Front($script:h)
   } else {                       # 💬 팝업: 지난번 팝업 자리·크기로, 언제나 맨 위
