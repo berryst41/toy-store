@@ -403,7 +403,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.30.0';
+const VERSION = '0.31.0';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1624,6 +1624,9 @@ const modeCfg = () => { try { return { m: 'life', at: 0, ...JSON.parse(ls.get('m
 // (v0.27) 시간 따라 저절로: school.js의 autoState()가 {m, since}를 줘요. 손으로 바꾼 게(at) 마지막 경계(since)보다 나중이면 그걸 따라요
 function effMode() { const c = modeCfg(), a = window.autoState?.(); return a && (c.at || 0) < a.since ? a.m : c.m; }
 const isSchool = () => effMode() === 'school';
+// 💬 (v0.31) 대화방 나누기: 대화마다 mode 꼬리표 → 지금 모드 대화만 보이고 AI에게도 그것만 보내요.
+// 꼬리표 없는 옛 대화·반복 알림은 두 방 모두에 보여요
+const chatIn = (m, md = effMode()) => !m.mode || m.mode === md;
 function setMode(m, push = true, at = Date.now()) {
   ls.set('mode', JSON.stringify({ m, at }));
   applyMode();
@@ -1637,6 +1640,7 @@ function applyMode() {
   $('inp').placeholder = sc ? '학교 일 무엇이든 (예: 금요일까지 생기부 마감 넣어줘)' : '무엇이든 물어보세요 (예: 내일 3시 치과 넣어줘)';
   window.scMode?.(sc);
   $('quick').innerHTML = QUICKS[sc ? 'school' : 'life'].map((q, i) => `<button class="chip" data-i="${i}">${q[0]}</button>`).join('');
+  if (window.chatReady && lastChatMode !== effMode()) { try { renderChat(); $('msgs').scrollTop = $('msgs').scrollHeight; } catch (e) { /* 아직 준비 전 */ } } // 대화방도 바꿔요
 }
 $('bMode').onclick = () => { setMode(isSchool() ? 'life' : 'school'); toast((isSchool() ? '🏫 학교 모드로 바꿨어요' : '🏠 일상 모드로 바꿨어요') + (window.modeUntil?.() || ''), 3500); };
 applyMode();
@@ -1654,13 +1658,15 @@ $('quick').onclick = e => {
 };
 
 /* ---------- 대화 화면 ---------- */
-function welcomeHTML() {
-  const t = today();
-  const ev = allEvents().filter(e => e.date === t).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-  const td = S.todos.filter(x => !x.done && x.kind !== 'remember');
+// all=true(☀️ 브리핑 팝업)면 학교·일상 합쳐서, 아니면(대화방 첫 카드) 지금 모드 것만 (v0.31)
+function welcomeHTML(all = false) {
+  const t = today(), sc = isSchool(), md = effMode();
+  const mine = x => all || (window.otherMode ? !otherMode(x) : !x.mode || x.mode === md); // school.js 읽히기 전엔 꼬리표로만
+  const ev = allEvents().filter(e => e.date === t && mine(e)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const td = S.todos.filter(x => !x.done && x.kind !== 'remember' && mine(x));
   const late = td.filter(x => x.due && x.due < t).length;
   const unread = G.mails.filter(m => m.unread).length;
-  let h = `<div class="welcome">안녕하세요! 😊 <b>${dLabel(t)}</b>이에요.<br>`;
+  let h = `<div class="welcome"><div style="font-size:12px;color:var(--sub);margin-bottom:2px">${all ? '☀️ 오늘 한눈에 (🏫 학교 + 🏠 일상)' : sc ? '🏫 학교 대화방 — 🏠 일상 대화는 위 단추로 바꾸면 보여요' : '🏠 일상 대화방 — 🏫 학교 대화는 위 단추로 바꾸면 보여요'}</div>안녕하세요! 😊 <b>${dLabel(t)}</b>이에요.<br>`;
   if (WX && WX.day === t) h += `${esc(wxText())}<br>`;
   else if (!wxLoc()) h += `<span data-open-set="1" style="color:var(--sub);font-size:13px;cursor:pointer;text-decoration:underline">🌤️ 날씨 지역을 정하면 여기와 아침 브리핑에 날씨가 나와요 → 설정</span><br>`;
   if (unread) h += `안 읽은 메일 <b>${unread}통</b> (최근 3일)<br>`;
@@ -1668,7 +1674,7 @@ function welcomeHTML() {
   if (wait) h += `<div class="banner" data-go-work="1" style="background:#fff4e6;color:#d9480f">✋ PC 일꾼이 허락을 기다려요 (${wait}개) → 보러 가기</div>`;
   h += ev.length ? `오늘 일정 <b>${ev.length}개</b>: ${ev.map(e => esc((e.time ? e.time + ' ' : '') + e.title)).join(', ')}<br>` : '오늘 잡힌 일정은 없어요.<br>';
   h += td.length ? `남은 할 일 <b>${td.length}개</b>${late ? ` (마감 지난 것 <b style="color:var(--warn)">${late}개</b>)` : ''}<br>` : '';
-  const ct = coolOpen().filter(x => x.kind === 'todo');
+  const ct = sc || all ? coolOpen().filter(x => x.kind === 'todo') : []; // 쿨메신저는 학교 것
   if (window.scAbsent) h += scAbsent(); // ✅ 오늘 결석·지각 (학교 모드, school.js)
   if (ct.length) h += `📨 쿨메신저 할 일 <b>${ct.length}개</b>${ct.some(x => x.due && x.due <= t) ? ` (오늘까지 <b style="color:var(--warn)">${ct.filter(x => x.due && x.due <= t).length}개</b>)` : ''}<br>`;
   h += `<span style="color:var(--sub);font-size:13px">일정 넣기·할 일 정리·메일 정리·궁금한 것 무엇이든 말해 주세요. 🎤로 말해도 돼요.</span>`;
@@ -1776,13 +1782,15 @@ function msgHTML(m) {
 }
 // 어제까지의 대화는 지우지 않고 접어 둬요 → 오늘 브리핑 카드가 늘 대화 맨 위 가까이에 있어요
 // 펼치면 기기에 있는 7일 치 + 서버에서 불러온 더 오래된 것(olderChat, 기기엔 저장 안 함)을 함께 보여 줘요
-let showOld = false, olderChat = null, olderBusy = false;
+let showOld = false, olderChat = null, olderBusy = false, lastChatMode = '';
+window.chatReady = true;
 function renderChat(extra = '') {
   if (!extra && busy) extra = '<div class="typing">비서가 생각하고 있어요… ✍️</div>'; // 대답 기다리는 중에 다른 일(반복 일·동기화)로 화면을 다시 그려도 "생각 중"이 사라지지 않게
   const near = $('msgs').scrollHeight - $('msgs').scrollTop - $('msgs').clientHeight < 80;
-  const t = today(), list = S.chat.slice(-100), have = new Set(S.chat.map(m => m.id));
+  const md = lastChatMode = effMode(); // 💬 지금 모드 대화방만
+  const t = today(), list = S.chat.filter(m => chatIn(m, md)).slice(-100), have = new Set(S.chat.map(m => m.id));
   const old = list.filter(m => ymd(new Date(m.ts || 0)) < t), now = list.filter(m => ymd(new Date(m.ts || 0)) >= t);
-  const older = (olderChat || []).filter(m => !have.has(m.id));
+  const older = (olderChat || []).filter(m => !have.has(m.id) && chatIn(m, md));
   const oldHTML = !showOld
     ? (old.length || owner ? `<button class="oldbtn" data-old="1">📜 지난 대화 보기${old.length ? ` (최근 ${old.length}개)` : ''}</button>` : '')
     : `<button class="oldbtn" data-old="0">📜 지난 대화 접기</button>`
@@ -1806,7 +1814,7 @@ function briefPopCheck() {
   $('bBriefPop').classList.toggle('show', hidden);
 }
 $('msgs').addEventListener('scroll', briefPopCheck, { passive: true });
-$('bBriefPop').onclick = () => { $('briefPop').innerHTML = welcomeHTML(); $('mBrief').classList.add('show'); };
+$('bBriefPop').onclick = () => { $('briefPop').innerHTML = welcomeHTML(true); $('mBrief').classList.add('show'); }; // 팝업은 학교+일상 합쳐서
 $('briefPopX').onclick = () => $('mBrief').classList.remove('show');
 $('briefPop').onclick = e => {
   const hit = e.target.closest('[data-sug],[data-open-set],[data-go-work],[data-go-att]'); if (!hit) return;
@@ -2145,11 +2153,12 @@ async function send(text) {
   if (!text) text = '이 파일 내용을 정리해 줘.';
   busy = true; $('inp').value = ''; grow();
   const file = attach; attach = null; $('att').classList.remove('show');
-  const um = { id: uid('c'), role: 'user', text, file: file?.name || '', ts: Date.now() };
+  const cm = effMode(); // 이 대화가 들어갈 방(대답 기다리는 사이 모드가 바뀌어도 같은 방에)
+  const um = { id: uid('c'), role: 'user', text, file: file?.name || '', ts: Date.now(), mode: cm };
   S.chat.push(um); renderChat('<div class="typing">비서가 생각하고 있어요… ✍️</div>');
   try {
     await gRefresh(); // 구글 일정·메일 (3분 안에 받아 둔 게 있으면 그걸 써요)
-    const hist = S.chat.slice(-16).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
+    const hist = S.chat.filter(m => chatIn(m, cm)).slice(-16).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
     if (file) hist[hist.length - 1].parts.push({ inline_data: { mime_type: file.type || 'application/octet-stream', data: await toB64(file) } });
     let r = await gemini(hist);
     const looked = [];
@@ -2191,7 +2200,7 @@ async function send(text) {
     else if (fails.length) reply = `⚠️ **일부는 처리하지 못했어요** — 아래 ⚠️ 줄을 확인해 주세요.\n\n` + reply;
     else if (!(r.actions || []).length && /(수정|변경|바꿔|맞춰|설정|만들어|넣어|지워|등록)\S*\s*(둘게요|뒀어요|드릴게요|드렸어요|놨어요|했어요)/.test(reply)) reply += '\n\n⚠️ (실제로는 아무것도 바뀌지 않았어요. 한 번 더 말씀해 주세요)';
     if (!res.wait.length) reply = reply.replace(/[^.!?\n]*허락(해|하여|을 눌러)\s*주세요[.!?~]?/g, '').replace(/[ \t]+\n/g, '\n').trim(); // 허락 카드가 없는데 "허락해 주세요"라고 하면 그 문장 빼기
-    const am = { id: uid('c'), role: 'model', text: reply || (res.done.length ? '해 뒀어요.' : '(대답이 비어 있어요)'), acts: res.done, ts: Date.now() };
+    const am = { id: uid('c'), role: 'model', text: reply || (res.done.length ? '해 뒀어요.' : '(대답이 비어 있어요)'), acts: res.done, ts: Date.now(), mode: cm };
     if (res.wait.length) am.ask = { status: 'wait', items: res.wait.map(w => w.d), actions: res.wait.map(w => w.a) };
     put('chat', am); renderChat();
     if (owner && res.addedIds.length) { am.check = await verifyOnServer(res.addedIds); put('chat', am); renderChat(); }
@@ -2505,7 +2514,7 @@ $('sSave').onclick = () => {
   pushProfile(briefChanged ? { brief: nb } : {}); renderUsage(); $('mSet').classList.remove('show');
   toast(bOn && !owner ? '저장했어요. 아침 브리핑 알림은 로그인해야 와요' : bOn && !ls.get('pushOn') ? '저장했어요. 알림을 받으려면 [🔔 이 기기에서 알림 받기]도 눌러 주세요' : '저장했어요', 4500);
 };
-$('sClearChat').onclick = () => { if (!confirm('대화 내용만 지울까요? (일정·할 일·기억은 그대로예요)')) return; [...S.chat].forEach(m => remove('chat', m.id)); renderChat(); toast('대화를 지웠어요'); };
+$('sClearChat').onclick = () => { const nm = isSchool() ? '🏫 학교' : '🏠 일상'; if (!confirm(`지금 보이는 ${nm} 대화방 내용만 지울까요? (다른 방 대화·일정·할 일·기억은 그대로예요)`)) return; S.chat.filter(m => m.mode === effMode()).forEach(m => remove('chat', m.id)); renderChat(); toast(nm + ' 대화를 지웠어요'); };
 $('sBackup').onclick = () => {
   const data = JSON.stringify({ app: 'ai-secretary', version: VERSION, me: ls.get('me'), ...S }, null, 1);
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));

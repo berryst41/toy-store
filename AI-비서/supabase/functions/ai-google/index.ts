@@ -294,10 +294,11 @@ async function buildBrief(uid: string) {
   const todos = (items || []).filter((i: any) => i.kind === 'todo' && !i.data.done && i.data.kind !== 'remember').map((i: any) => i.data);
   const { data: rows } = await admin.from('ai_google_accounts').select('*').eq('user_id', uid);
   let unread = 0;
+  const unreadBy: Record<string, number> = { school: 0, life: 0 };
   if (CID && CSECRET) for (const a of (rows || []) as Acct[]) {
     const m = use['g:' + a.email.toLowerCase()] || '';
     try { (await calList(a, t, t)).forEach((e: any) => ev.push({ time: e.time, title: e.title, m })); } catch (_) { /* 계정 하나가 안 돼도 계속 */ }
-    if (canMail(a) && (sch || m !== 'school')) try { const d = await g(a, 'https://gmail.googleapis.com/gmail/v1/users/me/messages?' + new URLSearchParams({ q: 'is:unread in:inbox newer_than:1d', maxResults: '50' })); unread += (d.messages || []).length; } catch (_) { /* */ }
+    if (canMail(a) && (sch || m !== 'school')) try { const d = await g(a, 'https://gmail.googleapis.com/gmail/v1/users/me/messages?' + new URLSearchParams({ q: 'is:unread in:inbox newer_than:1d', maxResults: '50' })); const n = (d.messages || []).length; unread += n; unreadBy[m || (sch ? 'school' : 'life')] += n; } catch (_) { /* */ }
   }
   // 📱 캘린더 다리 앱이 올린 폰 캘린더(삼성·내 폰 등) 일정 (v0.8) — 이미 연결한 구글 계정 캘린더와 같은 일정은 한 번만
   const gmails = new Set(((rows || []) as Acct[]).map(a => a.email.toLowerCase()));
@@ -371,13 +372,52 @@ async function buildBrief(uid: string) {
   else if (unread >= 3) tips.push('메일 요약 받아 보기');
   if (!sch && tmSch) tips.push('내일은 학교 가는 날 — 준비물 미리 보기');
   if (tips.length) lines.push('💡 ' + tips.join(' · '));
-  const d = kst();
-  return { title: `${sch ? '🏫' : '🏠'} ${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WD[d.getUTCDay()]}) ${sch ? '학교 가는 날' : '쉬는 날'} 아침 브리핑`, body: lines.join('\n'), mode: now };
+  const d = kst(), day = `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WD[d.getUTCDay()]})`;
+
+  // 💬 (v0.31) 대화방용: 🏫 학교 브리핑 / 🏠 일상 브리핑을 따로 만들어요 (폰 알림은 위의 합친 것 그대로)
+  // 꼬리표 없는 일정: 학교 가는 날 학교 끝나는 시각 전이면 학교, 아니면 일상. 꼬리표 없는 할 일·메일 요약은 오늘이 어떤 날인지로
+  const evM = (e: BEv) => e.m || (sch && !(e.time && e.time >= endT) ? 'school' : 'life');
+  const tdM = (x: any) => x.mode || now;
+  const part = (m: 'school' | 'life') => {
+    const L: string[] = [], S = m === 'school';
+    const es = ev.filter(e => evM(e) === m);
+    if (es.length) L.push(`📅 오늘 ${S ? '학교 ' : ''}일정 ${es.length}개: ` + evTxt(es, 6));
+    else if (!S || sch) L.push(S ? '📅 오늘 학교 일정 없음' : sch ? '📅 퇴근 뒤 일정 없음' : '📅 오늘 잡힌 일정 없음');
+    if (S) for (const x of lines) if (/^(📚|🍱|✅ 오늘 출결)/.test(x)) L.push(x);
+    const td = todos.filter((x: any) => tdM(x) === m);
+    const tT = td.filter((x: any) => x.due === t), tL = td.filter((x: any) => x.due && x.due < t), tM = td.filter((x: any) => x.due === tm);
+    if (tT.length) L.push('⏰ 오늘 마감: ' + tT.slice(0, 3).map((x: any) => x.title).join(', '));
+    if (tL.length && (sch || !S)) L.push(`⚠️ 마감 지난 할 일 ${tL.length}개`);
+    if (S) {
+      if (cT.length) L.push('📨 쿨메신저 오늘 마감: ' + cT.slice(0, 3).map(x => x.text.slice(0, 25)).join(', '));
+      if (sch && cLate.length) L.push(`📨 쿨메신저 마감 지남 ${cLate.length}개`);
+      if (cTm.length && (!sch ? tmSch : true)) L.push(`📨 내일${sch ? '' : '(학교)'} 마감: ` + cTm.slice(0, 3).map(x => x.text.slice(0, 25)).join(', '));
+    }
+    if (m === now) for (const x of lines) if (/^(✍️|✅ 할 일 있는 메일)/.test(x)) L.push(x);
+    if (unreadBy[m]) L.push(`📬 안 읽은 메일 ${unreadBy[m]}통`);
+    const tp: string[] = [];
+    if (tM.length && (!S || sch || tmSch)) tp.push(`내일 마감 ${tM.length}개 미리 챙기기`);
+    if (tL.length && (sch || !S)) tp.push('마감 지난 할 일 정리하기');
+    if (m === now && replyN) tp.push('답장할 메일 먼저 보내기');
+    if (S && !sch && tmSch) tp.push('내일은 학교 가는 날 — 준비물 미리 보기');
+    if (tp.length) L.push('💡 ' + tp.join(' · '));
+    return L;
+  };
+  const pS = part('school'), pL = part('life');
+  const parts: { mode: string; title: string; body: string }[] = [];
+  // 쉬는 날 학교 방은 챙길 게 있을 때만 (일정 없음 한 줄뿐이면 안 보내요)
+  if (sch || pS.length) parts.push({ mode: 'school', title: `🏫 ${day} 학교 브리핑${sch ? '' : ' (쉬는 날)'}`, body: pS.join('\n') });
+  parts.push({ mode: 'life', title: `🏠 ${day} ${sch ? '퇴근 뒤·일상' : '일상'} 브리핑`, body: pL.join('\n') });
+  return { title: `${sch ? '🏫' : '🏠'} ${day} ${sch ? '학교 가는 날' : '쉬는 날'} 아침 브리핑`, body: lines.join('\n'), mode: now, parts };
 }
-// (v0.28) 아침 브리핑을 💬 대화창에도 남겨요
-async function briefChat(uid: string, msg: { title: string; body: string }) {
-  const id = 'c' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 6);
-  await admin.from('ai_items').upsert({ id, user_id: uid, kind: 'chat', data: { role: 'model', text: `☀️ **${msg.title}**\n\n${msg.body}`, acts: ['☀️ 아침 브리핑'], ts: Date.now() }, deleted: false });
+// (v0.28) 아침 브리핑을 💬 대화창에도 남겨요 — (v0.31) 🏫 학교 방·🏠 일상 방에 따로
+async function briefChat(uid: string, msg: { title: string; body: string; parts?: { mode: string; title: string; body: string }[] }) {
+  const list = msg.parts?.length ? msg.parts : [{ mode: '', title: msg.title, body: msg.body }];
+  const ts = Date.now();
+  await admin.from('ai_items').upsert(list.map((p, i) => ({
+    id: 'c' + (ts + i).toString(36).slice(-4) + Math.random().toString(36).slice(2, 6), user_id: uid, kind: 'chat',
+    data: { role: 'model', text: `☀️ **${p.title}**\n\n${p.body}`, acts: ['☀️ 아침 브리핑'], ts: ts + i, ...(p.mode ? { mode: p.mode } : {}) }, deleted: false
+  })));
 }
 async function vapidKey() {
   const { data: cfg } = await admin.from('ai_push_config').select('*').eq('id', 1).single();
