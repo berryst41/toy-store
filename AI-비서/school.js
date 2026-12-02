@@ -291,7 +291,7 @@ const behId = (no, ay = curAY()) => `beh_${ay}_${no}`;
 const behOf = (no, ay = curAY()) => CL(behId(no, ay)) || (b => b && b.ay == null && curAY(ymd(new Date(b.at || Date.now()))) === +ay ? b : null)(CL('beh_' + no)); // 옛 beh_번호도 읽어요
 function rosterArchive() { // 지난 반 보관: 명렬표 → roster_<학년도>, 열린 제출 확인 닫기, 진도표 접기
   const x = CL('cls_roster'), ay = rosterAY();
-  put('class', { id: 'roster_' + ay, t: 'roster_old', ay, list: x?.list || [], at: Date.now() });
+  put('class', { id: 'roster_' + ay, t: 'roster_old', ay, list: x?.list || [], ...(x?.cols ? { cols: x.cols } : {}), at: Date.now() });
   for (const c of S.cls.filter(c => c.t === 'chk' && !c.closed)) put('class', { ...c, closed: true });
   for (const p of S.cls.filter(c => c.t === 'prog' && !c.arch)) put('class', { ...p, arch: ay });
   put('class', { ...(x || {}), id: 'cls_roster', t: 'roster', ay: curAY(), list: [] });
@@ -385,11 +385,18 @@ function saveTT(fn) { const c = ttCfg(); const n = { id: 'cls_tt', t: 'tt', peri
 const RF = [['no', '번호', 50], ['name', '이름', 80], ['sex', '성별', 50], ['birth', '생년월일', 104], ['addr', '주소', 220], ['p1', '주양육자', 84], ['p1t', '연락처(주)', 122], ['p2', '부양육자', 84], ['p2t', '연락처(부)', 122], ['stel', '학생 연락처', 122], ['sib', '형제자매', 110], ['first', '맏이', 50], ['note', '특이사항', 220]];
 const RMAP = [[/학생.*(연락|전화|휴대)|본인.*(연락|전화|휴대)/, 'stel'], [/(연락|전화|휴대).*[(（]\s*부\s*[)）]|^부.*(연락처|전화)|보호자\s*2.*(연락|전화)/, 'p2t'], [/연락|전화|휴대/, 'p1t'],
   [/부양육|보호자\s*2|^부$|아버지/, 'p2'], [/주양육|보호자|^모$|어머니|학부모/, 'p1'], [/^(번호|번|no\.?)$/i, 'no'], [/이름|성명/, 'name'], [/성별/, 'sex'], [/생년|생일/, 'birth'], [/주소/, 'addr'], [/형제|자매/, 'sib'], [/맏이/, 'first'], [/특이|비고|메모|참고/, 'note']];
+// ✏️ (v0.32) 항목(칸)을 선생님이 고쳐요: cls_roster.cols = [{c:키, n:이름, w:너비}] — 없으면 RF 그대로
+// 번호(no)·이름(name)은 출결·기록과 이어져서 빼거나 옮기지 못하고 이름만 바꿔요
+const RCOLS = (x = CL('cls_roster')) => Array.isArray(x?.cols) && x.cols.length ? x.cols.map(o => [o.c, o.n, o.w || 110]) : RF;
+const RLOCK = new Set(['no', 'name']);
+function saveCols(cols, list) { const x = CL('cls_roster') || {}; put('class', { ...x, id: 'cls_roster', t: 'roster', ay: rosterAY(), list: list || x.list || [], cols: cols.map(([c, n, w]) => ({ c, n, w })) }); }
+const normH = h => String(h || '').replace(/\s+/g, '').toLowerCase();
 function rosterParse(txt) {
   let rows = txt.split(/\r?\n/).map(l => l.split('\t').map(x => x.trim())).filter(r => r.some(Boolean));
   if (!rows.length) return [];
   let cols = null;
-  const hk = rows[0].map(h => { const m = RMAP.find(([re]) => re.test(h.replace(/\s+/g, ' '))); return m ? m[1] : ''; });
+  const RC = RCOLS(), have = new Set(RC.map(f => f[0]));
+  const hk = rows[0].map(h => { const e = RC.find(f => normH(f[1]) === normH(h)); if (e) return e[0]; const m = RMAP.find(([re]) => re.test(h.replace(/\s+/g, ' '))); return m && have.has(m[1]) ? m[1] : ''; });
   if (hk.includes('name') && hk.filter(Boolean).length >= 2) { // 제목 줄이 있어요 → 칸 이름으로 나눠요
     const used = new Set(); cols = hk.map(k => { if (!k) return ''; if (used.has(k)) { k = /t$/.test(k) ? ['p1t', 'p2t', 'stel'].find(x => !used.has(x)) || '' : ''; } if (k) used.add(k); return k; });
     rows.shift();
@@ -399,20 +406,29 @@ function rosterParse(txt) {
     const s = {};
     if (cols) cols.forEach((c, i) => { if (c && r[i]) s[c] = r[i]; });
     else if (r.length === 1) { const m = r[0].match(/^(\d+)[\s.,)번]*\s*(.+)$/); if (m) { s.no = m[1]; s.name = m[2]; } else s.name = r[0]; }
-    else if (/^\d+$/.test(r[0])) RF.forEach(([c], i) => { if (r[i]) s[c] = r[i]; });
-    else RF.slice(1).forEach(([c], i) => { if (r[i]) s[c] = r[i]; });
+    else if (/^\d+$/.test(r[0])) RC.forEach(([c], i) => { if (r[i]) s[c] = r[i]; });
+    else RC.filter(f => f[0] !== 'no').forEach(([c], i) => { if (r[i]) s[c] = r[i]; });
     k = /^\d+$/.test(String(s.no || '')) ? +s.no : k + 1; s.no = k;
     return s;
   }).filter(s => s.name);
 }
+let rcEdit = false;
+function rcEditor() {
+  const RC = RCOLS();
+  return `<div class="card" style="background:#f4f8ff"><h4>✏️ 항목 고치기</h4><div class="hint">칸에 새 이름을 쓰고 다른 곳을 누르면 바로 저장돼요. ◀ ▶로 순서를 옮기고 ✕로 뺄 수 있어요(번호·이름은 이름만 바꿀 수 있어요).</div>`
+    + RC.map(([c, n], i) => `<div style="display:flex;gap:6px;align-items:center;margin:5px 0"><input class="fld" data-rcn="${i}" value="${esc(n)}" style="flex:1;margin:0">`
+      + (RLOCK.has(c) ? '<span class="hint" style="width:118px;text-align:center">🔒 꼭 있어야 해요</span>' : `<button class="g" data-rcm="${i}:-1" ${i <= 2 ? 'disabled' : ''} title="앞으로">◀</button><button class="g" data-rcm="${i}:1" ${i === RC.length - 1 ? 'disabled' : ''} title="뒤로">▶</button><button class="g" data-rcx="${i}" title="항목 빼기" style="color:var(--warn)">✕</button>`) + '</div>').join('')
+    + `<div class="bar"><button class="g" data-rost="coladd">＋ 항목 더하기</button><button class="g" data-rost="colreset">↩️ 처음 항목으로</button><button class="p" data-rost="coledit">다 했어요</button></div></div>`;
+}
 function cRoster() {
-  const r = roster(), olds = S.cls.filter(y => y.t === 'roster_old').sort((a, b) => b.ay - a.ay);
+  const RC = RCOLS(), r = roster(), olds = S.cls.filter(y => y.t === 'roster_old').sort((a, b) => b.ay - a.ay);
   let h = (newYearNeed() ? `<div class="card" style="background:#fff9db"><h4>🌱 새 학년도 (${curAY()}학년도)</h4><div class="hint" style="line-height:1.6">지금 명렬표는 <b>${rosterAY()}학년도</b> 반(${r.length}명)이에요. 보관하면:<br>• 명렬표가 비워져서 새 반을 넣을 수 있어요<br>• 지난 반 학생 기록·생기부 점검·평가는 지워지지 않고, 학년도를 골라 다시 볼 수 있어요<br>• 열려 있던 📮 제출 확인은 닫고, 📖 진도표는 접어 둬요</div><div class="bar"><button class="p" data-rost="arch">📦 ${rosterAY()}학년도 반 보관하고 새로 시작</button></div></div>` : '')
     + (olds.length ? `<div class="hint" style="margin-bottom:6px">📦 보관한 반: ${olds.map(o => `${o.ay}학년도 ${o.list?.length || 0}명 <button class="chip" data-rost-old="${o.ay}">⬇️ 엑셀</button>`).join(' · ')}</div>` : '') + `<div class="hint">엑셀·한글의 <b>학급 명부(비상연락망)</b>를 제목 줄까지 복사해서 📋 붙여넣기에 넣으면 칸 이름을 보고 알아서 나눠요. <b>✏️ 표의 칸을 눌러 바로 고쳐요</b> — 고치고 다른 칸을 누르거나 잠깐 멈추면 저절로 저장돼요(초록색으로 반짝). 옆으로 넘겨도 번호·이름은 늘 보여요. 학생 정보는 내 계정에만 저장되고 AI에게는 보내지 않아요.</div>
-  <div class="bar"><button class="g" data-rost="paste">📋 엑셀에서 붙여넣기</button><button class="g" data-rost="add">＋ 학생</button><button class="g" data-rost="print">🖨️ 인쇄</button><button class="g" data-rost="csv">⬇️ 엑셀 받기</button><span class="hint" style="align-self:center">지금 ${r.length}명</span></div>
-  <div id="rostPaste" style="display:none"><textarea class="fld" id="rosterT" rows="8" placeholder="엑셀에서 복사한 그대로 붙여넣기 (제목 줄 포함)&#10;제목 줄이 없으면 이 순서로 봐요: ${RF.map(f => f[1]).join(', ')}&#10;이름만 한 줄에 하나씩 적어도 돼요"></textarea>
+  <div class="bar"><button class="g" data-rost="paste">📋 엑셀에서 붙여넣기</button><button class="g" data-rost="add">＋ 학생</button><button class="g" data-rost="print">🖨️ 인쇄</button><button class="g" data-rost="csv">⬇️ 엑셀 받기</button><button class="g" data-rost="coledit">✏️ 항목 고치기</button><span class="hint" style="align-self:center">지금 ${r.length}명</span></div>
+  <div id="rostPaste" style="display:none"><textarea class="fld" id="rosterT" rows="8" placeholder="엑셀에서 복사한 그대로 붙여넣기 (제목 줄 포함)&#10;제목 줄이 없으면 이 순서로 봐요: ${RC.map(f => f[1]).join(', ')}&#10;이름만 한 줄에 하나씩 적어도 돼요"></textarea>
   <div class="bar"><button class="p" data-rost="pasteok">넣기 (지금 명렬표를 바꿔요)</button><button class="g" data-rost="pastecancel">취소</button></div></div>`;
-  h += r.length ? `<div style="overflow-x:auto;border-radius:12px"><table class="tt rost" style="min-width:${RF.reduce((a, f) => a + f[2], 40)}px"><thead><tr>${RF.map(f => `<th style="width:${f[2]}px">${f[1]}</th>`).join('')}<th style="width:40px"></th></tr></thead><tbody>${r.map((s, i) => `<tr>${RF.map(([c]) => `<td><input data-rf="${i}:${c}" value="${esc(s[c] ?? '')}"${c === 'addr' || c === 'note' ? ' style="text-align:left"' : ''}></td>`).join('')}<td><button class="del" data-rdel="${i}" title="빼기">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="box"><div class="none">아직 명렬표가 없어요. 📋 붙여넣기로 한 번에 넣어요</div></div>';
+  if (rcEdit) h += rcEditor();
+  h += r.length ? `<div style="overflow-x:auto;border-radius:12px"><table class="tt rost" style="min-width:${RC.reduce((a, f) => a + f[2], 40)}px"><thead><tr>${RC.map(f => `<th style="width:${f[2]}px">${esc(f[1])}</th>`).join('')}<th style="width:40px"></th></tr></thead><tbody>${r.map((s, i) => `<tr>${RC.map(([c]) => `<td><input data-rf="${i}:${c}" value="${esc(s[c] ?? '')}"${c === 'addr' || c === 'note' ? ' style="text-align:left"' : ''}></td>`).join('')}<td><button class="del" data-rdel="${i}" title="빼기">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="box"><div class="none">아직 명렬표가 없어요. 📋 붙여넣기로 한 번에 넣어요</div></div>';
   return h;
 }
 function saveRoster(list) { put('class', { ...(CL('cls_roster') || {}), id: 'cls_roster', t: 'roster', ay: rosterAY(), list }); }
@@ -573,10 +589,15 @@ $('pClass').addEventListener('click', async e => {
     }
     if (a === 'arch') { if (!confirm(`${rosterAY()}학년도 반(${r.length}명)을 보관하고 명렬표를 비울까요?\n지난 기록은 지워지지 않아요`)) return; const ay = rosterArchive(); toast(`📦 ${ay}학년도 반을 보관했어요 — 새 반을 넣어 주세요`, 4000); return cRender(); }
     if (a === 'add') { const no = Math.max(0, ...r.map(s => +s.no || 0)) + 1; saveRoster([...r, { no, name: '새 학생' }]); cRender(); const i = document.querySelector(`[data-rf="${r.length}:name"]`); i?.focus(); i?.select(); return; }
-    if (a === 'csv') return csvDown('명렬표', [RF.map(f => f[1]), ...r.map(s => RF.map(([c]) => s[c] ?? ''))]);
-    if (a === 'print') { const cs = RF.filter(([c]) => r.some(s => s[c])); return printH('학생 명렬표', `<table><tr>${cs.map(f => `<th>${f[1]}</th>`).join('')}</tr>${r.map(s => `<tr>${cs.map(([c]) => `<td>${esc(s[c] ?? '')}</td>`).join('')}</tr>`).join('')}</table>`); }
+    if (a === 'csv') { const RC = RCOLS(); return csvDown('명렬표', [RC.map(f => f[1]), ...r.map(s => RC.map(([c]) => s[c] ?? ''))]); }
+    if (a === 'coledit') { rcEdit = !rcEdit; return cRender(); }
+    if (a === 'coladd') { const n = prompt('새 항목 이름 (예: 방과후, 알레르기, 등하교 방법)'); if (!n || !n.trim()) return; const RC = RCOLS(); if (RC.some(f => normH(f[1]) === normH(n))) return toast('같은 이름의 항목이 이미 있어요'); saveCols([...RC, ['x' + Date.now().toString(36), n.trim().slice(0, 20), 110]]); toast(`＋ "${n.trim()}" 항목을 맨 뒤에 더했어요`); return cRender(); }
+    if (a === 'colreset') { if (!confirm('항목을 처음 모양(번호·이름·성별…특이사항)으로 되돌릴까요?\n직접 더한 항목은 내용과 함께 사라져요(먼저 ⬇️ 엑셀 받기로 남겨 두면 좋아요)')) return; const keep = new Set(RF.map(f => f[0])); saveCols(RF, r.map(s => Object.fromEntries(Object.entries(s).filter(([k]) => keep.has(k))))); toast('↩️ 처음 항목으로 되돌렸어요'); return cRender(); }
+    if (a === 'print') { const cs = RCOLS().filter(([c]) => r.some(s => s[c])); return printH('학생 명렬표', `<table><tr>${cs.map(f => `<th>${f[1]}</th>`).join('')}</tr>${r.map(s => `<tr>${cs.map(([c]) => `<td>${esc(s[c] ?? '')}</td>`).join('')}</tr>`).join('')}</table>`); }
   }
-  if ((d = g('rostOld'))) { const o = CL('roster_' + d.rostOld); if (o) csvDown(`명렬표_${o.ay}학년도`, [RF.map(f => f[1]), ...(o.list || []).map(s => RF.map(([c]) => s[c] ?? ''))]); return; }
+  if ((d = g('rostOld'))) { const o = CL('roster_' + d.rostOld); if (o) { const RC = RCOLS(o); csvDown(`명렬표_${o.ay}학년도`, [RC.map(f => f[1]), ...(o.list || []).map(s => RC.map(([c]) => s[c] ?? ''))]); } return; }
+  if ((d = g('rcm'))) { const [i, k] = d.rcm.split(':').map(Number), RC = [...RCOLS()], j = i + k; if (j < 2 || j >= RC.length || RLOCK.has(RC[i][0])) return; [RC[i], RC[j]] = [RC[j], RC[i]]; saveCols(RC); return cRender(); }
+  if ((d = g('rcx'))) { const i = +d.rcx, RC = RCOLS(), f = RC[i], r = roster(); if (!f || RLOCK.has(f[0])) return; const n = r.filter(s => s[f[0]] != null && s[f[0]] !== '').length; if (!confirm(`"${f[1]}" 항목을 뺄까요?` + (n ? `\n학생 ${n}명의 이 칸 내용도 함께 지워져요.` : ''))) return; saveCols(RC.filter((_, k) => k !== i), r.map(s => { const o = { ...s }; delete o[f[0]]; return o; })); toast(`✕ "${f[1]}" 항목을 뺐어요`); return cRender(); }
   if ((d = g('rdel'))) { const r = roster(), s = r[+d.rdel]; if (s && confirm(`${s.no}. ${s.name} 학생을 명렬표에서 뺄까요?`)) { saveRoster(r.filter((_, i) => i !== +d.rdel)); cRender(); } return; }
   if ((d = g('att'))) { const [no, k] = d.att.split(':'); const cur = CL('att_' + clsDay)?.marks?.[no]?.k; attSave(no, { k: cur === k ? '' : k, why: cur === k ? '' : (CL('att_' + clsDay)?.marks?.[no]?.why || '질병') }); return cRender(); }
   if ((d = g('attx'))) { const [day, no, f] = d.attx.split('|'), v = CL('att_' + day)?.marks?.[no]; if (v) { attSave(no, { [f]: !v[f] }, day); cRender(); } return; }
@@ -651,6 +672,7 @@ $('pClass').addEventListener('change', e => {
   else if (t.id === 'csFilter') { csF = t.value; cRender(); }
   else if (t.id === 'csAYsel') { csAY = +t.value; csF = ''; csEdit = ''; cRender(); }
   else if (t.dataset.rf) rfSave(t);
+  else if (t.dataset.rcn) { const RC = RCOLS().map(f => [...f]), i = +t.dataset.rcn, v = t.value.trim().slice(0, 20); if (!RC[i] || !v || v === RC[i][1]) { t.value = RC[i]?.[1] || ''; return; } if (RC.some((f, k) => k !== i && normH(f[1]) === normH(v))) { t.value = RC[i][1]; return toast('같은 이름의 항목이 이미 있어요'); } RC[i][1] = v; saveCols(RC); toast(`✏️ "${v}"(으)로 바꿨어요`); cRender(); }
 });
 // 📋 명렬표 칸 저장: 다른 칸으로 옮길 때(change) + 치다가 1초 멈춰도(폰에서 바로 앱을 닫아도 안 날아가게)
 let rfT = null;
