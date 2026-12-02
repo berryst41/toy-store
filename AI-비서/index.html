@@ -58,6 +58,7 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column;width:100%;max-wi
 .typing{align-self:flex-start;color:var(--sub);font-size:14px;padding:4px 8px}
 .rt{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14.5px}.rt .t{flex:1}.sheet .rt input,.rt input{flex:none;width:20px;padding:0;height:20px;min-width:0;margin:0;accent-color:var(--main)}.rt .t{min-width:0}.rt .del{flex:none}
 .oldbtn{align-self:center;background:none;border:1px dashed var(--line);border-radius:20px;padding:6px 14px;font-size:13px;color:var(--sub);cursor:pointer}
+.oldbtn.close{position:sticky;top:-12px;z-index:3;background:var(--card);border-style:solid;box-shadow:0 2px 6px rgba(0,0,0,.08)} /* 펼친 지난 대화를 읽는 동안 접기 단추가 늘 위에 붙어 있어요 */
 .daysep{align-self:center;font-size:12px;color:var(--sub)}
 .welcome{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;line-height:1.7;font-size:14.5px}
 .welcome b{color:var(--main)}
@@ -403,7 +404,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.36.0';
+const VERSION = '0.36.1';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1794,9 +1795,9 @@ function renderChat(extra = '') {
   const older = (olderChat || []).filter(m => !have.has(m.id) && chatIn(m, md));
   const oldHTML = !showOld
     ? (old.length || owner ? `<button class="oldbtn" data-old="1">📜 지난 대화 보기${old.length ? ` (최근 ${old.length}개)` : ''}</button>` : '')
-    : `<button class="oldbtn" data-old="0">📜 지난 대화 접기</button>`
+    : `<button class="oldbtn close" data-old="0">📜 지난 대화 접기 ▲</button>`
       + (olderBusy ? '<div class="daysep">서버에서 불러오는 중… ⏳</div>' : older.length ? older.map(msgHTML).join('') + '<div class="daysep">— 여기까지 서버에서 불러온 대화 (30일 지나면 지워져요) —</div>' : '')
-      + old.map(msgHTML).join('') + '<div class="daysep">— 오늘 —</div>';
+      + old.map(msgHTML).join('') + '<button class="oldbtn" data-old="0">📜 여기까지 접기 ▲</button><div class="daysep">— 오늘 —</div>';
   $('msgs').innerHTML = oldHTML + welcomeHTML() + now.map(msgHTML).join('') + extra;
   if (near || extra) $('msgs').scrollTop = $('msgs').scrollHeight;
   requestAnimationFrame(briefPopCheck);
