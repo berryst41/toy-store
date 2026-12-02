@@ -120,12 +120,13 @@ if (-not [AiPop]::Alive($h)) {
 }
 [AiPop]::Top($h, $true); [AiPop]::Front($h); Log '팝업 열고 맨 위로 고정'
 # 창이 있는 동안 맨 위 고정을 지켜요 (F8 = 고정 켜기/끄기). 창을 닫으면 이 프로그램도 끝나요
-$pin = $true; $gone = 0
+$pin = $true; $gone = 0; $was = $false
 while ($true) {
-  Start-Sleep -Milliseconds 300
-  if (-not [AiPop]::Alive($h)) { $h = [AiPop]::Find($TITLE); if (-not [AiPop]::Alive($h)) { if (++$gone -ge 10) { break }; continue } }
+  Start-Sleep -Milliseconds 150
+  if (-not [AiPop]::Alive($h)) { $h = [AiPop]::Find($TITLE); if (-not [AiPop]::Alive($h)) { if (++$gone -ge 20) { break }; continue } }
   $gone = 0
-  if ([AiPop]::F8() -and [AiPop]::IsFront($h)) { $pin = -not $pin; [AiPop]::Top($h, $pin); Log "F8 맨 위 고정: $pin" }
+  $down = [AiPop]::F8Down(); $hit = $down -and -not $was; $was = $down
+  if ($hit -and [AiPop]::IsFront($h)) { $pin = -not $pin; [AiPop]::Top($h, $pin); Log "F8 맨 위 고정: $pin" }
   elseif ($pin -and -not [AiPop]::IsTop($h)) { [AiPop]::Top($h, $true) }
 }
 Log '팝업을 닫아서 끝'
