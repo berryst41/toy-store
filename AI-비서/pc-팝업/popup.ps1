@@ -1,4 +1,4 @@
-﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.2.0, 2026-12-03)
+﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.2.1, 2026-12-03)
 #   모드: 🖥️ 전체화면(창 최대화, 맨 위 고정 끔) · 💬 팝업(작은 창, 언제나 맨 위) · 🍓 플로팅(작은 딸기 동그라미만 맨 위)
 #   모드 바꾸기: 창 위쪽 단추 그대로 — [□ 최대화]=전체화면, [❐ 이전 크기]=팝업, [_ 최소화]=플로팅
 #               딸기 동그라미 누르기=팝업, 딸기 오른쪽 클릭=메뉴(팝업·전체화면·끝내기), 끌면 옮기기
@@ -129,7 +129,7 @@ if ($Install) {
     $l.Save()
   }
   Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList $runArgs -WorkingDirectory $HOME_DIR   # 바로 켜 보기
-  Write-Host "설치했어요 (v1.2.0). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
+  Write-Host "설치했어요 (v1.2.1). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
 }
 
 # ---- 팝업 열기 ----
@@ -156,7 +156,7 @@ $rc = @($cfg.rect)
 if ($rc.Count -ne 4 -or -not (OnScreen $rc[0] $rc[1])) {
   $x = $wa.Right - 420
   try { $ui = Get-Content "$env:LOCALAPPDATA\CoolAI\ui.json" -Raw | ConvertFrom-Json; if ($ui.x -gt $wa.Left + 500 -and $ui.x -le $wa.Right) { $x = [Math]::Min($x, $ui.x - 440) } } catch {}
-  $rc = @($x, ($wa.Top + 20), 400, [Math]::Min(884, $wa.Height - 40))   # 휴대폰 화면 크기(약 390×844)에 창 테두리 더한 것
+  $rc = @($x, ($wa.Top + 20), 400, [Math]::Min(780, $wa.Height - 40))   # 휴대폰 화면 너비, 높이는 사용자 요청으로 조금 줄임
 }
 if ($rc[1] + $rc[3] -gt $wa.Bottom) { $rc[1] = [Math]::Max($wa.Top, $wa.Bottom - $rc[3]) }   # 아래가 화면 밖으로 나가면 올리기
 # 플로팅 딸기 자리: 지난번 자리, 처음이면 오른쪽 아래쪽
