@@ -1,4 +1,4 @@
-﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.1.3, 2026-12-03)
+﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.2.0, 2026-12-03)
 #   모드: 🖥️ 전체화면(창 최대화, 맨 위 고정 끔) · 💬 팝업(작은 창, 언제나 맨 위) · 🍓 플로팅(작은 딸기 동그라미만 맨 위)
 #   모드 바꾸기: 창 위쪽 단추 그대로 — [□ 최대화]=전체화면, [❐ 이전 크기]=팝업, [_ 최소화]=플로팅
 #               딸기 동그라미 누르기=팝업, 딸기 오른쪽 클릭=메뉴(팝업·전체화면·끝내기), 끌면 옮기기
@@ -129,7 +129,7 @@ if ($Install) {
     $l.Save()
   }
   Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList $runArgs -WorkingDirectory $HOME_DIR   # 바로 켜 보기
-  Write-Host "설치했어요 (v1.1.3). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
+  Write-Host "설치했어요 (v1.2.0). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
 }
 
 # ---- 팝업 열기 ----
@@ -154,10 +154,11 @@ $vs = [Windows.Forms.SystemInformation]::VirtualScreen; $wa = [Windows.Forms.Scr
 function OnScreen($x, $y) { $x -ge $vs.Left - 50 -and $x + 60 -le $vs.Right -and $y -ge $vs.Top - 20 -and $y + 40 -le $vs.Bottom }
 $rc = @($cfg.rect)
 if ($rc.Count -ne 4 -or -not (OnScreen $rc[0] $rc[1])) {
-  $x = $wa.Right - 450
+  $x = $wa.Right - 420
   try { $ui = Get-Content "$env:LOCALAPPDATA\CoolAI\ui.json" -Raw | ConvertFrom-Json; if ($ui.x -gt $wa.Left + 500 -and $ui.x -le $wa.Right) { $x = [Math]::Min($x, $ui.x - 440) } } catch {}
-  $rc = @($x, ($wa.Top + 20), 430, [Math]::Min(860, $wa.Height - 40))
+  $rc = @($x, ($wa.Top + 20), 400, [Math]::Min(884, $wa.Height - 40))   # 휴대폰 화면 크기(약 390×844)에 창 테두리 더한 것
 }
+if ($rc[1] + $rc[3] -gt $wa.Bottom) { $rc[1] = [Math]::Max($wa.Top, $wa.Bottom - $rc[3]) }   # 아래가 화면 밖으로 나가면 올리기
 # 플로팅 딸기 자리: 지난번 자리, 처음이면 오른쪽 아래쪽
 $bp = @($cfg.bubble)
 if ($bp.Count -ne 2 -or -not (OnScreen $bp[0] $bp[1])) { $bp = @(($wa.Right - $BUB_SIZE - 16), ($wa.Bottom - $BUB_SIZE - 120)) }
@@ -238,7 +239,7 @@ $timer.Add_Tick({
   $min = [AiPop]::IsMin($script:h); $max = [AiPop]::IsMax($script:h)
   if ($script:mode -eq 'float') {
     if ([AiPop]::Visible($script:h) -and -not $min) { if ($max) { Set-Mode 'full' } else { Set-Mode 'popup' } }   # 알림 눌러서 크롬이 창을 다시 띄우면 따라가기
-    elseif (-not [AiPop]::IsTop($bubble.Handle)) { [AiPop]::Top($bubble.Handle, $true) }
+    elseif ((++$script:tick % 3) -eq 0) { [AiPop]::Top($bubble.Handle, $true) }   # 0.45초마다 다시 맨 위로 — 작업 표시줄을 누르면 그게 위로 올라와서
   } elseif ($min) { Set-Mode 'float' }
   elseif ($script:mode -eq 'full') { if (-not $max) { Set-Mode 'popup' } }
   elseif ($max) { Set-Mode 'full' }
