@@ -27,6 +27,8 @@ details.fold{margin-top:12px}details.fold summary{cursor:pointer;color:var(--sub
 .tt{width:100%;border-collapse:collapse;background:#fff;font-size:13.5px;table-layout:fixed}.tt th,.tt td{border:1px solid var(--line);padding:5px 3px;text-align:center}
 .tt th{background:var(--soft);font-weight:600}.tt td input{width:100%;border:0;text-align:center;font-size:13.5px;background:transparent;font-family:inherit;padding:3px 0}
 .tt tr.now td,.tt tr.now th{background:#fff4d6}
+.rost td{padding:2px}.rost td input{border:1px solid #dde3ea;border-radius:6px;background:#fafcff;padding:5px 2px}.rost td input:hover{border-color:#9bb3cc}.rost td input:focus{outline:2px solid #1c6fc4;outline-offset:-1px;background:#fff}.rost td input.saved{background:#e6f7ea}
+.rost th:nth-child(1),.rost td:nth-child(1){position:sticky;left:0;z-index:2;background:#fff}.rost th:nth-child(2),.rost td:nth-child(2){position:sticky;left:50px;z-index:2;background:#fff;box-shadow:2px 0 0 var(--line)}.rost th:nth-child(1),.rost th:nth-child(2){background:var(--soft)}
 .stu{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.stu .nm{min-width:74px;font-weight:600}
 .stu .chip{padding:4px 9px;font-size:13px}.stu select,.stu input{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:13px;font-family:inherit}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
@@ -406,11 +408,11 @@ function rosterParse(txt) {
 function cRoster() {
   const r = roster(), olds = S.cls.filter(y => y.t === 'roster_old').sort((a, b) => b.ay - a.ay);
   let h = (newYearNeed() ? `<div class="card" style="background:#fff9db"><h4>🌱 새 학년도 (${curAY()}학년도)</h4><div class="hint" style="line-height:1.6">지금 명렬표는 <b>${rosterAY()}학년도</b> 반(${r.length}명)이에요. 보관하면:<br>• 명렬표가 비워져서 새 반을 넣을 수 있어요<br>• 지난 반 학생 기록·생기부 점검·평가는 지워지지 않고, 학년도를 골라 다시 볼 수 있어요<br>• 열려 있던 📮 제출 확인은 닫고, 📖 진도표는 접어 둬요</div><div class="bar"><button class="p" data-rost="arch">📦 ${rosterAY()}학년도 반 보관하고 새로 시작</button></div></div>` : '')
-    + (olds.length ? `<div class="hint" style="margin-bottom:6px">📦 보관한 반: ${olds.map(o => `${o.ay}학년도 ${o.list?.length || 0}명 <button class="chip" data-rost-old="${o.ay}">⬇️ 엑셀</button>`).join(' · ')}</div>` : '') + `<div class="hint">엑셀·한글의 <b>학급 명부(비상연락망)</b>를 제목 줄까지 복사해서 📋 붙여넣기에 넣으면 칸 이름을 보고 알아서 나눠요. 표의 칸을 눌러 바로 고쳐도 돼요(저절로 저장). 학생 정보는 내 계정에만 저장되고 AI에게는 보내지 않아요.</div>
+    + (olds.length ? `<div class="hint" style="margin-bottom:6px">📦 보관한 반: ${olds.map(o => `${o.ay}학년도 ${o.list?.length || 0}명 <button class="chip" data-rost-old="${o.ay}">⬇️ 엑셀</button>`).join(' · ')}</div>` : '') + `<div class="hint">엑셀·한글의 <b>학급 명부(비상연락망)</b>를 제목 줄까지 복사해서 📋 붙여넣기에 넣으면 칸 이름을 보고 알아서 나눠요. <b>✏️ 표의 칸을 눌러 바로 고쳐요</b> — 고치고 다른 칸을 누르거나 잠깐 멈추면 저절로 저장돼요(초록색으로 반짝). 옆으로 넘겨도 번호·이름은 늘 보여요. 학생 정보는 내 계정에만 저장되고 AI에게는 보내지 않아요.</div>
   <div class="bar"><button class="g" data-rost="paste">📋 엑셀에서 붙여넣기</button><button class="g" data-rost="add">＋ 학생</button><button class="g" data-rost="print">🖨️ 인쇄</button><button class="g" data-rost="csv">⬇️ 엑셀 받기</button><span class="hint" style="align-self:center">지금 ${r.length}명</span></div>
   <div id="rostPaste" style="display:none"><textarea class="fld" id="rosterT" rows="8" placeholder="엑셀에서 복사한 그대로 붙여넣기 (제목 줄 포함)&#10;제목 줄이 없으면 이 순서로 봐요: ${RF.map(f => f[1]).join(', ')}&#10;이름만 한 줄에 하나씩 적어도 돼요"></textarea>
   <div class="bar"><button class="p" data-rost="pasteok">넣기 (지금 명렬표를 바꿔요)</button><button class="g" data-rost="pastecancel">취소</button></div></div>`;
-  h += r.length ? `<div style="overflow-x:auto;border-radius:12px"><table class="tt" style="min-width:${RF.reduce((a, f) => a + f[2], 40)}px"><thead><tr>${RF.map(f => `<th style="width:${f[2]}px">${f[1]}</th>`).join('')}<th style="width:40px"></th></tr></thead><tbody>${r.map((s, i) => `<tr>${RF.map(([c]) => `<td><input data-rf="${i}:${c}" value="${esc(s[c] ?? '')}"${c === 'addr' || c === 'note' ? ' style="text-align:left"' : ''}></td>`).join('')}<td><button class="del" data-rdel="${i}" title="빼기">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="box"><div class="none">아직 명렬표가 없어요. 📋 붙여넣기로 한 번에 넣어요</div></div>';
+  h += r.length ? `<div style="overflow-x:auto;border-radius:12px"><table class="tt rost" style="min-width:${RF.reduce((a, f) => a + f[2], 40)}px"><thead><tr>${RF.map(f => `<th style="width:${f[2]}px">${f[1]}</th>`).join('')}<th style="width:40px"></th></tr></thead><tbody>${r.map((s, i) => `<tr>${RF.map(([c]) => `<td><input data-rf="${i}:${c}" value="${esc(s[c] ?? '')}"${c === 'addr' || c === 'note' ? ' style="text-align:left"' : ''}></td>`).join('')}<td><button class="del" data-rdel="${i}" title="빼기">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="box"><div class="none">아직 명렬표가 없어요. 📋 붙여넣기로 한 번에 넣어요</div></div>';
   return h;
 }
 function saveRoster(list) { put('class', { ...(CL('cls_roster') || {}), id: 'cls_roster', t: 'roster', ay: rosterAY(), list }); }
@@ -648,10 +650,21 @@ $('pClass').addEventListener('change', e => {
   else if (t.dataset.attm) attSave(t.dataset.attm, { memo: t.value.trim() });
   else if (t.id === 'csFilter') { csF = t.value; cRender(); }
   else if (t.id === 'csAYsel') { csAY = +t.value; csF = ''; csEdit = ''; cRender(); }
-  else if (t.dataset.rf) { const [i, c] = t.dataset.rf.split(':'), r = roster().map(s => ({ ...s })); if (!r[+i]) return; r[+i][c] = c === 'no' ? (+t.value || t.value) : t.value.trim(); saveRoster(r); }
+  else if (t.dataset.rf) rfSave(t);
 });
+// 📋 명렬표 칸 저장: 다른 칸으로 옮길 때(change) + 치다가 1초 멈춰도(폰에서 바로 앱을 닫아도 안 날아가게)
+let rfT = null;
+function rfSave(t) {
+  clearTimeout(rfT);
+  const [i, c] = t.dataset.rf.split(':'), r = roster().map(s => ({ ...s })); if (!r[+i]) return;
+  const v = c === 'no' ? (+t.value || t.value.trim()) : t.value.trim();
+  if (String(r[+i][c] ?? '') === String(v)) return;
+  r[+i][c] = v; saveRoster(r);
+  t.classList.add('saved'); setTimeout(() => t.classList.remove('saved'), 700);
+}
 let behT = null;
 $('pClass').addEventListener('input', e => {
+  if (e.target.dataset.rf) { clearTimeout(rfT); const t = e.target; rfT = setTimeout(() => rfSave(t), 1000); return; }
   if (e.target.id === 'behT') { clearTimeout(behT); const no = csF, v = e.target.value, ay = csAY; behT = setTimeout(() => put('class', { ...(behOf(no, ay) || {}), id: behId(no, ay), t: 'beh', no, ay, text: v, at: Date.now() }), 700); return; }
   if (e.target.id !== 'logT') return;
   clearTimeout(logT); const day = clsDay, v = e.target.value;
