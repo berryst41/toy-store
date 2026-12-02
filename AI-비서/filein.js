@@ -96,7 +96,7 @@ async function docText(file, max = 60000) {
 }
 
 // 어느 표가 맞는지: 받을 곳마다 제목 줄에 나올 말로 점수를 매겨 가장 맞는 표를 먼저 골라요
-const FI_HINT = { rosterT: /이름|성명|번호|성별|연락|보호자/, pgPaste: /단원|차시|학습|주제|쪽|교과/, ttPasteT: /^(월|화|수|목|금)(요일)?$|교시/ };
+const FI_HINT = { rosterT: /이름|성명|번호|성별|연락|보호자/, pgPaste: /단원|차시|학습|주제|쪽|교과/, ttPasteT: /^(월|화|수|목|금)(요일)?$|교시/, vtPaste: /사이트|아이디|비밀번호|비번|암호|^id$|^pw$|주소|메모/i };
 function fiBest(tables, target) {
   const re = FI_HINT[target];
   const score = t => (re ? t.rows.slice(0, 3).flat().filter(c => re.test(c)).length * 1000 : 0) + Math.min(t.rows.length, 999);

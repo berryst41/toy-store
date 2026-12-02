@@ -237,7 +237,7 @@ function cBud() {
 function bdSave(patch) { const x = CL(bdOpen); if (x) put('class', { ...x, ...patch }); }
 
 /* ============ 🔐 비밀번호 (v0.29.1: 잠금 비밀번호 없이 바로 열려요 — 서버·백업엔 섞은 글자로만 저장) ============ */
-let VK = null, vtBusy = false, vtErr = '', vtEdit = '', vtShow = new Set(), vtG = '', vtQ = '';
+let VK = null, vtBusy = false, vtErr = '', vtEdit = '', vtShow = new Set(), vtG = '', vtQ = '', vtBulk = false;
 const VGRP = ['사이트', '교실·컴퓨터', '기타'], VAPP = 'ai-secretary-vault-v2';
 const enc8 = new TextEncoder(), dec8 = new TextDecoder();
 const b64e = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
@@ -268,6 +268,38 @@ async function vSync() { // 다른 기기에서 바뀌었으면 다시 열어요
   if (x.salt !== VK.salt || x.v !== 2) { VK = null; return; }
   try { VK.list = await vDec(x, VK.key); VK.iv = x.iv; } catch (e) { VK = null; }
 }
+// 📋 여러 개 한 번에 넣기 (v0.35): 구글 시트·엑셀에서 복사한 표(칸은 탭) → [{grp, site, user, pw, url, memo}]
+function vtKeyOf(h) {
+  h = String(h || '').replace(/\s/g, '').toLowerCase();
+  if (/비밀번호|비번|암호|패스워드|password|^pw$|^pass$/.test(h)) return 'pw';
+  if (/아이디|계정|^id$|user|로그인/.test(h)) return 'user';
+  if (/주소|url|링크|홈페이지/.test(h)) return 'url';
+  if (/메모|비고|참고|설명/.test(h)) return 'memo';
+  if (/분류|구분|종류|그룹/.test(h)) return 'grp';
+  if (/사이트|이름|장소|서비스|항목|어디|기관/.test(h)) return 'site';
+  return '';
+}
+const vtGrpOf = (g, site) => VGRP.includes(g) ? g : /교실|컴퓨터|pc|bios|윈도우|와이파이|wifi|프린터|도어락|사물함/i.test(`${g} ${site}`) ? '교실·컴퓨터' : g && /기타/.test(g) ? '기타' : '사이트';
+function vtParse(txt) {
+  let rows = String(txt || '').replace(/\r/g, '').split('\n').map(l => l.split('\t').map(c => c.trim())).filter(r => r.some(Boolean));
+  if (!rows.length) return { list: [], skip: 0 };
+  const hi = rows.slice(0, 5).findIndex(r => { const k = r.map(vtKeyOf); return k.includes('pw') && k.filter(Boolean).length >= 2; });
+  let cols;
+  if (hi >= 0) {
+    cols = rows[hi].map(vtKeyOf); rows = rows.slice(hi + 1);
+    if (!cols.includes('site')) { const i = cols.findIndex(c => !c); if (i >= 0) cols[i] = 'site'; }
+  } else cols = Math.max(...rows.map(r => r.length)) <= 2 ? ['site', 'pw'] : ['site', 'user', 'pw', 'url', 'memo'];
+  let skip = 0; const list = [];
+  for (const r of rows) {
+    const o = {}; cols.forEach((k, i) => { if (k && r[i] && !o[k]) o[k] = r[i]; });
+    if (!o.url && /^https?:\/\//i.test(o.site || '')) o.url = o.site;
+    if (!o.site && o.url) o.site = o.url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
+    if (!o.site && o.user) o.site = o.user;
+    if (!o.site || !o.pw) { skip++; continue; }
+    list.push({ grp: vtGrpOf(o.grp || '', o.site), site: o.site, user: o.user || '', pw: o.pw, url: o.url || '', memo: o.memo || '' });
+  }
+  return { list, skip };
+}
 function cPw() {
   const x = CL('cls_vault');
   if (!crypto?.subtle) return '<div class="banner2">이 브라우저에서는 보관함을 쓸 수 없어요 (https 주소의 크롬을 써 주세요)</div>';
@@ -287,7 +319,13 @@ function cPw() {
   <div class="row2"><select class="fld" id="vtGrp" style="max-width:140px">${VGRP.map(g => `<option ${(e.grp || vtG || '사이트') === g ? 'selected' : ''}>${g}</option>`).join('')}</select><input class="fld" id="vtSite" list="vtSL" placeholder="사이트·장소 (예: 아이스크림, 교실 PC, BIOS)" value="${esc(e.site || '')}"><datalist id="vtSL">${['아이스크림', '아이스크림몰', '티셀파', '인디스쿨', '에듀넷', '나이스', '업무포털', '교실 컴퓨터', 'BIOS', '윈도우', '창의체험실', '와이파이'].map(s => `<option value="${s}">`).join('')}</datalist></div>
   <div class="row2"><input class="fld" id="vtUser" placeholder="아이디 (선택)" value="${esc(e.user || '')}" autocomplete="off"><input class="fld pw" id="vtPw" placeholder="비밀번호" value="${esc(e.pw || '')}" autocomplete="off"></div>
   <input class="fld" id="vtUrl" placeholder="주소 (선택, https://…)" value="${esc(e.url || '')}"><input class="fld" id="vtMemo" placeholder="메모 (선택)" value="${esc(e.memo || '')}">
-  <div class="bar"><button class="p" data-xvt="save">저장</button>${vtEdit ? '<button class="g" data-xvt="cancel">취소</button>' : ''}</div></div>
+  <div class="bar"><button class="p" data-xvt="save">저장</button>${vtEdit ? '<button class="g" data-xvt="cancel">취소</button>' : ''}${vtEdit ? '' : `<button class="g" data-xvt="bulkopen">📋 여러 개 한 번에 넣기</button>`}</div></div>
+  ${vtBulk && !vtEdit ? `<div class="card" style="margin-top:10px"><h4>📋 여러 개 한 번에 넣기 (구글 시트·엑셀)</h4>
+  <div class="hint">구글 시트에서 표를 드래그해 복사(Ctrl+C)하고 아래 칸에 붙여넣어요. 엑셀 파일이면 [📂 파일에서 넣기]를 눌러요. 맨 위 줄에 <b>사이트·아이디·비밀번호·주소·메모·분류</b> 같은 항목 이름이 있으면 알아서 맞춰요(없으면 사이트·아이디·비밀번호 순서로 봐요). 같은 사이트·아이디가 이미 있으면 비밀번호를 새 것으로 바꿔요.</div>
+  <div class="bar"><button class="g" data-filein="vtPaste">📂 파일에서 넣기</button></div>
+  <textarea class="fld" id="vtPaste" rows="6" placeholder="사이트&#9;아이디&#9;비밀번호&#10;아이스크림&#9;teacher01&#9;abcd1234"></textarea>
+  <div class="bar"><button class="p" data-xvt="bulk">넣기</button><button class="g" data-xvt="bulkclose">닫기</button></div>
+  <div class="hint">⚠️ 다 넣었으면 구글 시트에 적어 둔 비밀번호는 지우는 게 안전해요.</div></div>` : ''}
   <p class="hint">🔐 잠금 비밀번호 없이 바로 열려요. 서버·백업 파일에는 섞은 글자로만 올라가고 AI에게는 보내지 않아요. 앱 로그인과 폰·PC 화면 잠금이 자물쇠 역할을 하니 꼭 걸어 두세요. 은행·공인인증서 비밀번호는 넣지 않는 걸 권해요.</p>`;
 }
 
@@ -512,6 +550,20 @@ $('pClass').addEventListener('click', async e => {
     if (a === 'reset') { if (!confirm('예전 보관함을 비우고 새로 시작할까요? 넣어 둔 비밀번호는 지워져요')) return; remove('class', 'cls_vault'); VK = null; return cRender(); }
     if (!VK) return cRender();
     if (a === 'cancel') { vtEdit = ''; return cRender(); }
+    if (a === 'bulkopen') { vtBulk = true; cRender(); $('vtPaste')?.focus(); return; }
+    if (a === 'bulkclose') { vtBulk = false; return cRender(); }
+    if (a === 'bulk') {
+      const { list, skip } = vtParse($('vtPaste').value);
+      if (!list.length) return toast(skip ? `비밀번호 칸이 빈 줄만 있어요 (${skip}줄)` : '붙여넣은 내용이 없어요');
+      const kk = y => `${y.site.toLowerCase()}|${(y.user || '').toLowerCase()}`, next = [...VK.list]; let add = 0, upd = 0;
+      for (const o of list) {
+        const i = next.findIndex(z => kk(z) === kk(o));
+        if (i >= 0) { next[i] = { ...next[i], ...o, url: o.url || next[i].url, memo: o.memo || next[i].memo, id: next[i].id }; upd++; }
+        else { next.push({ id: uid('pw'), ...o }); add++; }
+      }
+      if (!confirm(`새로 ${add}개${upd ? `, 비밀번호 바꿈 ${upd}개` : ''}${skip ? ` (비밀번호가 없어 뺀 줄 ${skip}개)` : ''} — 넣을까요?`)) return;
+      b.disabled = true; await vSeal(next); vtBulk = false; toast(`🔐 ${add + upd}개 넣었어요`); return cRender();
+    }
     if (a === 'save') {
       const site = $('vtSite').value.trim(), pw = $('vtPw').value; if (!site || !pw) return toast('사이트(장소)와 비밀번호를 넣어 주세요');
       const o = { id: vtEdit || uid('pw'), grp: $('vtGrp').value, site, user: $('vtUser').value.trim(), pw, url: $('vtUrl').value.trim(), memo: $('vtMemo').value.trim() };
