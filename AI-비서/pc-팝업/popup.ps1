@@ -44,6 +44,7 @@ public static class AiPop {
   public static void Front(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }
   [DllImport("user32.dll")] static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
   public static void Move(IntPtr h, int x, int y, int w, int hh) { if (IsIconic(h)) ShowWindow(h, 9); ShowWindow(h, 1); MoveWindow(h, x, y, w, hh, true); }
+  public static bool IsMin(IntPtr h) { return IsIconic(h); }
   public static bool IsFront(IntPtr h) { return GetForegroundWindow() == h; }
   public static bool F8Down() { return (GetAsyncKeyState(0x77) & 0x8000) != 0; }
 }
@@ -113,16 +114,17 @@ if (-not [AiPop]::Alive($h)) {
   Start-Process -FilePath $cfg.exe -ArgumentList @("--profile-directory=`"$($cfg.profile)`"", "--app=$URL")
   for ($i = 0; $i -lt 60 -and -not [AiPop]::Alive($h); $i++) { Start-Sleep -Milliseconds 500; $h = [AiPop]::Find($TITLE) }
   if (-not [AiPop]::Alive($h)) { Log "창을 못 찾았어요 (크롬: $($cfg.exe), 프로필: $($cfg.profile))"; return }
-  Start-Sleep -Milliseconds 400
-  if (-not $cfg.sized) { # 처음 한 번만 크기·자리 정하기: 오른쪽 위, 쿨메신저 비서 창이 있으면 그 왼쪽 (그다음부턴 옮긴 자리를 크롬이 기억)
-    Add-Type -AssemblyName System.Windows.Forms; $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    $x = $wa.Right - 450
-    try { $ui = Get-Content "$env:LOCALAPPDATA\CoolAI\ui.json" -Raw | ConvertFrom-Json; if ($ui.x -gt $wa.Left + 500) { $x = [Math]::Min($x, $ui.x - 440) } } catch {}
-    [AiPop]::Front($h); [AiPop]::Move($h, $x, $wa.Top + 20, 430, [Math]::Min(860, $wa.Height - 40))
-    $cfg.sized = $true; [IO.File]::WriteAllText($CFG_PATH, ($cfg | ConvertTo-Json))
-  }
 }
-[AiPop]::Top($h, $true); [AiPop]::Front($h); Log '팝업 열고 맨 위로 고정'
+[AiPop]::Top($h, $true); [AiPop]::Front($h)
+for ($i = 0; $i -lt 10; $i++) { Start-Sleep -Milliseconds 500; if ([AiPop]::IsMin($h)) { [AiPop]::Front($h) } } # 작게 접힌 채로 뜨면 펴기
+if (-not $cfg.sized) { # 처음 한 번만 크기·자리 정하기: 오른쪽 위, 쿨메신저 비서 창이 있으면 그 왼쪽 (그다음부턴 옮긴 자리를 크롬이 기억)
+  Add-Type -AssemblyName System.Windows.Forms; $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  $x = $wa.Right - 450
+  try { $ui = Get-Content "$env:LOCALAPPDATA\CoolAI\ui.json" -Raw | ConvertFrom-Json; if ($ui.x -gt $wa.Left + 500) { $x = [Math]::Min($x, $ui.x - 440) } } catch {}
+  [AiPop]::Front($h); [AiPop]::Move($h, $x, $wa.Top + 20, 430, [Math]::Min(860, $wa.Height - 40))
+  $cfg.sized = $true; [IO.File]::WriteAllText($CFG_PATH, ($cfg | ConvertTo-Json))
+}
+Log '팝업 열고 맨 위로 고정'
 # 창이 있는 동안 맨 위 고정을 지켜요 (F8 = 고정 켜기/끄기). 창을 닫으면 이 프로그램도 끝나요
 $pin = $true; $gone = 0; $was = $false
 while ($true) {
