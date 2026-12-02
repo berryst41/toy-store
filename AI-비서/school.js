@@ -84,7 +84,7 @@ function markH(x, kind) {
 function otherMode(x) { // 지금 모드가 아닌 것(아래에 접어 둬요). 꼬리표 없는 옛 것은 두 모드 모두
   const sc = isSchool();
   if (x.src === 'cool' || x.cool || x.neis) return !sc;
-  if (x.g || x.p || x.src === 'g') { const u = useOf(x); return !!u && u !== (sc ? 'school' : 'life'); } // 구글·폰은 ⚙️ 모드 나누기에서 정한 대로
+  if (x.g || x.p || x.src === 'g') { const u = useOf(x); return !!u && u !== 'sep' && u !== (sc ? 'school' : 'life'); } // 'sep'(남의 일정)은 두 모드 모두 // 구글·폰은 ⚙️ 모드 나누기에서 정한 대로
   return !!x.mode && x.mode !== (sc ? 'school' : 'life');
 }
 function foldH(n, rows) { return `<details class="fold"><summary>${isSchool() ? '🏠 일상' : '🏫 학교'} 것 ${n}개 — 다른 모드라 접어 뒀어요</summary><div class="box">${rows}</div></details>`; }
@@ -1204,7 +1204,7 @@ function maRender() {
   $('maDays').innerHTML = `앞으로 2주: ${wk.map(d => `${+d.slice(8)}일(${WD[dowOf(d)]})${schoolDay(d) ? '🏫' : '🏠'}`).join(' ')}`
     + (offs.length ? `<br>다음 쉬는 평일: ${offs.slice(0, 6).map(d => `${+d.slice(5, 7)}/${+d.slice(8)}`).join(', ')}${offs.length > 6 ? ` 외 ${offs.length - 6}일` : ''}` : '')
     + (SCH().code ? '' : '<br>⚠️ 학교(나이스)를 고르지 않아서 방학·휴일을 몰라요 — 위 🏫 학교 칸에서 골라 주세요');
-  const sel = (k, name, color) => `<div class="add" style="margin-top:6px;align-items:center">${dotH(color)}<span class="grow" style="font-size:14px">${esc(name)}</span><select data-use="${esc(k)}">${[['', '🏫🏠 둘 다'], ['school', '🏫 학교'], ['life', '🏠 일상']].map(([v, l]) => `<option value="${v}" ${(u[k] || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
+  const sel = (k, name, color) => `<div class="add" style="margin-top:6px;align-items:center">${dotH(color)}<span class="grow" style="font-size:14px">${esc(name)}</span><select data-use="${esc(k)}">${[['', '🏫🏠 둘 다'], ['school', '🏫 학교'], ['life', '🏠 일상'], ...(k.startsWith('p:') ? [['sep', '👥 다른 사람 것(따로)']] : [])].map(([v, l]) => `<option value="${v}" ${(u[k] || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
   const gm = new Set(G.accounts.map(a => String(a.email).toLowerCase()));
   const cals = [], seen = new Set();
   for (const r of P) for (const c of r.calendars || []) {

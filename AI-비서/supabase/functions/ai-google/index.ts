@@ -311,6 +311,7 @@ async function buildBrief(uid: string) {
   // 📱 캘린더 다리 앱이 올린 폰 캘린더(삼성·내 폰 등) 일정 (v0.8) — 이미 연결한 구글 계정 캘린더와 같은 일정은 한 번만
   const gmails = new Set(((rows || []) as Acct[]).map(a => a.email.toLowerCase()));
   const seen = new Set(ev.map(e => (e.time || '') + '|' + e.title.trim()));
+  const sepEv: { cal: string; time: string; title: string }[] = []; // 👥 (v0.36.0) ⚙️에서 '다른 사람 것(따로)'로 고른 폰 캘린더 — 내 일정과 섞지 않아요
   const { data: phones } = await admin.from('ai_phone_cal').select('calendars,events').eq('user_id', uid);
   for (const p of phones || []) {
     const cals = new Map<string, any>((p.calendars || []).map((c: any) => [String(c.id), c]));
@@ -320,6 +321,7 @@ async function buildBrief(uid: string) {
       if (!onT || (c && c.visible === false)) continue;
       if (c && c.type === 'com.google' && gmails.has(String(c.account || '').toLowerCase())) continue;
       const k = (e.time || '') + '|' + String(e.title || '').trim(); if (seen.has(k)) continue; seen.add(k);
+      if (use['p:' + e.cal] === 'sep') { sepEv.push({ cal: (c && c.name) || '다른 사람', time: e.time || '', title: e.title || '(제목 없음)' }); continue; }
       ev.push({ time: e.time || '', title: e.title || '(제목 없음)', m: use['p:' + e.cal] || '' });
     }
   }
@@ -341,6 +343,9 @@ async function buildBrief(uid: string) {
   lines.push(main.length ? `📅 오늘 일정 ${main.length}개: ` + evTxt(main, 5) : '📅 오늘 잡힌 일정 없음');
   if (side.length) lines.push((sch ? '🏠 퇴근 뒤: ' : '🏫 학교 일정도 있어요: ') + evTxt(side, 3));
   else if (sch) lines.push('🏠 퇴근 뒤: 일정 없음'); // (v0.28.2)
+  const sepTxt: string[] = [];
+  for (const n of [...new Set(sepEv.map(x => x.cal))]) { const l = sepEv.filter(x => x.cal === n).sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00')); sepTxt.push(`👥 ${n}: ` + l.slice(0, 4).map(x => `${x.time || '종일'} ${x.title}`).join(', ') + (l.length > 4 ? ` 외 ${l.length - 4}개` : '')); }
+  lines.push(...sepTxt);
   // 🏫 학교 가는 날: 시간표·급식 (앱이 나이스에서 받아 settings.sdays.days에 올려 둔 것)
   const nd = st.sdays?.days?.[t];
   if (sch && nd?.t?.some((x: string) => x)) lines.push('📚 ' + (nd.t as string[]).map((x, i) => x ? `${i + 1}.${x}` : '').filter(Boolean).join(' '));
@@ -402,6 +407,7 @@ async function buildBrief(uid: string) {
       if (sch && cLate.length) L.push(`📨 쿨메신저 마감 지남 ${cLate.length}개`);
       if (cTm.length && (!sch ? tmSch : true)) L.push(`📨 내일${sch ? '' : '(학교)'} 마감: ` + cTm.slice(0, 3).map(x => x.text.slice(0, 25)).join(', '));
     }
+    if (!S) L.push(...sepTxt); // 👥 다른 사람 일정은 일상 방에 따로 한 줄
     if (m === now) for (const x of lines) if (/^(✍️|✅ 할 일 있는 메일)/.test(x)) L.push(x);
     if (unreadBy[m]) L.push(`📬 안 읽은 메일 ${unreadBy[m]}통`);
     const tp: string[] = [];
