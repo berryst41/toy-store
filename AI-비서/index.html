@@ -403,7 +403,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.35.0';
+const VERSION = '0.35.1';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1221,7 +1221,7 @@ function suggestions() {
   const t = today(), tm = addDays(t, 1), out = [];
   const td = S.todos.filter(x => !x.done);
   const late = td.filter(x => x.due && x.due < t), dueT = td.filter(x => x.due === t), dueTm = td.filter(x => x.due === tm);
-  const evTm = allEvents().filter(e => e.date === tm), evT = allEvents().filter(e => e.date === t && (!e.time || e.time >= `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`));
+  const evTm = allEvents().filter(e => onDay(e, tm)), evT = allEvents().filter(e => onDay(e, t) && (e.date < t || !e.time || e.time >= `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`)); // 어제부터 이어지는 일정도 오늘 것
   const unread = G.mails.filter(m => m.unread).length;
   if (late.length) out.push([`⚠️ 마감 지난 할 일 ${late.length}개 정리`, '마감 지난 할 일을 보여 주고, 하나씩 "끝냈는지 / 미룰지 / 지울지" 물어봐 줘. 미루면 새 마감일로 할 일을 고쳐 줘.']);
   if (dueT.length) out.push([`⏰ 오늘 마감 ${dueT.length}개`, '오늘 마감인 할 일을 보여 주고, 지금부터 어떤 순서로 하면 좋을지 시간표처럼 짜 줘.']);
@@ -1662,7 +1662,7 @@ $('quick').onclick = e => {
 function welcomeHTML(all = false) {
   const t = today(), sc = isSchool(), md = effMode();
   const mine = x => all || (window.otherMode ? !otherMode(x) : !x.mode || x.mode === md); // school.js 읽히기 전엔 꼬리표로만
-  const ev = allEvents().filter(e => e.date === t && mine(e)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const ev = allEvents().filter(e => onDay(e, t) && mine(e)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   const td = S.todos.filter(x => !x.done && x.kind !== 'remember' && mine(x));
   const late = td.filter(x => x.due && x.due < t).length;
   const unread = G.mails.filter(m => m.unread).length;
@@ -1996,6 +1996,8 @@ ${isSchool() ? `
 [달력] ${week}
 [내 정보] ${ls.get('me') || '(없음)'}
 [기억] ${S.memos.map(m => `(${m.id}) ${m.text}`).join(' / ') || '(없음)'}
+[오늘 일정 모음] ${(() => { const l = allEvents().filter(e => onDay(e, t)).sort((a, b) => (a.time || '').localeCompare(b.time || '')); return l.map(e => `${e.time || '종일'}${e.end ? '~' + e.end : ''} ${e.title} (${e.neis ? '학사일정' : e.cool ? '쿨메신저' : e.p ? '폰 ' + e.label : e.g ? '구글 ' + e.label : 'AI 비서'}${e.endDate ? `, ${e.date}~${e.endDate} 여러 날` : ''})`).join(' / ') || '(없음)'; })()}
+   ⭐ "오늘 일정·남은 일정"을 물으면 먼저 [오늘 일정 모음]을 봐. 날짜 뒤 (~끝날)이 붙은 일정은 시작한 날부터 끝날까지 매일 그날의 일정이야(어제 시작했어도 오늘 일정).
 [일정] ${evs.map(e => `(${e.id}) ${e.date} ${e.time || '종일'} ${e.title}`).join(' / ') || '(없음)'}
 [할 일] ${tds.map(x => `(${x.id}) ${x.done ? '[끝남] ' : ''}${x.kind === 'remember' ? '[알아 둘 것] ' : ''}${x.title}${x.due ? ' ~' + x.due : x.made ? ` (마감 없음, ${x.made}에 만듦)` : ''}`).join(' / ') || '(없음)'}
 [쿨메신저] ${coolOpen().sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 40).map(x => `(${x.id}) [${{ todo: '할 일', note: '일정', remember: '알아 둘 것' }[x.kind] || x.kind}] ${x.text}${x.due ? ' ~' + x.due + (x.time ? ' ' + x.time : '') : ''}${x.sender ? ' (보낸이:' + x.sender + ')' : ''}`).join(' / ') || '(없음)'}
@@ -2006,13 +2008,16 @@ ${window.scPrompt ? scPrompt() : ''}[반복 일] ${RT.map(r => `(${r.id}) ${days
 [PC 일꾼] ${W ? (workerOn() ? '켜짐' : '꺼짐') : '연결 안 됨'} / 맡긴 일: ${T.slice(0, 5).map(t => `${t.title}(${ST[t.status] || t.status})`).join(', ') || '(없음)'}
 [구글 계정] ${G.accounts.map(a => `${aName(a)}(${a.email}, ${LEVEL_TXT[a.level]}${capTxt(a)}${a.is_default ? ', ⭐기본' : ''})`).join(' / ') || '(연결 안 됨)'}
 [구글 할 일] ${G.tasks.slice(0, 40).map(x => `(${x.id}) [${x.label}] ${x.title}${x.due ? ' ~' + x.due : ''}`).join(' / ') || '(없음)'}
-[구글 일정] ${G.events.filter(e => e.date >= addDays(t, -1) && e.date <= addDays(t, 30)).map(e => `(${e.id}) [${e.label}] ${e.date} ${e.time || '종일'}${e.end ? '~' + e.end : ''} ${e.title}`).join(' / ') || '(없음)'}
+[구글 일정] ${G.events.filter(e => (e.endDate || e.date) >= addDays(t, -1) && e.date <= addDays(t, 30)).map(e => `(${e.id}) [${e.label}] ${e.date} ${e.time || '종일'}${e.end ? '~' + e.end : ''}${e.endDate ? '(~' + e.endDate + ')' : ''} ${e.title}`).join(' / ') || '(없음)'}
 [넣을 수 있는 폰 캘린더] ${phoneCals().map(c => c.name + (phoneDefault()?.id === c.id ? '(⭐기본)' : '')).join(', ') || '(없음)'}
-[폰 캘린더] ${phoneEvents().filter(e => e.date >= addDays(t, -1) && e.date <= addDays(t, 30)).slice(0, 150).map(e => `(${e.id}) [${e.label}]${e.rec ? '(반복)' : ''} ${e.date} ${e.time || '종일'}${e.end ? '~' + e.end : ''}${e.endDate ? '(~' + e.endDate + ')' : ''} ${e.title}${e.loc ? ' @' + e.loc : ''}`).join(' / ') || (P.length ? '(없음)' : '(폰 연결 안 됨)')}
+[폰 캘린더] ${phoneEvents().filter(e => (e.endDate || e.date) >= addDays(t, -1) && e.date <= addDays(t, 30)).slice(0, 150).map(e => `(${e.id}) [${e.label}]${e.rec ? '(반복)' : ''} ${e.date} ${e.time || '종일'}${e.end ? '~' + e.end : ''}${e.endDate ? '(~' + e.endDate + ')' : ''} ${e.title}${e.loc ? ' @' + e.loc : ''}`).join(' / ') || (P.length ? '(없음)' : '(폰 연결 안 됨)')}
 [최근 메일] ${G.mails.slice(0, 20).map(m => `[${m.label}] ${MC[m.id] ? '{' + MCAT[MC[m.id].cat][0] + '} ' : ''}${m.unread ? '(안 읽음) ' : ''}${fmtWhen(m.date)} 보낸이:${m.from} / 제목:${m.subject} / ${m.snippet.slice(0, 120)}`).join('\n') || '(없음)'}`;
 }
 // 📨 쿨메신저 비서가 뽑은 일정(kind=note, 날짜 있는 것)도 일정 탭·브리핑에 함께
 const coolEvents = () => owner ? coolOpen().filter(x => x.kind === 'note' && okDate(x.due)).map(x => ({ id: 'c_' + x.id, cid: x.id, date: x.due, time: x.time || '', title: x.text, sender: x.sender, cool: true })) : [];
+// 📆 여러 날 이어지는 일정(endDate = 마지막 날, 그날도 포함)은 그 사이 모든 날의 일정으로 쳐요 (v0.35.1)
+//    예) 12/2~12/6 '코스트코 방어회' → 12/3에 물어봐도 오늘 일정으로 나와요
+function onDay(e, d) { return e.date === d || (!!e.endDate && e.date < d && e.endDate >= d); }
 const allEvents = () => [...S.events, ...G.events.map(e => ({ ...e, g: true })), ...phoneEvents(), ...coolEvents(), ...(window.neisEvents ? neisEvents() : [])];
 // 구글 AI가 바쁠 때(503·500) 저절로 다시 하고, 그래도 안 되면 다른 무료 모델로 바꿔서 해요
 const BACKUP_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
@@ -2217,7 +2222,7 @@ async function send(text) {
   const t = today();
   fillEvWhere();
   if (window.scCal && scCal()) return renderTodo(); // 📆 주간·월간 달력(school.js)
-  const evAll = allEvents().filter(e => e.date >= addDays(t, -1)).sort((a, b) => (a.date + (a.time || '00:00')).localeCompare(b.date + (b.time || '00:00')));
+  const evAll = allEvents().filter(e => (e.endDate || e.date) >= addDays(t, -1)).sort((a, b) => (a.date + (a.time || '00:00')).localeCompare(b.date + (b.time || '00:00')));
   const om = window.otherMode || (() => false), evs = evAll.filter(e => !om(e)), evOther = evAll.filter(om);
   let h = '', last = '';
   for (const e of evs) {

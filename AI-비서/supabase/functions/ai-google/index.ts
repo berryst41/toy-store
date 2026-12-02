@@ -172,7 +172,15 @@ async function docCreate(a: Acct, title: string, text: string) {
 /* ---------- 캘린더 ---------- */
 function toEvent(a: Acct, e: any, cal?: { id: string; name: string }) {
   const s = e.start?.dateTime || e.start?.date || '', en = e.end?.dateTime || e.end?.date || '';
-  return { id: e.id, account: a.id, ...(cal && cal.id !== 'primary' ? { cal: cal.id, calName: cal.name } : {}), label: (a.label || a.email) + (cal && cal.id !== 'primary' && cal.name ? '·' + cal.name : ''), color: a.color, title: e.summary || '(제목 없음)', date: s.slice(0, 10), time: e.start?.dateTime ? s.slice(11, 16) : '', end: e.end?.dateTime ? en.slice(11, 16) : '', allDay: !e.start?.dateTime, link: e.htmlLink || '' };
+  return { id: e.id, account: a.id, ...(cal && cal.id !== 'primary' ? { cal: cal.id, calName: cal.name } : {}), label: (a.label || a.email) + (cal && cal.id !== 'primary' && cal.name ? '·' + cal.name : ''), color: a.color, title: e.summary || '(제목 없음)', date: s.slice(0, 10), time: e.start?.dateTime ? s.slice(11, 16) : '', end: e.end?.dateTime ? en.slice(11, 16) : '', allDay: !e.start?.dateTime, link: e.htmlLink || '', ...multiEnd(e) };
+}
+// (v0.35.1) 여러 날 이어지는 일정이면 마지막 날(그날 포함)을 endDate로 — 종일 일정의 end.date는 '다음 날'이라 하루 빼요
+function multiEnd(e: any): { endDate?: string } {
+  const sd = (e.start?.dateTime || e.start?.date || '').slice(0, 10);
+  let ld = '';
+  if (e.end?.date && !e.end?.dateTime) ld = addD(e.end.date, -1);
+  else if (e.end?.dateTime) ld = String(e.end.dateTime).slice(0, 10);
+  return ld && sd && ld > sd ? { endDate: ld } : {};
 }
 // v0.7.3: 기본 캘린더만이 아니라, 구글 캘린더 화면에 체크돼 보이는 캘린더를 모두 읽어요
 async function calIds(a: Acct): Promise<{ id: string; name: string }[]> {
@@ -308,7 +316,8 @@ async function buildBrief(uid: string) {
     const cals = new Map<string, any>((p.calendars || []).map((c: any) => [String(c.id), c]));
     for (const e of (p.events || []) as any[]) {
       const c = cals.get(String(e.cal));
-      if (e.date !== t || (c && c.visible === false)) continue;
+      const onT = e.date === t || (!!e.end_date && e.date < t && e.end_date >= t); // (v0.35.1) 어제부터 이어지는 여러 날 일정도 오늘 것
+      if (!onT || (c && c.visible === false)) continue;
       if (c && c.type === 'com.google' && gmails.has(String(c.account || '').toLowerCase())) continue;
       const k = (e.time || '') + '|' + String(e.title || '').trim(); if (seen.has(k)) continue; seen.add(k);
       ev.push({ time: e.time || '', title: e.title || '(제목 없음)', m: use['p:' + e.cal] || '' });
