@@ -445,11 +445,11 @@ function cAtt() {
   if (!r.length) return '<div class="banner2">📋 명렬표를 먼저 넣어 주세요. <button class="chip" data-ct-go="roster">명렬표 넣기</button></div>';
   let h = '';
   const td = attTodo();
-  if (td.length) h += `<div class="dhead">📌 챙길 것 <small class="hint">서류 받기·나이스 입력 (다 누르면 사라져요)</small></div><div class="box">${td.slice(0, 40).map(({ d, d2, days, no, v }) => `<div class="row attrow"><span class="when">${esc(dLabel(d))}${d2 && d2 !== d ? `<br>~${esc(dLabel(d2))}<br><small>${days.length}일</small>` : ''}</span><div class="t"><div>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')} · ${esc(v.k)}${v.why ? '(' + esc(v.why) + ')' : ''}</div>${v.memo ? `<small>${esc(v.memo)}</small>` : ''}</div><div class="attc">${attChips(v, `${d}|${no}`)}</div></div>`).join('')}${td.length > 40 ? `<div class="hint">…그리고 ${td.length - 40}건 더</div>` : ''}</div>`;
+  if (td.length) h += `<div class="dhead">📌 챙길 것 <small class="hint">서류 받기·나이스 입력 (다 누르면 사라져요)</small></div><div class="box">${td.slice(0, 40).map(({ d, d2, days, no, v }) => `<div class="row attrow"><span class="when">${esc(dLabel(d))}${d2 && d2 !== d ? `<br>~${esc(dLabel(d2))}<br><small>${days.length}일</small>` : ''}</span><div class="t"><div>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')} · ${esc(v.k)}${v.why ? '(' + esc(v.why) + ')' : ''}</div>${v.memo ? `<small>${esc(v.memo)}</small>` : ''}</div><div class="attc">${attChips(v, `${d}|${no}`)}<button class="chip" data-attgo="${d}|${no}" title="그날로 가서 구분·사유·메모 고치기">✏️ 고치기</button></div></div>`).join('')}${td.length > 40 ? `<div class="hint">…그리고 ${td.length - 40}건 더</div>` : ''}</div>`;
   h += dayNav(clsDay, 'cls') + '<div class="box">';
   for (const s of r) {
     const m = a.marks?.[s.no] || {};
-    h += `<div class="stu"><span class="nm">${s.no}. ${esc(s.name)}</span>${ATT_K.map(k => `<button class="chip ${m.k === k ? 'on' : ''}" data-att="${s.no}:${k}">${k}</button>`).join('')}${m.k ? `<select data-attw="${s.no}">${ATT_WHY.map(w => `<option ${m.why === w ? 'selected' : ''}>${w}</option>`).join('')}</select><input data-attm="${s.no}" value="${esc(m.memo || '')}" placeholder="메모 (예: 체험학습, 장염)" style="flex:1;min-width:90px">${attChips(m, `${clsDay}|${s.no}`)}` : ''}</div>`;
+    h += `<div class="stu"><span class="nm">${s.no}. ${esc(s.name)}</span>${ATT_K.map(k => `<button class="chip ${m.k === k ? 'on' : ''}" data-att="${s.no}:${k}">${k}</button>`).join('')}${m.k ? `<select data-attw="${s.no}">${ATT_WHY.map(w => `<option ${m.why === w ? 'selected' : ''}>${w}</option>`).join('')}</select><input data-attm="${s.no}" value="${esc(m.memo || '')}" placeholder="메모 (예: 체험학습, 장염)" style="flex:1;min-width:90px">${attChips(m, `${clsDay}|${s.no}`)}${(rn => rn.length > 1 ? `<small class="hint" style="width:100%">📅 ${esc(dLabel(rn[0]))}~${esc(dLabel(rn[rn.length - 1]))} ${rn.length}일이 한 묶음이라 사유·메모를 바꾸면 함께 바뀌어요</small>` : '')(attRun(String(s.no), clsDay))}` : ''}</div>`;
   }
   h += '</div>';
   h += `<details class="card" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">📅 여러 날 한 번에 (체험학습·며칠 결석)</summary>
@@ -687,7 +687,15 @@ $('pClass').addEventListener('click', async e => {
   if ((d = g('rcm'))) { const [i, k] = d.rcm.split(':').map(Number), RC = [...RCOLS()], j = i + k; if (j < 2 || j >= RC.length || RLOCK.has(RC[i][0])) return; [RC[i], RC[j]] = [RC[j], RC[i]]; saveCols(RC); return cRender(); }
   if ((d = g('rcx'))) { const i = +d.rcx, RC = RCOLS(), f = RC[i], r = roster(); if (!f || RLOCK.has(f[0])) return; const n = r.filter(s => s[f[0]] != null && s[f[0]] !== '').length; if (!confirm(`"${f[1]}" 항목을 뺄까요?` + (n ? `\n학생 ${n}명의 이 칸 내용도 함께 지워져요.` : ''))) return; saveCols(RC.filter((_, k) => k !== i), r.map(s => { const o = { ...s }; delete o[f[0]]; return o; })); toast(`✕ "${f[1]}" 항목을 뺐어요`); return cRender(); }
   if ((d = g('rdel'))) { const r = roster(), s = r[+d.rdel]; if (s && confirm(`${s.no}. ${s.name} 학생을 명렬표에서 뺄까요?`)) { saveRoster(r.filter((_, i) => i !== +d.rdel)); cRender(); } return; }
-  if ((d = g('att'))) { const [no, k] = d.att.split(':'); const cur = CL('att_' + clsDay)?.marks?.[no]?.k; attSave(no, { k: cur === k ? '' : k, why: cur === k ? '' : (CL('att_' + clsDay)?.marks?.[no]?.why || '질병') }); return cRender(); }
+  if ((d = g('attgo'))) { const [day, no] = d.attgo.split('|'); clsDay = day; cRender(); setTimeout(() => document.querySelector(`[data-attw="${no}"]`)?.closest('.stu')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50); return; }
+  if ((d = g('att'))) {
+    const [no, k] = d.att.split(':'); const cur = CL('att_' + clsDay)?.marks?.[no]?.k;
+    if (cur === k) { const run = attRun(no, clsDay); // (v0.39.6) 기간으로 들어간 걸 끄면: 기간 모두? 이 날만?
+      if (run.length > 1 && confirm(`${dLabel(run[0])}~${dLabel(run[run.length - 1])} ${run.length}일 모두 지울까요?
+(취소를 누르면 이 날만 지워요)`)) { for (const x of run) attSave(no, { k: '' }, x); return cRender(); }
+    }
+    attSave(no, { k: cur === k ? '' : k, why: cur === k ? '' : (CL('att_' + clsDay)?.marks?.[no]?.why || '질병') }); return cRender();
+  }
   if ((d = g('attx'))) {
     const [day, no, f] = d.attx.split('|'), v = CL('att_' + day)?.marks?.[no]; if (!v) return;
         // (v0.39.3) 기간으로 이어진 출결은 한 번 누르면 그 기간 모든 날에 — 서류·계획서·보고서·나이스 모두
@@ -761,8 +769,9 @@ $('pClass').addEventListener('change', e => {
   if (t.dataset.tt) { const [w, p] = t.dataset.tt.split(':').map(Number); saveTT(n => { (n.week[w] ||= [])[p] = t.value.trim(); }); }
   else if (t.dataset.pt) saveTT(n => { n.periods[+t.dataset.pt] = t.value.trim(); });
   else if (t.id === 'ttPrefer') saveTT(n => { n.prefer = t.value; });
-  else if (t.dataset.attw) attSave(t.dataset.attw, { why: t.value });
-  else if (t.dataset.attm) attSave(t.dataset.attm, { memo: t.value.trim() });
+  else if (t.dataset.attw || t.dataset.attm) { // (v0.39.6) 이어진 기간이면 모두 함께 바꿔요(예전엔 그날만 바뀌어서 묶음이 깨졌어요)
+    const no = t.dataset.attw || t.dataset.attm, run = attRun(no, clsDay), patch = t.dataset.attw ? { why: t.value } : { memo: t.value.trim() };
+    for (const x of run) attSave(no, patch, x); cRender(); }
   else if (t.id === 'csFilter') { csF = t.value; cRender(); }
   else if (t.id === 'csAYsel') { csAY = +t.value; csF = ''; csEdit = ''; cRender(); }
   else if (t.dataset.rf) rfSave(t);
