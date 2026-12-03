@@ -602,7 +602,7 @@ const addDaysL = (s, n) => { const d = new Date(s + 'T00:00'); d.setDate(d.getDa
 const WDK = ['일', '월', '화', '수', '목', '금', '토'];
 async function geminiText(system, text) {
   if (TEST) { const r = TEST.gemini.shift(); if (!r) throw new Error('시험 AI 답이 떨어졌어요'); return typeof r === 'string' ? r : r.reply || ''; }
-  for (const model of [cfg.model, 'gemini-2.5-flash-lite', 'gemini-flash-latest'].filter((m, i, a) => a.indexOf(m) === i)) {
+  for (const model of [cfg.model, 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-flash-latest'].filter((m, i, a) => a.indexOf(m) === i)) {
     for (let tryN = 0; tryN < 2; tryN++) {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.gkey },

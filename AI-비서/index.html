@@ -430,7 +430,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.39.4';
+const VERSION = '0.39.5';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -2166,7 +2166,7 @@ ${isSchool() ? `
 [다른 사람 일정] ${(() => { const l = phoneEvents().filter(e => isSep(e) && (e.endDate || e.date) >= t && e.date <= addDays(t, 7)); return l.map(e => `(${e.id}) [${e.label}] ${e.date}${e.endDate ? '~' + e.endDate : ''} ${e.time || '종일'} ${e.title}`).join(' / ') || '(없음)'; })()}
    👥 [다른 사람 일정]은 사용자 본인 일정이 아니야(예: 공유용-민규 = 남자친구 민규 일정). 사용자 일정을 말할 때 섞지 말고, 필요하면 맨 끝에 "👥 민규: …"처럼 따로 한 줄로만 알려 줘. 사용자 일정과 시간이 겹치면 짧게 알려 줘도 좋아.
    ⭐ "오늘 일정·남은 일정"을 물으면 먼저 [오늘 일정 모음]을 봐. 날짜 뒤 (~끝날)이 붙은 일정은 시작한 날부터 끝날까지 매일 그날의 일정이야(어제 시작했어도 오늘 일정).
-[일정] ${evs.map(e => `(${e.id}) ${e.date} ${e.time || '종일'} ${e.title}`).join(' / ') || '(없음)'}
+[일정] ${evs.filter(e => !otherTag(e)).map(e => `(${e.id}) ${e.date} ${e.time || '종일'} ${e.title}`).join(' / ') || '(없음)'}
 [할 일] ${tds.filter(x => !otherTag(x)).map(x => `(${x.id}) ${x.done ? '[끝남] ' : ''}${x.kind === 'remember' ? '[알아 둘 것] ' : ''}${x.title}${otherTag(x)}${x.due ? ' ~' + x.due : x.made ? ` (마감 없음, ${x.made}에 만듦)` : ''}`).join(' / ') || '(없음)'}
 [쿨메신저] ${!isSchool() ? `(학교 일 ${coolOpen().length}개는 🏫 학교 방에서만 다뤄요. 일상 방에서는 꺼내지 마)` : coolOpen().sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 40).map(x => `(${x.id}) [${{ todo: '할 일', note: '일정', remember: '알아 둘 것' }[x.kind] || x.kind}] ${x.text}${x.due ? ' ~' + x.due + (x.time ? ' ' + x.time : '') : ''}${x.sender ? ' (보낸이:' + x.sender + ')' : ''}`).join(' / ') || '(없음)'}
 [지메일 정리] ${G.accounts.filter(a => a.caps?.tidy).map(a => aName(a)).join(', ') || '허락한 계정 없음'}
@@ -2194,7 +2194,7 @@ function sepLines(list) { // 캘린더 이름별로 묶어 '👥 공유용-민�
 function onDay(e, d) { return e.date === d || (!!e.endDate && e.date < d && e.endDate >= d); }
 const allEvents = () => [...S.events, ...G.events.map(e => ({ ...e, g: true })), ...phoneEvents(), ...coolEvents(), ...(window.neisEvents ? neisEvents() : [])];
 // 구글 AI가 바쁠 때(503·500) 저절로 다시 하고, 그래도 안 되면 다른 무료 모델로 바꿔서 해요
-const BACKUP_MODELS = ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+const BACKUP_MODELS = ['gemini-3-flash-preview', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']; // (v0.39.5) 모델마다 무료 한도(하루 20번 등)가 따로라 여러 개를 차례로 — 2.5는 새 사용자에게 막혔어요
 // 한도(429)에 걸린 모델은 10분 동안 건너뛰어요 — 매번 먼저 물어봤다가 막히면 느려져서
 const rlSkip = m => { try { return Date.now() - (+localStorage.getItem('ai.rl.' + m) || 0) < 600000; } catch (e) { return false; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -2214,15 +2214,15 @@ async function gemini(contents, opt = {}) {
   let last = null, hit429 = false;
   for (let mi = 0; mi < models.length; mi++) {
     const model = models[mi];
-    for (let tryN = 0, tk = 0; tryN < (mi === 0 ? 3 : 1); tryN++) { // 원래 모델은 3번까지(1초·3초 쉬고), 대신 모델은 1번씩
+    for (let tryN = 0, tk = 0; tryN < (mi === 0 ? 2 : 1); tryN++) { // 원래 모델은 2번까지(1초 쉬고), 대신 모델은 1번씩 (v0.39.5: 붐빌 때 오래 붙잡지 않게)
       if (mi || tryN) { const w = $('msgs')?.querySelector('.typing'); if (w) w.textContent = 'AI가 바빠서 다시 해 보는 중… ⏳'; }
-      let res;
+      let res; const t0 = Date.now();
       try {
         res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: mkBody(model),
-          signal: AbortSignal.timeout(opt.timeout || 60000) // 1분 넘게 대답이 없으면 그만 기다리고 다시 해요(예전엔 끝없이 기다려서 대답이 안 왔어요)
+          signal: AbortSignal.timeout(opt.timeout || (opt.deep ? 60000 : 20000)) // 1분 넘게 대답이 없으면 그만 기다리고 다시 해요(예전엔 끝없이 기다려서 대답이 안 왔어요)
         });
-      } catch (e) { last = new Error(e.name === 'TimeoutError' ? 'AI가 1분 넘게 대답하지 않았어요. 다시 보내 주세요' : '인터넷 연결을 확인해 주세요'); await sleep(1500); continue; }
+      } catch (e) { last = new Error(e.name === 'TimeoutError' ? 'AI가 너무 오래 대답하지 않았어요. 다시 보내 주세요' : '인터넷 연결을 확인해 주세요'); if (e.name === 'TimeoutError') break; await sleep(1500); continue; }
       if (res.ok) {
         bumpUsage(false);
         const data = await res.json();
@@ -2235,7 +2235,7 @@ async function gemini(contents, opt = {}) {
       let m = ''; try { m = (await res.json()).error?.message || ''; } catch (e) {}
       if (res.status === 400 && /API key/i.test(m)) throw new Error('API 키가 틀렸어요. ⚙️ 설정에서 다시 확인해 주세요');
       if (res.status === 400 && /think/i.test(m) && !opt.deep && tk++ < 3) { ls.set('think.' + model, String(Math.min(+(ls.get('think.' + model) || 0) + 1, 3))); tryN--; continue; } // 생각 설정을 안 받는 모델 → 다음 방식으로
-      if (res.status === 503 || res.status === 500 || res.status === 504) { last = new Error('AI가 지금 바빠요. 잠시 뒤에 다시 해 주세요'); if (mi === 0 && tryN < 2) await sleep(tryN ? 3000 : 1000); continue; }
+      if (res.status === 503 || res.status === 500 || res.status === 504) { last = new Error('AI가 지금 바빠요. 잠시 뒤에 다시 해 주세요'); if (Date.now() - t0 > 4000) break; if (mi === 0) await sleep(1000); continue; } // (v0.39.5) 붐빈다는 대답이 늦게 오면 기다리지 말고 다음 모델로
       if (res.status === 429) { try { localStorage.setItem('ai.rl.' + model, String(Date.now())); } catch (e) {} hit429 = true; last = new Error('무료 사용 한도에 걸렸어요. 1분쯤 뒤에 다시 해 주세요 (계속 막히면 오늘 하루치를 다 쓴 거예요)'); break; } // 모델마다 한도가 따로라 다음 모델로
       if (res.status === 404) { last = new Error('AI 모델 이름이 맞지 않아요. ⚙️ 설정에서 확인해 주세요'); break; }
       throw new Error(`AI 오류(${res.status}) ${m.slice(0, 120)}`);
@@ -2358,7 +2358,7 @@ async function send(text) {
     const hist = S.chat.filter(m => chatIn(m, cm)).slice(-30).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })); // (v0.38) 16→30개
     if (file && typeof isDocFile === 'function' && isDocFile(file)) hist[hist.length - 1].parts.push({ text: await docText(file) }); // 📂 엑셀·hwpx는 글로 바꿔서 (filein.js)
     else if (file) hist[hist.length - 1].parts.push({ inline_data: { mime_type: file.type || 'application/octet-stream', data: await toB64(file) } });
-    let r = await gemini(hist);
+    let r = await gemini(hist, file ? { timeout: 90000 } : {}); // 파일은 오래 걸려요
     const looked = [];
     for (let round = 0; round < 2 && (r.actions || []).some(x => LOOK.has(x.type)); round++) {
       renderChat('<div class="typing">구글에서 찾아보는 중… 🔎</div>');
@@ -2385,7 +2385,8 @@ async function send(text) {
       const ok = await setCoolDone(x.id, true);
       res.done.push(ok ? `📨 쿨메신저 체크: ${x.text.slice(0, 30)}` : `⚠️ 쿨메신저 체크 못 함: ${x.text.slice(0, 30)}`);
     }
-    for (const a of (r.actions || []).filter(x => x.type === 'add_att').slice(0, 10)) res.done.push(...(window.addAttByAI ? addAttByAI({ ...a, _said: text }) : ['⚠️ 출결: 학급 기능이 아직 안 열렸어요. 잠시 뒤 다시 말해 주세요'])); // 🧒 (v0.39) 학급 탭 출결에
+    const atts = (r.actions || []).filter(x => x.type === 'add_att').slice(0, 10);
+    atts.forEach((a, i) => res.done.push(...(window.addAttByAI ? addAttByAI({ ...a, _said: text, _i: i, _others: atts.filter((_, j) => j !== i).flatMap(x => x.values || []) }) : ['⚠️ 출결: 학급 기능이 아직 안 열렸어요. 잠시 뒤 다시 말해 주세요']))); // 🧒 (v0.39) 학급 탭 출결에
     for (const a of (r.actions || []).filter(x => x.type === 'set_brief').slice(0, 1)) res.done.push(await setBrief(a));
     for (const a of (r.actions || []).filter(x => x.type === 'set_weather').slice(0, 1)) { try { res.done.push(await setWeatherBy(a.text || a.title)); } catch (err) { res.done.push('⚠️ ' + err.message); } }
     for (const a of (r.actions || []).filter(x => x.type === 'add_routine').slice(0, 6)) res.done.push(await addRoutine({ ...a, _said: text }));

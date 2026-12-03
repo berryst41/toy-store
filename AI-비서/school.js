@@ -509,23 +509,30 @@ function addAttByAI(a) {
   const has = (x, s) => !!s.name && (x.includes(s.name) || (s.name.length >= 3 && x.includes(s.name.slice(1)) && r.filter(y => y.name.slice(1) === s.name.slice(1)).length === 1));
   const aiN = (a.values || []).map(s => (String(s).match(/[가-힣]{2,5}/) || [''])[0]).filter(Boolean);
   let inSaid = r.filter(s => has(said, s));
-  // (v0.39.4) 여러 학생을 한 번에 말하면 AI가 학생마다 나눠 줘요 → 이번 것에 해당하는 학생만(사유가 섞이지 않게)
-  const pick = inSaid.filter(s => aiN.some(n => s.name === n || s.name.endsWith(n) || n.endsWith(s.name.slice(1))));
-  if (pick.length) inSaid = pick;
+  // (v0.39.4) 여러 학생을 한 번에 말하면 AI가 학생마다 나눠 줘요 → 이번 것에 해당하는 학생만
+  // (v0.39.5) AI가 어느 것에도 안 넣은 학생(말했는데 빠뜨림)은 첫 번째 것에서 함께 넣어요
+  const nmOK = (s, list) => list.map(n => (String(n).match(/[가-힣]{2,5}/) || [''])[0]).filter(Boolean).some(n => s.name === n || s.name.endsWith(n) || n.endsWith(s.name.slice(1)));
+  const mine = inSaid.filter(s => nmOK(s, a.values || [])), orphan = inSaid.filter(s => !nmOK(s, a.values || []) && !nmOK(s, a._others || []));
+  if (mine.length) inSaid = [...mine, ...(a._i ? [] : orphan)];
   const names = inSaid.length ? inSaid.map(s => s.name) : aiN, out = [], miss = [];
-  const segs = said.split(/[,，\n]|그리고|\.\s/), sdAll = attDatesOf(said);
+  const segs = said.split(/[,，\n]|그리고|\.\s|하고\s|이고\s/), sdAll = attDatesOf(said);
+  // (v0.39.5) AI가 사유·메모를 빠뜨리거나 다른 학생 것을 줘도, 그 학생 이름이 있는 말에서 먼저 찾아요
+  const kOf = x => /지각/.test(x) ? '지각' : /조퇴/.test(x) ? '조퇴' : /결과/.test(x) ? '결과' : /결석|빠지|빠져|빠진|못\s*(와|온|나와)|안\s*(와|온|나와)|체험|입원/.test(x) ? '결석' : '';
+  const whyOf = x => /인정|체험|대회|경조|학교장|공결|현장/.test(x) ? '출석인정' : /질병|병원|아파|아프|아픈|감기|독감|장염|입원|치료|코로나|두통|복통|열이|고열/.test(x) ? '질병' : /미인정|무단|늦잠|늦게\s*일어/.test(x) ? '미인정' : '';
+  const memoOf = x => ((x.match(/(교외\s*체험\s*학습|현장\s*체험\s*학습|체험\s*학습|가족\s*여행|장염|감기|독감|코로나|두통|복통|고열|병원|입원|늦잠|경조사|대회)/) || [])[1] || '').replace(/\s/g, '');
   for (const nm of names) {
     const nm0 = nm.replace(/\s/g, ''), bare = nm0.replace(/(학생|군|양)$/, '');
     const s = r.find(x => x.name === nm0) || r.find(x => x.name === bare) || r.find(x => String(x.no) === bare.replace(/번$/, '')) || (bare.length >= 2 && r.filter(x => x.name.endsWith(bare)).length === 1 ? r.find(x => x.name.endsWith(bare)) : null);
     if (!s) { miss.push(nm); continue; }
     const seg = segs.find(x => has(x, s)), sd = (seg && attDatesOf(seg)) || sdAll; // 학생마다 날짜가 다르면 그 학생 이름 옆 날짜로
+    const tx = seg || said, kS = kOf(tx) || k, whyS = whyOf(tx) || why, memoS = memoOf(tx) || memo;
     let f = sd ? sd[0] : okD(a.date) ? a.date : today(), t = sd ? sd[1] : okD(a.until) ? a.until : f; if (t < f) [f, t] = [t, f];
-    const days = []; for (let x = f; x <= t && days.length < 60; x = addDays(x, 1)) if (schoolDay(x)) { attSave(String(s.no), { k, why, memo, doc: false, plan: false, report: false, neis: false }, x); days.push(x); }
-    out.push(`✅ 출결: ${s.no}. ${s.name} ${dLabel(f)}${t !== f ? '~' + dLabel(t) : ''} ${k}(${why}${memo ? '·' + memo : ''}) — 학교 가는 날 ${days.length}일${days.length ? '' : ' (모두 쉬는 날이라 안 넣었어요)'}`);
+    const days = []; for (let x = f; x <= t && days.length < 60; x = addDays(x, 1)) if (schoolDay(x)) { attSave(String(s.no), { k: kS, why: whyS, memo: memoS, doc: false, plan: false, report: false, neis: false }, x); days.push(x); }
+    out.push(`✅ 출결: ${s.no}. ${s.name} ${dLabel(f)}${t !== f ? '~' + dLabel(t) : ''} ${kS}(${whyS}${memoS ? '·' + memoS : ''}) — 학교 가는 날 ${days.length}일${days.length ? '' : ' (모두 쉬는 날이라 안 넣었어요)'}`);
   }
   if (miss.length) out.push(`⚠️ 출결: 명렬표에서 ${miss.map(x => x.slice(0, 12)).join(', ')}을(를) 못 찾았어요 — 이름을 확인해 주세요`);
   if (!names.length) out.push('⚠️ 출결: 학생 이름이 없어서 못 넣었어요');
-  if (out.some(x => x.startsWith('✅'))) { out.push(`📌 ${why === '미인정' ? '🖥️ 나이스 입력' : /체험/.test(memo + why) ? '📄 체험학습 계획서·📄 보고서·🖥️ 나이스 입력' : '📄 서류·🖥️ 나이스 입력'}은 학급 탭 출결의 챙길 것에 있어요`); if ($('pClass')?.classList.contains('on')) cRender(); }
+  if (out.some(x => x.startsWith('✅'))) { out.push(`📌 ${out.some(x => /체험/.test(x)) ? '📄 체험학습 계획서·📄 보고서·' : ''}${out.some(x => x.startsWith('✅') && !/체험|미인정/.test(x)) ? '📄 서류·' : ''}🖥️ 나이스 입력은 학급 탭 출결의 챙길 것에 있어요`); if ($('pClass')?.classList.contains('on')) cRender(); }
   return out;
 }
 window.addAttByAI = addAttByAI;
