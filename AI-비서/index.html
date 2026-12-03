@@ -417,7 +417,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.38.0';
+const VERSION = '0.38.1';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1616,7 +1616,7 @@ function refreshAll() { if ($('pWork').classList.contains('on')) renderWork(); r
 // 빠른 버튼: 모드마다 달라요. 끝이 띄어쓰기로 끝나는 말은 입력칸에만 넣고 사용자가 이어 써요
 const QUICKS = {
   life: [
-    ['⏱️ 지금부터 오늘', '지금 시각부터 오늘 남은 일정과 할 일을 정리하고, 지금 바로 할 것부터 순서를 정해 줘.'],
+    ['📋 오늘 남은 일', '지금 시각부터 오늘 남은 일정과 할 일을 정리하고, 지금 바로 할 것부터 순서를 정해 줘.'],
     ['🗓️ 이번 주', '이번 주 일정과 마감 있는 할 일을 요일별로 정리해 줘.'],
     ['📬 메일 정리', '최근 메일을 정리해 줘. 답장이 필요한 것, 할 일·마감·일정이 있는 것을 먼저 알려 주고, 일정은 캘린더에 넣을지 물어봐 줘.'],
     ['🍱 저녁 메뉴', '오늘 날씨랑 요즘 내가 좋아하는 걸 생각해서 저녁 메뉴 3가지 추천해 줘.'],
@@ -1625,7 +1625,7 @@ const QUICKS = {
   ],
   school: [
     ['🎙️ 회의 녹음', '__rec__'],
-    ['⏱️ 지금부터 학교', '지금 시각부터 오늘 학교에서 남은 일정과 쿨메신저 마감 할 일을 정리하고, 지금 바로 할 것부터 순서를 정해 줘.'],
+    ['📋 남은 학교 일', '지금 시각부터 오늘 학교에서 남은 일정과 쿨메신저 마감 할 일을 정리하고, 지금 바로 할 것부터 순서를 정해 줘.'],
     ['⏰ 이번 주 마감', '이번 주 학교 일정과 쿨메신저 마감 할 일을 요일별로 정리해 줘. 오늘·내일 마감은 맨 위에.'],
     ['📄 공문 요약', '이 공문을 요약해 줘(할 일·마감·제출할 것 먼저): '],
     ['✍️ 기안문', '기안문을 써 줘. 내용: '],
