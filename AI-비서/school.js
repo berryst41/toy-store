@@ -471,6 +471,35 @@ function attSave(no, patch, day = clsDay) {
   if (!marks[no].k) delete marks[no];
   put('class', { ...a, marks });
 }
+// 💬 (v0.39) 대화로 출결 넣기: AI가 add_att(values=학생 이름들, date~until, mode=결석·지각·조퇴·결과, text=사유, title=메모)를 주면
+// 명렬표에서 이름을 찾아(학생 이름은 AI에게 안 보내요) 학교 가는 날만(주말·휴일·방학 빼고) 적어요
+function attWhyOf(a) {
+  const w = String(a.text || ''), m = String(a.title || '') + ' ' + w;
+  if (ATT_WHY.includes(w)) return w;
+  if (/인정|체험|대회|경조|학교장|공결|현장/.test(m)) return '출석인정';
+  if (/질병|병|아파|감기|독감|장염|열|입원|치료/.test(m)) return '질병';
+  if (/미인정|무단|늦잠/.test(m)) return '미인정';
+  return '기타';
+}
+function addAttByAI(a) {
+  const r = roster(); if (!r.length) return '⚠️ 출결: 학급 탭에 명렬표가 없어서 못 넣었어요 — 📋 명렬표를 먼저 넣어 주세요';
+  const k = ATT_K.includes(a.mode) ? a.mode : '결석', why = attWhyOf(a), memo = String(a.title || '').trim();
+  const okD = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  let f = okD(a.date) ? a.date : today(), t = okD(a.until) ? a.until : f; if (t < f) [f, t] = [t, f];
+  const names = (a.values || []).map(s => String(s).trim()).filter(Boolean), out = [], miss = [];
+  for (const nm of names) {
+    const bare = nm.replace(/\s|학생|군|양/g, '');
+    const s = r.find(x => x.name === bare) || r.find(x => String(x.no) === bare.replace(/번$/, '')) || (bare.length >= 2 && r.filter(x => x.name.endsWith(bare)).length === 1 ? r.find(x => x.name.endsWith(bare)) : null);
+    if (!s) { miss.push(nm); continue; }
+    const days = []; for (let x = f; x <= t && days.length < 60; x = addDays(x, 1)) if (schoolDay(x)) { attSave(String(s.no), { k, why, memo, doc: false, neis: false }, x); days.push(x); }
+    out.push(`✅ 출결: ${s.no}. ${s.name} ${dLabel(f)}${t !== f ? '~' + dLabel(t) : ''} ${k}(${why}${memo ? '·' + memo : ''}) — 학교 가는 날 ${days.length}일${days.length ? '' : ' (모두 쉬는 날이라 안 넣었어요)'}`);
+  }
+  if (miss.length) out.push(`⚠️ 출결: 명렬표에서 ${miss.join(', ')}을(를) 못 찾았어요 — 이름을 확인해 주세요`);
+  if (!names.length) out.push('⚠️ 출결: 학생 이름이 없어서 못 넣었어요');
+  if (out.some(x => x.startsWith('✅'))) { out.push(`📌 ${why === '미인정' ? '🖥️ 나이스 입력' : '📄 서류·🖥️ 나이스 입력'}은 학급 탭 출결의 챙길 것에 있어요`); if ($('pClass')?.classList.contains('on')) cRender(); }
+  return out;
+}
+window.addAttByAI = addAttByAI;
 // v0.29.1 결석 챙기기: 표시마다 📄 서류(미인정은 필요 없음)·🖥️ 나이스 입력 체크 — 다 안 된 것만 📌 챙길 것에
 const attNeedDoc = v => v.why !== '미인정';
 function attTodo() {

@@ -51,6 +51,13 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column;width:100%;max-wi
 .m.a:hover .tools,.m.a.sel .tools{display:flex}
 .nexts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .nexts .chip{font-size:13px}
+.mrow{display:flex;align-items:flex-end;gap:5px;max-width:88%}
+.mrow.u{align-self:flex-end;flex-direction:row-reverse}
+.mrow.a{align-self:flex-start}
+.mrow.wide{align-self:stretch;max-width:100%;flex-direction:column;align-items:flex-end;gap:2px}
+.mrow .m{max-width:100%;min-width:0}
+.mrow.wide .m{align-self:stretch}
+.mt{font-size:11px;color:var(--sub);white-space:nowrap;flex:none;padding-bottom:2px}
 .typing.brief{align-self:flex-start;font-size:13px;color:var(--sub)}
 .m.a h4{margin:8px 0 4px;font-size:15px}
 .m.a ul,.m.a ol{margin:4px 0;padding-left:20px}
@@ -76,7 +83,8 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column;width:100%;max-wi
 .roomtag{align-self:center;font-size:12.5px;font-weight:600;color:var(--main);background:var(--soft);border-radius:14px;padding:4px 12px}
 .roomtag small{font-weight:400;color:var(--sub)}
 .banner{background:var(--soft);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13.5px;cursor:pointer}
-.quick{display:flex;gap:6px;overflow-x:auto;padding:8px 14px 0;flex:none;scrollbar-width:none}
+.quick{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px 0;flex:none} /* (v0.39) 창이 좁으면 다음 줄로 — 예전엔 옆으로 넘기기라 PC에서 오른쪽 단추가 잘려 안 보였어요 */
+.quick .chip{font-size:12px;padding:4px 7px}
 .quick::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 11px;font-size:13.5px;cursor:pointer;color:var(--text)}
 .chip:hover{border-color:var(--main)}
@@ -131,6 +139,8 @@ button:disabled{opacity:.5}
 @media(min-width:1000px){
   main{max-width:none;padding:0 28px;box-sizing:border-box}
   .m{max-width:72%}
+  .mrow{max-width:72%}
+  .mrow.wide{max-width:100%}
   #taskList{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:12px}
   #taskList .task,#taskList .box{margin-bottom:0}
   #taskList .task img{max-height:320px}
@@ -417,7 +427,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.38.5';
+const VERSION = '0.39.0';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1804,7 +1814,13 @@ async function doLook(a) {
     }
   } catch (e) { return { act: `⚠️ 찾기 못 함: ${e.message}`, text: `[찾기 실패] ${e.message}` }; }
 }
+// 🕒 (v0.39) 카톡처럼 말풍선 옆에 보낸 시각 — 내 말은 왼쪽, AI 말은 오른쪽, 오늘이 아니면 날짜도
+function msgTime(m) { if (!m.ts) return ''; const d = new Date(m.ts), h = d.getHours(), s = `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(d.getMinutes())}`; return ymd(d) === today() ? s : `${d.getMonth() + 1}/${d.getDate()} ${s}`; }
 function msgHTML(m) {
+  const h = msgHTML0(m), tm = msgTime(m); if (!tm) return h;
+  return `<div class="mrow ${m.role === 'user' ? 'u' : m.brief || isRuleBrief(m) ? 'a wide' : 'a'}">${h}<span class="mt">${tm}</span></div>`;
+}
+function msgHTML0(m) {
   if (m.role === 'user') return `<div class="m u">${esc(m.text)}${m.file ? `<div style="font-size:12px;opacity:.85;margin-top:4px">📎 ${esc(m.file)}</div>` : ''}</div>`;
   const acts = (m.acts || []).filter(a => a !== '☀️ 아침 브리핑').map(a => `<span class="act">${esc(a)}</span>`).join('');
   const chk = m.check === true ? '<span class="chk">✔️ 저장 확인</span>' : m.check === false ? '<div class="chk no">⚠️ 아직 서버에 저장 안 됨(연결 확인)</div>' : ''; // ⚠️는 늘 보이게, ✔️는 단추 줄에
@@ -2057,7 +2073,7 @@ const SCHEMA = {
       items: {
         type: 'OBJECT',
         properties: {
-          type: { type: 'STRING', enum: ['add_event', 'delete_event', 'add_todo', 'update_todo', 'done_todo', 'delete_todo', 'add_memo', 'update_memo', 'delete_memo', 'add_gcal_event', 'delete_gcal_event', 'send_mail', 'watch_site', 'do_on_site', 'done_cool', 'set_brief', 'find_drive', 'read_drive', 'find_youtube', 'add_gtask', 'done_gtask', 'append_sheet', 'make_doc', 'add_phone_event', 'update_phone_event', 'delete_phone_event', 'tidy_mail', 'book_site', 'watch_bus', 'set_weather', 'add_routine', 'update_routine', 'delete_routine'] },
+          type: { type: 'STRING', enum: ['add_event', 'delete_event', 'add_todo', 'update_todo', 'done_todo', 'delete_todo', 'add_memo', 'update_memo', 'delete_memo', 'add_gcal_event', 'delete_gcal_event', 'send_mail', 'watch_site', 'do_on_site', 'done_cool', 'set_brief', 'find_drive', 'read_drive', 'find_youtube', 'add_gtask', 'done_gtask', 'append_sheet', 'make_doc', 'add_phone_event', 'update_phone_event', 'delete_phone_event', 'tidy_mail', 'book_site', 'watch_bus', 'set_weather', 'add_routine', 'update_routine', 'delete_routine', 'add_att'] },
           values: { type: 'ARRAY', items: { type: 'STRING' } },
           id: { type: 'STRING' }, date: { type: 'STRING' }, time: { type: 'STRING' }, end_time: { type: 'STRING' }, title: { type: 'STRING' },
           account: { type: 'STRING' }, to: { type: 'STRING' }, subject: { type: 'STRING' }, body: { type: 'STRING' },
@@ -2117,6 +2133,7 @@ function systemPrompt() {
      - 사용자가 직접 시킨 일은 지금처럼 propose 없이 담아(허락이 필요한 일은 원래대로 [허락] 카드가 떠).
      - next에는 사용자가 이어서 누를 만한 짧은 말 0~3개를 넣어(사용자 말투로, 15자 안쪽, 예: "준비물도 정리해 줘", "학부모 문자 써 줘"). 뻔한 말이나 이미 한 말은 넣지 마.
      - 질문이 모호해도 가장 그럴듯한 뜻으로 먼저 대답하고, 다르면 말해 달라고 한 줄 붙여. 되묻기는 정말 필요할 때만.
+   🧒 학생 출결(v0.39): 사용자가 우리 반 학생의 결석·지각·조퇴·결과·체험학습·병결 같은 걸 말하면(예: "10~14일 임하진 교외체험학습", "민수 오늘 아파서 결석", "지우 2교시 지각") **꼭 add_att 하나**로 담아: values=[학생 이름(말한 그대로, 여러 명이면 여러 개)], date=시작일 YYYY-MM-DD(말 안 하면 오늘), until=끝날(하루면 비움, "10~14일"은 이번·다음 달력으로 정확히), mode=결석·지각·조퇴·결과 중 하나(체험학습·며칠 빠짐은 결석), text=사유(출석인정·질병·미인정·기타 중 하나: 교외체험학습·현장체험·대회·경조사·학교장 허가 → 출석인정, 아파서·병원·감기 → 질병, 무단·늦잠 → 미인정, 그 밖 → 기타), title=짧은 메모(예: "교외체험학습", "장염"). 이건 학급 탭 출결에 바로 적혀(주말·휴일은 앱이 뺌). 출결은 폰 캘린더·일정·할 일·기억(add_memo)에 **넣지 마**. reply는 "임하진 학생 12/10~12/14 결석(출석인정·교외체험학습)으로 학급 출결에 적었어요"처럼 짧게, 체험학습이면 "보고서 받기·나이스 입력은 학급 탭에서 챙겨요"도 한 줄.
    📄 문서 파일: 가정통신문·기안문·안내문·계획서처럼 문서를 써 줬으면 reply 끝에 "아래 📄 워드 버튼을 누르면 파일로 받아요(한글에서도 열려요)"를 한 줄 붙여. 문서 본문은 # 제목, ## 소제목, - 목록, | 표 | 로 써.
    📁 구글 더 쓰기([구글 계정]에 📁로 적힌 허락이 있을 때만):
    - 찾아보기: 드라이브 파일 찾기 find_drive(text=찾을 말), 파일 내용 읽기 read_drive(id=파일 id 또는 구글 문서·시트·슬라이드·설문 주소), 유튜브 영상 찾기 find_youtube(text=검색어). 이걸 담으면 reply는 "찾아볼게요"처럼 짧게만 써. 결과는 다음 차례에 [찾아본 결과]로 받아.
@@ -2362,6 +2379,7 @@ async function send(text) {
       const ok = await setCoolDone(x.id, true);
       res.done.push(ok ? `📨 쿨메신저 체크: ${x.text.slice(0, 30)}` : `⚠️ 쿨메신저 체크 못 함: ${x.text.slice(0, 30)}`);
     }
+    for (const a of (r.actions || []).filter(x => x.type === 'add_att' && !x.propose).slice(0, 10)) res.done.push(...(window.addAttByAI ? addAttByAI(a) : ['⚠️ 출결: 학급 기능이 아직 안 열렸어요. 잠시 뒤 다시 말해 주세요'])); // 🧒 (v0.39) 학급 탭 출결에
     for (const a of (r.actions || []).filter(x => x.type === 'set_brief').slice(0, 1)) res.done.push(await setBrief(a));
     for (const a of (r.actions || []).filter(x => x.type === 'set_weather').slice(0, 1)) { try { res.done.push(await setWeatherBy(a.text || a.title)); } catch (err) { res.done.push('⚠️ ' + err.message); } }
     for (const a of (r.actions || []).filter(x => x.type === 'add_routine').slice(0, 6)) res.done.push(await addRoutine({ ...a, _said: text }));
