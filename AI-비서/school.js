@@ -23,7 +23,7 @@ details.fold{margin-top:12px}details.fold summary{cursor:pointer;color:var(--sub
 .cal .ev.dim{opacity:.35}.cal .ev.tdo{background:#fff!important;color:var(--text);border:1px solid var(--line)}
 .cal .more{color:var(--sub);font-size:10px}
 .sun{color:#e03131}.sat{color:#1c7ed6}
-.sub{display:flex;gap:6px;overflow-x:auto;padding:0 0 8px;margin-bottom:4px;scrollbar-width:none}.sub::-webkit-scrollbar{display:none}
+.sub{display:flex;flex-wrap:wrap;gap:5px;padding:0 0 8px;margin-bottom:4px}.sub .chip{font-size:12.5px;padding:5px 9px} /* (v0.39.3) 좁은 창에선 다음 줄로 — 예전엔 옆으로 넘기기라 PC에서 오른쪽 단추가 잘렸어요 */
 .tt{width:100%;border-collapse:collapse;background:#fff;font-size:13.5px;table-layout:fixed}.tt th,.tt td{border:1px solid var(--line);padding:5px 3px;text-align:center}
 .tt th{background:var(--soft);font-weight:600}.tt td input{width:100%;border:0;text-align:center;font-size:13.5px;background:transparent;font-family:inherit;padding:3px 0}
 .tt tr.now td,.tt tr.now th{background:#fff4d6}
@@ -445,7 +445,7 @@ function cAtt() {
   if (!r.length) return '<div class="banner2">📋 명렬표를 먼저 넣어 주세요. <button class="chip" data-ct-go="roster">명렬표 넣기</button></div>';
   let h = '';
   const td = attTodo();
-  if (td.length) h += `<div class="dhead">📌 챙길 것 <small class="hint">서류 받기·나이스 입력 (다 누르면 사라져요)</small></div><div class="box">${td.slice(0, 40).map(({ d, no, v }) => `<div class="row attrow"><span class="when">${esc(dLabel(d))}</span><div class="t"><div>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')} · ${esc(v.k)}${v.why ? '(' + esc(v.why) + ')' : ''}</div>${v.memo ? `<small>${esc(v.memo)}</small>` : ''}</div><div class="attc">${attChips(v, `${d}|${no}`)}</div></div>`).join('')}${td.length > 40 ? `<div class="hint">…그리고 ${td.length - 40}건 더</div>` : ''}</div>`;
+  if (td.length) h += `<div class="dhead">📌 챙길 것 <small class="hint">서류 받기·나이스 입력 (다 누르면 사라져요)</small></div><div class="box">${td.slice(0, 40).map(({ d, d2, days, no, v }) => `<div class="row attrow"><span class="when">${esc(dLabel(d))}${d2 && d2 !== d ? `<br>~${esc(dLabel(d2))}<br><small>${days.length}일</small>` : ''}</span><div class="t"><div>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')} · ${esc(v.k)}${v.why ? '(' + esc(v.why) + ')' : ''}</div>${v.memo ? `<small>${esc(v.memo)}</small>` : ''}</div><div class="attc">${attChips(v, `${d}|${no}`)}</div></div>`).join('')}${td.length > 40 ? `<div class="hint">…그리고 ${td.length - 40}건 더</div>` : ''}</div>`;
   h += dayNav(clsDay, 'cls') + '<div class="box">';
   for (const s of r) {
     const m = a.marks?.[s.no] || {};
@@ -524,12 +524,31 @@ const attNeedDoc = v => v.why !== '미인정';
 // (v0.39.2) 교외체험학습은 서류가 두 가지: 📄 계획서(가기 전) + 📄 보고서(다녀온 뒤) — 둘 다 받아야 끝
 const attTrip = v => /체험/.test(`${v.memo || ''} ${v.why || ''}`);
 const attDocOK = v => !attNeedDoc(v) || (attTrip(v) ? !!(v.plan && v.report) : !!v.doc);
-function attTodo() {
-  const out = [], from = `${curAY()}-03-01`;
-  for (const x of S.cls) if (x.t === 'att' && x.date >= from) for (const [no, v] of Object.entries(x.marks || {})) if (v.k && (!attDocOK(v) || !v.neis)) out.push({ d: x.date, no, v });
-  return out.sort((a, b) => a.d.localeCompare(b.d) || a.no - b.no);
+// (v0.39.3) 이어진 출결 한 묶음: 같은 학생·구분·사유·메모이고, 사이에 학교 가는 날이 비지 않은 날들
+const attSame = (a, b) => !!a && !!b && a.k === b.k && (a.why || '') === (b.why || '') && (a.memo || '') === (b.memo || '');
+function attRun(no, day) {
+  const v = CL('att_' + day)?.marks?.[no]; if (!v?.k) return [day];
+  const step = (d, dir) => { for (let i = 0, x = d; i < 7; i++) { x = addDays(x, dir); if (schoolDay(x)) return x; } return null; }; // 다음·앞 학교 가는 날
+  const days = [day];
+  for (let x = step(day, -1); x && attSame(CL('att_' + x)?.marks?.[no], v); x = step(x, -1)) days.unshift(x);
+  for (let x = step(day, 1); x && attSame(CL('att_' + x)?.marks?.[no], v); x = step(x, 1)) days.push(x);
+  return days;
 }
-const attChips = (v, key) => `${!attNeedDoc(v) ? '' : attTrip(v) ? `<button class="chip ${v.plan ? 'on' : ''}" data-attx="${key}|plan" title="교외체험학습 신청서·계획서 (체험 기간 모든 날에 함께 체크돼요)">📄 ${v.plan ? '계획서 받음' : '계획서'}</button><button class="chip ${v.report ? 'on' : ''}" data-attx="${key}|report" title="교외체험학습 보고서 (체험 기간 모든 날에 함께 체크돼요)">📄 ${v.report ? '보고서 받음' : '보고서'}</button>` : `<button class="chip ${v.doc ? 'on' : ''}" data-attx="${key}|doc" title="결석계·진단서 등">📄 ${v.doc ? '서류 받음' : '서류'}</button>`}<button class="chip ${v.neis ? 'on' : ''}" data-attx="${key}|neis">🖥️ ${v.neis ? '나이스 넣음' : '나이스'}</button>`;
+function attTodo() {
+  const out = [], from = `${curAY()}-03-01`, seen = new Set();
+  const all = [];
+  for (const x of S.cls) if (x.t === 'att' && x.date >= from) for (const [no, v] of Object.entries(x.marks || {})) if (v.k) all.push({ d: x.date, no, v });
+  all.sort((a, b) => a.d.localeCompare(b.d) || a.no - b.no);
+  for (const it of all) {
+    if (seen.has(it.d + '|' + it.no)) continue;
+    const days = attRun(it.no, it.d); days.forEach(d => seen.add(d + '|' + it.no));
+    const vs = days.map(d => CL('att_' + d)?.marks?.[it.no]).filter(Boolean);
+    const v = { ...it.v, doc: vs.every(x => x.doc), plan: vs.every(x => x.plan), report: vs.every(x => x.report), neis: vs.every(x => x.neis) }; // 묶음은 다 된 것만 '됨'
+    if (!attDocOK(v) || !v.neis) out.push({ d: days[0], d2: days[days.length - 1], days, no: it.no, v });
+  }
+  return out;
+}
+const attChips = (v, key) => `${!attNeedDoc(v) ? '' : attTrip(v) ? `<button class="chip ${v.plan ? 'on' : ''}" data-attx="${key}|plan" title="교외체험학습 신청서·계획서 (기간 모든 날에 함께 체크돼요)">📄 ${v.plan ? '계획서 받음' : '계획서'}</button><button class="chip ${v.report ? 'on' : ''}" data-attx="${key}|report" title="교외체험학습 보고서 (기간 모든 날에 함께 체크돼요)">📄 ${v.report ? '보고서 받음' : '보고서'}</button>` : `<button class="chip ${v.doc ? 'on' : ''}" data-attx="${key}|doc" title="결석계·진단서 등 (이어진 기간은 모든 날에 함께 체크돼요)">📄 ${v.doc ? '서류 받음' : '서류'}</button>`}<button class="chip ${v.neis ? 'on' : ''}" data-attx="${key}|neis" title="나이스에 넣었는지 (이어진 기간은 모든 날에 함께 체크돼요)">🖥️ ${v.neis ? '나이스 넣음' : '나이스'}</button>`;
 // 🗣️ 학생 기록 (v0.29): 학생상담 · 학부모상담 · 👀 관찰·누가기록 + 학생별 모아 보기 + 나이스 붙여넣기용
 const RK = [['학생상담', '🧒'], ['학부모상담', '👪'], ['관찰·누가기록', '👀']];
 const rkOf = y => y.k || (/학부모/.test(y.who || '') ? '학부모상담' : '학생상담'); // 옛 상담 기록은 대상으로 나눠요
@@ -654,10 +673,9 @@ $('pClass').addEventListener('click', async e => {
   if ((d = g('att'))) { const [no, k] = d.att.split(':'); const cur = CL('att_' + clsDay)?.marks?.[no]?.k; attSave(no, { k: cur === k ? '' : k, why: cur === k ? '' : (CL('att_' + clsDay)?.marks?.[no]?.why || '질병') }); return cRender(); }
   if ((d = g('attx'))) {
     const [day, no, f] = d.attx.split('|'), v = CL('att_' + day)?.marks?.[no]; if (!v) return;
-    const nv = !v[f];
-    if ((f === 'plan' || f === 'report') && attTrip(v)) { // 체험학습 계획서·보고서는 한 번이면 돼요 → 같은 체험(같은 메모, 앞뒤 3주 안) 날 모두
-      for (const x of S.cls) if (x.t === 'att' && x.date && Math.abs(new Date(x.date) - new Date(day)) <= 21 * 864e5) { const y = x.marks?.[no]; if (y && attTrip(y) && (y.memo || '') === (v.memo || '')) attSave(no, { [f]: nv }, x.date); }
-    } else attSave(no, { [f]: nv }, day);
+        // (v0.39.3) 기간으로 이어진 출결은 한 번 누르면 그 기간 모든 날에 — 서류·계획서·보고서·나이스 모두
+    const run = attRun(no, day), all = run.every(x => CL('att_' + x)?.marks?.[no]?.[f]);
+    for (const x of run) attSave(no, { [f]: !all }, x);
     cRender(); return;
   }
   if (g('attr')) {
