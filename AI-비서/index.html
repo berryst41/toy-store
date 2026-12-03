@@ -417,7 +417,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.38.4';
+const VERSION = '0.38.5';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1710,6 +1710,7 @@ function briefExtras() {
   if (!user && sb) h += `<div class="banner" data-open-set="1">☁️ 로그인하면 폰·PC가 저절로 맞춰져요 → 설정 열기</div>`;
   const sg = suggestions();
   if (sg.length) h += `<div style="margin-top:6px;font-size:13px;color:var(--sub)">💡 이런 걸 도와드릴까요?</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${sg.map((s, i) => `<button class="chip" data-sug="${i}">${esc(s[0])}</button>`).join('')}</div>`;
+  if (ls.get('gkey') && owner) h += `<div style="text-align:right;margin-top:6px"><button class="oldbtn" data-rebrief="1">🔄 지금 기준으로 다시 쓰기</button></div>`; // 체크한 일 빼고 새로
   return h ? `<div class="bx" style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)">${h}</div>` : '';
 }
 // 확인 카드 한 줄 (구글 일은 계정 고르기·메일 내용까지 보여 줘요)
@@ -1876,7 +1877,7 @@ ${all ? '이번엔 🏫 학교와 🏠 일상을 합친 하루 전체 브리핑�
 ⚠️ 일정·할 일은 아래 [이 방 …] 목록에 있는 것만 써. ${all ? '' : sc ? '개인 일정·개인 할 일(쇼핑 같은 것)은 학교 방 브리핑에 넣지 마.' : '학교 일(학교 일정·쿨메신저·학교 제출할 것)은 일상 방 브리핑에 넣지 마 — 학교 방에서 따로 알려 줘.'}
 [이 방 오늘 일정] ${evs.map(e => `${e.time || '종일'}${e.end ? '~' + e.end : ''} ${e.title}${e.loc ? ' @' + e.loc : ''}`).join(' / ') || '(없음)'}
 [이 방 할 일] ${tds.map(x => `${x.title}${x.due ? ' ~' + x.due : ''}`).join(' / ') || '(없음)'}
-${sc || all ? `[이 방 쿨메신저] ${cool.map(x => `[${{ todo: '할 일', note: '일정', remember: '알아 둘 것' }[x.kind] || x.kind}] ${x.text}${x.due ? ' ~' + x.due : ''}`).join(' / ') || '(없음)'}\n` : ''}날씨·메일·반복 일은 위 [날씨]·[최근 메일]·[반복 일]을 봐.
+${sc || all ? `[이 방 쿨메신저] ${cool.map(x => `[${{ todo: '할 일', note: '일정', remember: '알아 둘 것' }[x.kind] || x.kind}] ${x.text}${x.due ? ' ~' + x.due : ''}`).join(' / ') || '(없음)'}\n` : ''}날씨·메일·반복 일은 위 [날씨]·[최근 메일]·[반복 일]을 봐. [끝낸 쿨메신저]에 있는 건 남은 일로 쓰지 마.
 모양(마크다운):
 - 첫 줄: "**${+mo}월 ${+d}일 ${WD[now.getDay()]}요일 ${all ? '' : sc ? '학교 ' : ''}브리핑이에요!**" 한 줄(굵게 표시 ** 는 그 줄 안에서 닫기).
 - 그다음 번호 항목. 항목 제목은 "### 1. 🌤️ 오늘 날씨"처럼 ### 로 시작하고 번호는 1, 2, 3… 차례로. 그 아래 줄마다 "• "로 시작하는 1~3줄:
@@ -1886,11 +1887,11 @@ ${secs.map((s, i) => `  ${i + 1}. ${s}`).join('\n')}
 - 미리 챙기면 좋을 게 있으면 맨 끝에 "~ 알림 걸어 둘까요?"처럼 제안을 딱 하나만.
 - 전체 18줄 안쪽, 다정하고 짧게. actions는 넣지 마.`;
 }
-async function aiBrief() {
+async function aiBrief(again = false) {
   if (!window.briefReady || briefBusy || busy || !ls.get('gkey') || !owner) return;
   const md = effMode(), t = today(), key = 'aiBriefTry2_' + md;
   const have = todayAIBrief(md);
-  if (have || ls.get(key) === t) { if (briefJump && have) { briefJump = false; renderChat(); $('msgs').querySelector(`[data-mid="${have.id}"]`)?.scrollIntoView({ block: 'start' }); } return; }
+  if (!(again && have) && (have || ls.get(key) === t)) { if (briefJump && have) { briefJump = false; renderChat(); $('msgs').querySelector(`[data-mid="${have.id}"]`)?.scrollIntoView({ block: 'start' }); } return; }
   ls.set(key, t); // 실패해도 오늘 이 방은 다시 안 써요(무료 사용량 아끼기)
   briefBusy = true; renderChat();
   try {
@@ -1898,7 +1899,8 @@ async function aiBrief() {
     const r = await gemini([{ role: 'user', parts: [{ text: briefAsk(md === 'school') }] }], { deep: true, schema: { type: 'OBJECT', properties: { reply: { type: 'STRING' } }, required: ['reply'] }, temp: 0.6 });
     const text = String(r.reply || '').trim();
     if (!text) throw new Error('브리핑이 비어 있어요');
-    if (todayAIBrief(md)) return; // 그사이 다른 기기가 먼저 썼으면 그걸 써요
+    if (again && have) remove('chat', have.id); // 🔄 다시 쓰기: 새로 잘 써졌을 때만 아침 것을 지워요
+    else if (todayAIBrief(md)) return; // 그사이 다른 기기가 먼저 썼으면 그걸 써요
     const m = { id: uid('c'), role: 'model', text, ts: Date.now(), mode: md, brief: 'ai' };
     put('chat', m); briefBusy = false; renderChat();
     $('msgs').querySelector(`[data-mid="${m.id}"]`)?.scrollIntoView({ block: 'start' });
@@ -1951,6 +1953,7 @@ $('briefPop').onclick = e => {
 $('msgs').onclick = async e => {
   const bub = e.target.closest('.m.a'); // 폰: AI 말풍선을 누르면 📋복사·📄워드 단추가 나왔다 들어가요
   const nb = e.target.closest('[data-next]'); if (nb) return send(nb.dataset.next);
+  if (e.target.closest('[data-rebrief]')) return aiBrief(true);
   if (bub && !e.target.closest('button,a,select,input,textarea,.ask,.bx,.nexts,[data-open-set],[data-go-work],[data-go-att],[data-sug]')) { if (!getSelection().toString()) bub.classList.toggle('sel'); return; }
   const ob = e.target.closest('[data-old]');
   if (ob) { showOld = ob.dataset.old === '1'; renderChat(); $('msgs').querySelector('.welcome,[data-today]')?.scrollIntoView({ block: 'start' }); if (showOld) loadOlder(); return; }
@@ -2071,6 +2074,8 @@ const SCHEMA = {
 };
 // (v0.37.1) 지금 모드가 아닌 일정·할 일엔 꼬리표 → AI가 🏫/🏠을 섞지 않게
 const otherTag = x => window.otherMode && otherMode(x) ? (isSchool() ? ' {🏠 일상 것}' : ' {🏫 학교 것}') : '';
+// 다른 방 것 개수 한 줄 — "학교 일 있어?"처럼 물으면 학교 방으로 안내하게
+const otherCount = () => { const t = today(); return allEvents().filter(e => onDay(e, t) && !isSep(e) && otherTag(e)).length + S.todos.filter(x => !x.done && otherTag(x)).length; };
 function systemPrompt() {
   const now = new Date(), t = today();
   const evs = S.events.filter(e => e.date >= addDays(t, -7) && e.date <= addDays(t, 60)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -2130,17 +2135,20 @@ ${isSchool() ? `
 🏠 [지금 모드: 일상 모드] 사용자는 지금 개인 생활 중이야. 생활 비서처럼 편하게 대답해. {🏫 학교 것} 꼬리표가 붙은 일정·할 일은 사용자가 학교 일을 물을 때만 말해.
    - 오늘·이번 주·할 일을 물으면 개인 일정·할 일만 말해. [쿨메신저]와 {🏫 학교 것} 꼬리표가 붙은 건 학교 일이라 일상 방에서는 꺼내지 마(마감이 가까워도). 사용자가 학교 일을 직접 물을 때만 대답하고, 끝에 "🏫 학교 방에서 더 자세히 챙겨 드려요"라고 한 줄 붙여.`}
 
+[다른 방] ${isSchool() ? '🏠 일상' : '🏫 학교'} 방의 오늘 일정·할 일 ${otherCount()}개는 이 목록들에서 뺐어. 사용자가 그쪽 일을 물으면 "${isSchool() ? '🏠 일상' : '🏫 학교'} 방에서 보면 자세히 알려 드려요"라고 해.
+[끝낸 쿨메신저] ${coolLive().filter(x => x.done && (x.due || '') >= addDays(today(), -3)).slice(0, 20).map(x => x.text.slice(0, 30)).join(' / ') || '(없음)'}
+   ✔️ [끝낸 쿨메신저]는 사용자가 쿨메신저 비서에서 체크한 끝난 일이야. 앞 대화나 브리핑에 나왔더라도 "남은 일·할 일"로 다시 말하지 마. 남은 일은 언제나 지금 목록([할 일]·[쿨메신저])만 보고 말해 — 앞 대화에 있었는데 지금 목록에 없으면 끝났거나 지워진 거야.
 [지금] ${t} ${WD[now.getDay()]}요일 ${pad(now.getHours())}:${pad(now.getMinutes())}
 [달력] ${week}
 [내 정보] ${ls.get('me') || '(없음)'}
 [기억] ${S.memos.map(m => `(${m.id}) ${m.text}`).join(' / ') || '(없음)'}
-[오늘 일정 모음] ${(() => { const l = allEvents().filter(e => onDay(e, t) && !isSep(e)).sort((a, b) => (a.time || '').localeCompare(b.time || '')); return l.map(e => `${e.time || '종일'}${e.end ? '~' + e.end : ''} ${e.title}${otherTag(e)} (${e.neis ? '학사일정' : e.cool ? '쿨메신저' : e.p ? '폰 ' + e.label : e.g ? '구글 ' + e.label : 'AI 비서'}${e.endDate ? `, ${e.date}~${e.endDate} 여러 날` : ''})`).join(' / ') || '(없음)'; })()}
+[오늘 일정 모음] ${(() => { const l = allEvents().filter(e => onDay(e, t) && !isSep(e) && !otherTag(e)).sort((a, b) => (a.time || '').localeCompare(b.time || '')); return l.map(e => `${e.time || '종일'}${e.end ? '~' + e.end : ''} ${e.title}${otherTag(e)} (${e.neis ? '학사일정' : e.cool ? '쿨메신저' : e.p ? '폰 ' + e.label : e.g ? '구글 ' + e.label : 'AI 비서'}${e.endDate ? `, ${e.date}~${e.endDate} 여러 날` : ''})`).join(' / ') || '(없음)'; })()}
 [다른 사람 일정] ${(() => { const l = phoneEvents().filter(e => isSep(e) && (e.endDate || e.date) >= t && e.date <= addDays(t, 7)); return l.map(e => `(${e.id}) [${e.label}] ${e.date}${e.endDate ? '~' + e.endDate : ''} ${e.time || '종일'} ${e.title}`).join(' / ') || '(없음)'; })()}
    👥 [다른 사람 일정]은 사용자 본인 일정이 아니야(예: 공유용-민규 = 남자친구 민규 일정). 사용자 일정을 말할 때 섞지 말고, 필요하면 맨 끝에 "👥 민규: …"처럼 따로 한 줄로만 알려 줘. 사용자 일정과 시간이 겹치면 짧게 알려 줘도 좋아.
    ⭐ "오늘 일정·남은 일정"을 물으면 먼저 [오늘 일정 모음]을 봐. 날짜 뒤 (~끝날)이 붙은 일정은 시작한 날부터 끝날까지 매일 그날의 일정이야(어제 시작했어도 오늘 일정).
 [일정] ${evs.map(e => `(${e.id}) ${e.date} ${e.time || '종일'} ${e.title}`).join(' / ') || '(없음)'}
-[할 일] ${tds.map(x => `(${x.id}) ${x.done ? '[끝남] ' : ''}${x.kind === 'remember' ? '[알아 둘 것] ' : ''}${x.title}${otherTag(x)}${x.due ? ' ~' + x.due : x.made ? ` (마감 없음, ${x.made}에 만듦)` : ''}`).join(' / ') || '(없음)'}
-[쿨메신저]${isSchool() ? '' : ' {🏫 학교 것 — 일상 방에선 물을 때만}'} ${coolOpen().sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 40).map(x => `(${x.id}) [${{ todo: '할 일', note: '일정', remember: '알아 둘 것' }[x.kind] || x.kind}] ${x.text}${x.due ? ' ~' + x.due + (x.time ? ' ' + x.time : '') : ''}${x.sender ? ' (보낸이:' + x.sender + ')' : ''}`).join(' / ') || '(없음)'}
+[할 일] ${tds.filter(x => !otherTag(x)).map(x => `(${x.id}) ${x.done ? '[끝남] ' : ''}${x.kind === 'remember' ? '[알아 둘 것] ' : ''}${x.title}${otherTag(x)}${x.due ? ' ~' + x.due : x.made ? ` (마감 없음, ${x.made}에 만듦)` : ''}`).join(' / ') || '(없음)'}
+[쿨메신저] ${!isSchool() ? `(학교 일 ${coolOpen().length}개는 🏫 학교 방에서만 다뤄요. 일상 방에서는 꺼내지 마)` : coolOpen().sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 40).map(x => `(${x.id}) [${{ todo: '할 일', note: '일정', remember: '알아 둘 것' }[x.kind] || x.kind}] ${x.text}${x.due ? ' ~' + x.due + (x.time ? ' ' + x.time : '') : ''}${x.sender ? ' (보낸이:' + x.sender + ')' : ''}`).join(' / ') || '(없음)'}
 [지메일 정리] ${G.accounts.filter(a => a.caps?.tidy).map(a => aName(a)).join(', ') || '허락한 계정 없음'}
 [날씨] ${WX && WX.day === t ? wxText() + (WX.tom ? ` / 내일 ${WX_ICON(WX.tom.code)} ${WX.tom.min}~${WX.tom.max}° 비 ${WX.tom.pop}%` : '') : wxLoc() ? '(아직 못 받아 옴)' : '(지역 안 정함 — ⚙️ 설정이나 대화로 정할 수 있어)'}
 ${window.scPrompt ? scPrompt() : ''}[반복 일] ${RT.map(r => `(${r.id}) ${daysTxt(r.days || [])} ${r.time}${r.until ? ' ~' + r.until + '까지' : ' (끝나는 날 없음)'}${r.remind ? ' [알림]' : ''} ${r.title}${r.on === false ? ' [꺼 둠]' : ''}: ${r.text}`).join(' / ') || '(없음)'}
