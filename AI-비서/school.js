@@ -445,7 +445,7 @@ function cAtt() {
   if (!r.length) return '<div class="banner2">📋 명렬표를 먼저 넣어 주세요. <button class="chip" data-ct-go="roster">명렬표 넣기</button></div>';
   let h = '';
   const td = attTodo();
-  if (td.length) h += `<div class="dhead">📌 챙길 것 <small class="hint">서류 받기·나이스 입력 (다 누르면 사라져요)</small></div><div class="box">${td.slice(0, 40).map(({ d, no, v }) => `<div class="row"><span class="when">${esc(dLabel(d))}</span><div class="t"><div>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')} · ${esc(v.k)}${v.why ? '(' + esc(v.why) + ')' : ''}</div>${v.memo ? `<small>${esc(v.memo)}</small>` : ''}</div>${attChips(v, `${d}|${no}`)}</div>`).join('')}${td.length > 40 ? `<div class="hint">…그리고 ${td.length - 40}건 더</div>` : ''}</div>`;
+  if (td.length) h += `<div class="dhead">📌 챙길 것 <small class="hint">서류 받기·나이스 입력 (다 누르면 사라져요)</small></div><div class="box">${td.slice(0, 40).map(({ d, no, v }) => `<div class="row attrow"><span class="when">${esc(dLabel(d))}</span><div class="t"><div>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')} · ${esc(v.k)}${v.why ? '(' + esc(v.why) + ')' : ''}</div>${v.memo ? `<small>${esc(v.memo)}</small>` : ''}</div><div class="attc">${attChips(v, `${d}|${no}`)}</div></div>`).join('')}${td.length > 40 ? `<div class="hint">…그리고 ${td.length - 40}건 더</div>` : ''}</div>`;
   h += dayNav(clsDay, 'cls') + '<div class="box">';
   for (const s of r) {
     const m = a.marks?.[s.no] || {};
@@ -515,18 +515,21 @@ function addAttByAI(a) {
   }
   if (miss.length) out.push(`⚠️ 출결: 명렬표에서 ${miss.map(x => x.slice(0, 12)).join(', ')}을(를) 못 찾았어요 — 이름을 확인해 주세요`);
   if (!names.length) out.push('⚠️ 출결: 학생 이름이 없어서 못 넣었어요');
-  if (out.some(x => x.startsWith('✅'))) { out.push(`📌 ${why === '미인정' ? '🖥️ 나이스 입력' : '📄 서류·🖥️ 나이스 입력'}은 학급 탭 출결의 챙길 것에 있어요`); if ($('pClass')?.classList.contains('on')) cRender(); }
+  if (out.some(x => x.startsWith('✅'))) { out.push(`📌 ${why === '미인정' ? '🖥️ 나이스 입력' : /체험/.test(memo + why) ? '📄 체험학습 계획서·📄 보고서·🖥️ 나이스 입력' : '📄 서류·🖥️ 나이스 입력'}은 학급 탭 출결의 챙길 것에 있어요`); if ($('pClass')?.classList.contains('on')) cRender(); }
   return out;
 }
 window.addAttByAI = addAttByAI;
 // v0.29.1 결석 챙기기: 표시마다 📄 서류(미인정은 필요 없음)·🖥️ 나이스 입력 체크 — 다 안 된 것만 📌 챙길 것에
 const attNeedDoc = v => v.why !== '미인정';
+// (v0.39.2) 교외체험학습은 서류가 두 가지: 📄 계획서(가기 전) + 📄 보고서(다녀온 뒤) — 둘 다 받아야 끝
+const attTrip = v => /체험/.test(`${v.memo || ''} ${v.why || ''}`);
+const attDocOK = v => !attNeedDoc(v) || (attTrip(v) ? !!(v.plan && v.report) : !!v.doc);
 function attTodo() {
   const out = [], from = `${curAY()}-03-01`;
-  for (const x of S.cls) if (x.t === 'att' && x.date >= from) for (const [no, v] of Object.entries(x.marks || {})) if (v.k && ((attNeedDoc(v) && !v.doc) || !v.neis)) out.push({ d: x.date, no, v });
+  for (const x of S.cls) if (x.t === 'att' && x.date >= from) for (const [no, v] of Object.entries(x.marks || {})) if (v.k && (!attDocOK(v) || !v.neis)) out.push({ d: x.date, no, v });
   return out.sort((a, b) => a.d.localeCompare(b.d) || a.no - b.no);
 }
-const attChips = (v, key) => `${attNeedDoc(v) ? `<button class="chip ${v.doc ? 'on' : ''}" data-attx="${key}|doc" title="결석계·체험학습 보고서 등">📄 ${v.doc ? '서류 받음' : '서류'}</button>` : ''}<button class="chip ${v.neis ? 'on' : ''}" data-attx="${key}|neis">🖥️ ${v.neis ? '나이스 넣음' : '나이스'}</button>`;
+const attChips = (v, key) => `${!attNeedDoc(v) ? '' : attTrip(v) ? `<button class="chip ${v.plan ? 'on' : ''}" data-attx="${key}|plan" title="교외체험학습 신청서·계획서 (체험 기간 모든 날에 함께 체크돼요)">📄 ${v.plan ? '계획서 받음' : '계획서'}</button><button class="chip ${v.report ? 'on' : ''}" data-attx="${key}|report" title="교외체험학습 보고서 (체험 기간 모든 날에 함께 체크돼요)">📄 ${v.report ? '보고서 받음' : '보고서'}</button>` : `<button class="chip ${v.doc ? 'on' : ''}" data-attx="${key}|doc" title="결석계·진단서 등">📄 ${v.doc ? '서류 받음' : '서류'}</button>`}<button class="chip ${v.neis ? 'on' : ''}" data-attx="${key}|neis">🖥️ ${v.neis ? '나이스 넣음' : '나이스'}</button>`;
 // 🗣️ 학생 기록 (v0.29): 학생상담 · 학부모상담 · 👀 관찰·누가기록 + 학생별 모아 보기 + 나이스 붙여넣기용
 const RK = [['학생상담', '🧒'], ['학부모상담', '👪'], ['관찰·누가기록', '👀']];
 const rkOf = y => y.k || (/학부모/.test(y.who || '') ? '학부모상담' : '학생상담'); // 옛 상담 기록은 대상으로 나눠요
@@ -649,7 +652,14 @@ $('pClass').addEventListener('click', async e => {
   if ((d = g('rcx'))) { const i = +d.rcx, RC = RCOLS(), f = RC[i], r = roster(); if (!f || RLOCK.has(f[0])) return; const n = r.filter(s => s[f[0]] != null && s[f[0]] !== '').length; if (!confirm(`"${f[1]}" 항목을 뺄까요?` + (n ? `\n학생 ${n}명의 이 칸 내용도 함께 지워져요.` : ''))) return; saveCols(RC.filter((_, k) => k !== i), r.map(s => { const o = { ...s }; delete o[f[0]]; return o; })); toast(`✕ "${f[1]}" 항목을 뺐어요`); return cRender(); }
   if ((d = g('rdel'))) { const r = roster(), s = r[+d.rdel]; if (s && confirm(`${s.no}. ${s.name} 학생을 명렬표에서 뺄까요?`)) { saveRoster(r.filter((_, i) => i !== +d.rdel)); cRender(); } return; }
   if ((d = g('att'))) { const [no, k] = d.att.split(':'); const cur = CL('att_' + clsDay)?.marks?.[no]?.k; attSave(no, { k: cur === k ? '' : k, why: cur === k ? '' : (CL('att_' + clsDay)?.marks?.[no]?.why || '질병') }); return cRender(); }
-  if ((d = g('attx'))) { const [day, no, f] = d.attx.split('|'), v = CL('att_' + day)?.marks?.[no]; if (v) { attSave(no, { [f]: !v[f] }, day); cRender(); } return; }
+  if ((d = g('attx'))) {
+    const [day, no, f] = d.attx.split('|'), v = CL('att_' + day)?.marks?.[no]; if (!v) return;
+    const nv = !v[f];
+    if ((f === 'plan' || f === 'report') && attTrip(v)) { // 체험학습 계획서·보고서는 한 번이면 돼요 → 같은 체험(같은 메모, 앞뒤 3주 안) 날 모두
+      for (const x of S.cls) if (x.t === 'att' && x.date && Math.abs(new Date(x.date) - new Date(day)) <= 21 * 864e5) { const y = x.marks?.[no]; if (y && attTrip(y) && (y.memo || '') === (v.memo || '')) attSave(no, { [f]: nv }, x.date); }
+    } else attSave(no, { [f]: nv }, day);
+    cRender(); return;
+  }
   if (g('attr')) {
     const no = $('atS').value, k = $('atK').value, why = $('atW').value, memo = $('atM').value.trim(); let f = $('atF').value, t = $('atT').value;
     if (!f || !t) return toast('날짜를 골라 주세요'); if (t < f) [f, t] = [t, f];
@@ -658,7 +668,7 @@ $('pClass').addEventListener('click', async e => {
   }
   if (g('attp')) {
     const r = roster(), mon = clsDay.slice(0, 7), days = S.cls.filter(x => x.t === 'att' && x.date?.startsWith(mon) && Object.keys(x.marks || {}).length).sort((a, b) => a.date.localeCompare(b.date));
-    return printH(`${+mon.slice(5)}월 출결`, `<table><tr><th>날짜</th><th>학생</th><th>구분</th><th>사유</th><th>메모</th><th>서류</th><th>나이스</th></tr>${days.flatMap(x => Object.entries(x.marks).map(([no, v]) => `<tr><td>${esc(dLabel(x.date))}</td><td>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')}</td><td>${esc(v.k)}</td><td>${esc(v.why || '')}</td><td>${esc(v.memo || '')}</td><td>${attNeedDoc(v) ? (v.doc ? '○' : '') : '-'}</td><td>${v.neis ? '○' : ''}</td></tr>`)).join('') || '<tr><td colspan="7">기록 없음</td></tr>'}</table>`);
+    return printH(`${+mon.slice(5)}월 출결`, `<table><tr><th>날짜</th><th>학생</th><th>구분</th><th>사유</th><th>메모</th><th>서류</th><th>나이스</th></tr>${days.flatMap(x => Object.entries(x.marks).map(([no, v]) => `<tr><td>${esc(dLabel(x.date))}</td><td>${no}. ${esc(r.find(s => String(s.no) === no)?.name || '')}</td><td>${esc(v.k)}</td><td>${esc(v.why || '')}</td><td>${esc(v.memo || '')}</td><td>${!attNeedDoc(v) ? '-' : attTrip(v) ? `계획${v.plan ? '○' : '×'} 보고${v.report ? '○' : '×'}` : (v.doc ? '○' : '')}</td><td>${v.neis ? '○' : ''}</td></tr>`)).join('') || '<tr><td colspan="7">기록 없음</td></tr>'}</table>`);
   }
   if ((d = g('csk'))) { csCur = d.csk; if (!csEdit) ls.set('csNew', csCur); return csForm(csCur); }
   if ((d = g('csv'))) { csView = d.csv; ls.set('csView', csView); return cRender(); }
