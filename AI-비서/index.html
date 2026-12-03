@@ -417,7 +417,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.38.3';
+const VERSION = '0.38.4';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1814,9 +1814,11 @@ function msgHTML(m) {
 // 어제까지의 대화는 지우지 않고 접어 둬요 → 오늘 브리핑 카드가 늘 대화 맨 위 가까이에 있어요
 // 펼치면 기기에 있는 7일 치 + 서버에서 불러온 더 오래된 것(olderChat, 기기엔 저장 안 함)을 함께 보여 줘요
 let showOld = false, olderChat = null, olderBusy = false, lastChatMode = '';
+var chatErr = ''; // (v0.38.4) 대답 못 받은 까닭 — 다음에 보낼 때까지 남겨 둬요(예전엔 화면이 다시 그려지면 사라져서 '생각 중'만 보이다 없어졌어요)
 window.chatReady = true;
 function renderChat(extra = '') {
   if (!extra && busy) extra = '<div class="typing">비서가 생각하고 있어요… ✍️</div>'; // 대답 기다리는 중에 다른 일(반복 일·동기화)로 화면을 다시 그려도 "생각 중"이 사라지지 않게
+  if (!extra && chatErr && !busy) extra = chatErr;
   if (!extra && briefBusy) extra = '<div class="typing brief">☀️ 오늘 브리핑을 쓰고 있어요… ✍️</div>';
   const near = $('msgs').scrollHeight - $('msgs').scrollTop - $('msgs').clientHeight < 80;
   const md = lastChatMode = effMode(); // 💬 지금 모드 대화방만
@@ -2315,7 +2317,7 @@ async function send(text) {
   text = (text ?? $('inp').value).trim();
   if (!text && !attach) return;
   if (!text) text = '이 파일 내용을 정리해 줘.';
-  busy = true; $('inp').value = ''; grow();
+  busy = true; chatErr = ''; $('inp').value = ''; grow();
   const file = attach; attach = null; $('att').classList.remove('show');
   const cm = effMode(); // 이 대화가 들어갈 방(대답 기다리는 사이 모드가 바뀌어도 같은 방에)
   const um = { id: uid('c'), role: 'user', text, file: file?.name || '', ts: Date.now(), mode: cm };
@@ -2372,7 +2374,7 @@ async function send(text) {
     if (owner && res.addedIds.length) { am.check = await verifyOnServer(res.addedIds); put('chat', am); renderChat(); }
   } catch (e) {
     S.chat = S.chat.filter(m => m !== um);
-    renderChat(`<div class="m err">⚠️ ${esc(e.message)}</div>`);
+    chatErr = `<div class="m err">⚠️ 대답을 못 받았어요: ${esc(e.message)}<br><small>보낸 말은 입력칸에 다시 넣어 뒀어요. 한 번 더 보내 보세요.</small></div>`; busy = false; renderChat(chatErr);
     if (!$('inp').value) { $('inp').value = text; grow(); }
   } finally { busy = false; }
 }

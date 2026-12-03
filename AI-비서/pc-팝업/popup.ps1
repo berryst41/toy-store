@@ -1,4 +1,4 @@
-﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.2.1, 2026-12-03)
+﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.2.2, 2026-12-03)
 #   모드: 🖥️ 전체화면(창 최대화, 맨 위 고정 끔) · 💬 팝업(작은 창, 언제나 맨 위) · 🍓 플로팅(작은 딸기 동그라미만 맨 위)
 #   모드 바꾸기: 창 위쪽 단추 그대로 — [□ 최대화]=전체화면, [❐ 이전 크기]=팝업, [_ 최소화]=플로팅
 #               딸기 동그라미 누르기=팝업, 딸기 오른쪽 클릭=메뉴(팝업·전체화면·끝내기), 끌면 옮기기
@@ -129,7 +129,7 @@ if ($Install) {
     $l.Save()
   }
   Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList $runArgs -WorkingDirectory $HOME_DIR   # 바로 켜 보기
-  Write-Host "설치했어요 (v1.2.1). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
+  Write-Host "설치했어요 (v1.2.2). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
 }
 
 # ---- 팝업 열기 ----
@@ -228,7 +228,7 @@ function Quit-All($close) {
 # 창 위쪽 단추로 모드가 바뀌는 걸 알아채요: [_]=플로팅, [□]=전체화면, [❐]=팝업. 팝업일 땐 맨 위 고정·F8·자리 기억
 $script:h = $h; $script:rc = $rc; $script:gone = 0; $script:was = $false; $script:last = ($rc -join ','); $script:tick = 0
 $timer = New-Object Windows.Forms.Timer; $timer.Interval = 150
-$timer.Add_Tick({
+$timer.Add_Tick({ try {
   if ($evQuit.WaitOne(0)) { Quit-All $false; return }                     # 새로 설치·지우기할 때 오는 신호
   if ($evShow.WaitOne(0)) { Set-Mode 'popup'; return }                     # 바로가기를 또 누르면 팝업으로
   if (-not [AiPop]::Alive($script:h)) {
@@ -249,10 +249,12 @@ $timer.Add_Tick({
     if ($hit -and [AiPop]::IsFront($script:h)) { $script:pin = -not $script:pin; [AiPop]::Top($script:h, $script:pin); Log "F8 맨 위 고정: $($script:pin)" }
     elseif ($script:pin -and -not [AiPop]::IsTop($script:h)) { [AiPop]::Top($script:h, $true) }
   }
+  } catch { if ((++$script:errN) -le 20) { Log "지킴이 오류(계속 돌아요): $($_.Exception.Message) @줄 $($_.InvocationInfo.ScriptLineNumber)" } }   # (v1.2.2) 한 번 오류로 지킴이가 통째로 꺼지지 않게
 })
 
 $m0 = "$($cfg.mode)"; if ($m0 -notin 'full', 'popup', 'float') { $m0 = 'popup' }
 Set-Mode $m0                          # 지난번 모드로 시작
 Log '팝업 지킴이 시작'
 $timer.Start()
-[Windows.Forms.Application]::Run()   # 창을 닫거나 끝내기를 누를 때까지 돌아요
+$script:errN = 0
+try { [Windows.Forms.Application]::Run() } catch { Log "지킴이가 멈춤: $($_.Exception.Message)" }   # 창을 닫거나 끝내기를 누를 때까지 돌아요
