@@ -455,7 +455,7 @@ function cAtt() {
   h += `<details class="card" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">📅 여러 날 한 번에 (체험학습·며칠 결석)</summary>
   <div class="row2" style="margin-top:8px"><select class="fld" id="atS">${r.map(s => `<option value="${s.no}">${s.no}. ${esc(s.name)}</option>`).join('')}</select><select class="fld" id="atK" style="max-width:90px">${ATT_K.map(k => `<option>${k}</option>`).join('')}</select><select class="fld" id="atW" style="max-width:110px">${ATT_WHY.map(w => `<option ${w === '출석인정' ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
   <div class="row2"><input class="fld" type="date" id="atF" value="${clsDay}"><input class="fld" type="date" id="atT" value="${clsDay}"></div>
-  <input class="fld" id="atM" placeholder="메모 (예: 교외체험학습)"><div class="hint">토·일은 빼고 넣어요. 이미 적은 날은 새로 적은 걸로 바뀌어요.</div>
+  <input class="fld" id="atM" placeholder="메모 (예: 교외체험학습)"><div class="hint">쉬는 날(주말·휴일·방학)은 빼고 넣어요. 이미 적은 날은 새로 적은 걸로 바뀌어요.</div>
   <div class="bar"><button class="p" data-attr="1">넣기</button></div></details>`;
   // 이번 달 모아 보기
   const mon = clsDay.slice(0, 7), cnt = {};
@@ -481,36 +481,46 @@ function attWhyOf(a) {
   if (/미인정|무단|늦잠/.test(m)) return '미인정';
   return '기타';
 }
-// "10~14일", "12/10~12/14", "10일", "오늘·내일·모레" → [시작, 끝] (못 찾으면 null)
-function attDatesOf(s) {
-  const t = today(), y = +t.slice(0, 4), mo = +t.slice(5, 7), dd = +t.slice(8, 10);
-  const mk = (m, d) => { let yy = y; if (m < mo - 6) yy++; return `${yy}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; };
+// "10~14일", "12/10~12/14", "10일부터 14일까지", "내일부터 3일간", "28~3일"(다음 달로), "오늘·내일·모레" → [시작, 끝] (못 찾으면 null)
+function attDatesOf(s0) {
+  const t = today(), y = +t.slice(0, 4), mo = +t.slice(5, 7), dd = +t.slice(8, 10), p2 = n => String(n).padStart(2, '0');
+  const mk = (m, d) => { let yy = y; if (m < mo - 6) yy++; else if (m > mo + 6) yy--; return `${yy}-${p2(m)}-${p2(d)}`; }; // 1월에 "12월"은 작년, 12월에 "1월"은 내년
   const day = d => mk(d < dd - 15 ? (mo % 12) + 1 : mo, d); // 이미 한참 지난 날짜면 다음 달로 봐요
-  let m;
-  if ((m = s.match(/(\d{1,2})\s*[\/월.]\s*(\d{1,2})\s*일?\s*[~∼\-–]\s*(?:(\d{1,2})\s*[\/월.]\s*)?(\d{1,2})\s*일?/))) return [mk(+m[1], +m[2]), mk(m[3] ? +m[3] : +m[1], +m[4])];
-  if ((m = s.match(/(\d{1,2})\s*일?\s*[~∼\-–]\s*(\d{1,2})\s*일/))) { const a0 = day(+m[1]); return [a0, a0.slice(0, 8) + String(+m[2]).padStart(2, '0')]; }
-  if ((m = s.match(/(\d{1,2})\s*[\/월.]\s*(\d{1,2})\s*일?/))) { const d0 = mk(+m[1], +m[2]); return [d0, d0]; }
-  if ((m = s.match(/(\d{1,2})\s*일/))) { const d0 = day(+m[1]); return [d0, d0]; }
-  if (/모레/.test(s)) { const d0 = addDays(t, 2); return [d0, d0]; }
-  if (/내일/.test(s)) { const d0 = addDays(t, 1); return [d0, d0]; }
-  if (/오늘/.test(s)) return [t, t];
-  return null;
+  const after = (a, d2) => { if (d2 >= +a.slice(8, 10)) return a.slice(0, 8) + p2(d2); const [yy, mm] = a.split('-').map(Number); return mm === 12 ? `${yy + 1}-01-${p2(d2)}` : `${yy}-${p2(mm + 1)}-${p2(d2)}`; }; // "28~3일"은 다음 달 3일까지
+  let dur = 0;
+  const s = String(s0 || '').replace(/(\d{1,2})\s*일\s*(간|동안)/g, (_, n) => { dur = +n; return ' '; }).replace(/\s*(부터|에서)\s*/g, '~').replace(/까지/g, ' ');
+  let m, R = null;
+  if ((m = s.match(/(\d{1,2})\s*[\/월.]\s*(\d{1,2})\s*일?\s*[~∼\-–]\s*(?:(\d{1,2})\s*[\/월.]\s*)?(\d{1,2})\s*일?/))) { const a = mk(+m[1], +m[2]); R = [a, m[3] ? mk(+m[3], +m[4]) : after(a, +m[4])]; }
+  else if ((m = s.match(/(\d{1,2})\s*일?\s*[~∼\-–]\s*(\d{1,2})\s*일/))) { const a = day(+m[1]); R = [a, after(a, +m[2])]; }
+  else if ((m = s.match(/(\d{1,2})\s*[\/월.]\s*(\d{1,2})\s*일?/))) { const a = mk(+m[1], +m[2]); R = [a, a]; }
+  else if ((m = s.match(/(\d{1,2})\s*일/))) { const a = day(+m[1]); R = [a, a]; }
+  else { const REL = { 오늘: 0, 내일: 1, 모레: 2 }, rs = [...s.matchAll(/오늘|내일|모레/g)].map(x => addDays(t, REL[x[0]])); if (rs.length) R = [rs[0], rs[rs.length - 1] > rs[0] ? rs[rs.length - 1] : rs[0]]; }
+  if (!R) return null;
+  if (dur > 1 && R[0] === R[1]) { const sd = typeof schoolDay === 'function' ? schoolDay : () => true; let x = R[0], n = sd(x) ? 1 : 0; for (let i = 0; n < dur && i < 90; i++) { x = addDays(x, 1); if (sd(x)) n++; } R[1] = x; } // "3일간" = 학교 가는 날 3일
+  return R;
 }
 window.attDatesOf = attDatesOf;
 function addAttByAI(a) {
-  const r = roster(); if (!r.length) return '⚠️ 출결: 학급 탭에 명렬표가 없어서 못 넣었어요 — 📋 명렬표를 먼저 넣어 주세요';
+  const r = roster(); if (!r.length) return ['⚠️ 출결: 학급 탭에 명렬표가 없어서 못 넣었어요 — 📋 명렬표를 먼저 넣어 주세요'];
   const k = ATT_K.includes(a.mode) ? a.mode : '결석', why = attWhyOf(a), memo = String(a.title || '').trim();
   const okD = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
   // (v0.39.1) 사용자가 한 말(_said)을 먼저 믿어요 — AI가 이름·날짜를 꼬아 줘도 틀리지 않게
-  const said = String(a._said || ''), sd = attDatesOf(said);
-  let f = sd ? sd[0] : okD(a.date) ? a.date : today(), t = sd ? sd[1] : okD(a.until) ? a.until : f; if (t < f) [f, t] = [t, f];
-  const inSaid = r.filter(s => s.name && (said.includes(s.name) || (s.name.length >= 3 && said.includes(s.name.slice(1)) && r.filter(x => x.name.slice(1) === s.name.slice(1)).length === 1)));
-  const names = inSaid.length ? inSaid.map(s => s.name) : (a.values || []).map(s => (String(s).match(/[가-힣]{2,5}/) || [''])[0]).filter(Boolean), out = [], miss = [];
+  const said = String(a._said || '');
+  const has = (x, s) => !!s.name && (x.includes(s.name) || (s.name.length >= 3 && x.includes(s.name.slice(1)) && r.filter(y => y.name.slice(1) === s.name.slice(1)).length === 1));
+  const aiN = (a.values || []).map(s => (String(s).match(/[가-힣]{2,5}/) || [''])[0]).filter(Boolean);
+  let inSaid = r.filter(s => has(said, s));
+  // (v0.39.4) 여러 학생을 한 번에 말하면 AI가 학생마다 나눠 줘요 → 이번 것에 해당하는 학생만(사유가 섞이지 않게)
+  const pick = inSaid.filter(s => aiN.some(n => s.name === n || s.name.endsWith(n) || n.endsWith(s.name.slice(1))));
+  if (pick.length) inSaid = pick;
+  const names = inSaid.length ? inSaid.map(s => s.name) : aiN, out = [], miss = [];
+  const segs = said.split(/[,，\n]|그리고|\.\s/), sdAll = attDatesOf(said);
   for (const nm of names) {
-    const bare = nm.replace(/\s|학생|군|양/g, '');
-    const s = r.find(x => x.name === bare) || r.find(x => String(x.no) === bare.replace(/번$/, '')) || (bare.length >= 2 && r.filter(x => x.name.endsWith(bare)).length === 1 ? r.find(x => x.name.endsWith(bare)) : null);
+    const nm0 = nm.replace(/\s/g, ''), bare = nm0.replace(/(학생|군|양)$/, '');
+    const s = r.find(x => x.name === nm0) || r.find(x => x.name === bare) || r.find(x => String(x.no) === bare.replace(/번$/, '')) || (bare.length >= 2 && r.filter(x => x.name.endsWith(bare)).length === 1 ? r.find(x => x.name.endsWith(bare)) : null);
     if (!s) { miss.push(nm); continue; }
-    const days = []; for (let x = f; x <= t && days.length < 60; x = addDays(x, 1)) if (schoolDay(x)) { attSave(String(s.no), { k, why, memo, doc: false, neis: false }, x); days.push(x); }
+    const seg = segs.find(x => has(x, s)), sd = (seg && attDatesOf(seg)) || sdAll; // 학생마다 날짜가 다르면 그 학생 이름 옆 날짜로
+    let f = sd ? sd[0] : okD(a.date) ? a.date : today(), t = sd ? sd[1] : okD(a.until) ? a.until : f; if (t < f) [f, t] = [t, f];
+    const days = []; for (let x = f; x <= t && days.length < 60; x = addDays(x, 1)) if (schoolDay(x)) { attSave(String(s.no), { k, why, memo, doc: false, plan: false, report: false, neis: false }, x); days.push(x); }
     out.push(`✅ 출결: ${s.no}. ${s.name} ${dLabel(f)}${t !== f ? '~' + dLabel(t) : ''} ${k}(${why}${memo ? '·' + memo : ''}) — 학교 가는 날 ${days.length}일${days.length ? '' : ' (모두 쉬는 날이라 안 넣었어요)'}`);
   }
   if (miss.length) out.push(`⚠️ 출결: 명렬표에서 ${miss.map(x => x.slice(0, 12)).join(', ')}을(를) 못 찾았어요 — 이름을 확인해 주세요`);
@@ -681,7 +691,7 @@ $('pClass').addEventListener('click', async e => {
   if (g('attr')) {
     const no = $('atS').value, k = $('atK').value, why = $('atW').value, memo = $('atM').value.trim(); let f = $('atF').value, t = $('atT').value;
     if (!f || !t) return toast('날짜를 골라 주세요'); if (t < f) [f, t] = [t, f];
-    let n = 0; for (let x = f; x <= t && n < 60; x = addDays(x, 1)) { const w = new Date(x + 'T00:00').getDay(); if (w === 0 || w === 6) continue; attSave(no, { k, why, memo, doc: false, neis: false }, x); n++; }
+    let n = 0; for (let x = f; x <= t && n < 60; x = addDays(x, 1)) { if (!schoolDay(x)) continue; attSave(no, { k, why, memo, doc: false, plan: false, report: false, neis: false }, x); n++; }
     toast(`✅ ${n}일 넣었어요`); return cRender();
   }
   if (g('attp')) {

@@ -430,7 +430,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.39.3';
+const VERSION = '0.39.4';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1910,7 +1910,7 @@ async function aiBrief(again = false) {
   if (!window.briefReady || briefBusy || busy || !ls.get('gkey') || !owner) return;
   const md = effMode(), t = today(), key = 'aiBriefTry2_' + md;
   const have = todayAIBrief(md);
-  if (!(again && have) && (have || ls.get(key) === t)) { if (briefJump && have) { briefJump = false; renderChat(); $('msgs').querySelector(`[data-mid="${have.id}"]`)?.scrollIntoView({ block: 'start' }); } return; }
+  if (!again && (have || ls.get(key) === t)) { if (briefJump && have) { briefJump = false; renderChat(); $('msgs').querySelector(`[data-mid="${have.id}"]`)?.scrollIntoView({ block: 'start' }); } return; }
   ls.set(key, t); // 실패해도 오늘 이 방은 다시 안 써요(무료 사용량 아끼기)
   briefBusy = true; renderChat();
   try {
@@ -1923,7 +1923,7 @@ async function aiBrief(again = false) {
     const m = { id: uid('c'), role: 'model', text, ts: Date.now(), mode: md, brief: 'ai' };
     put('chat', m); briefBusy = false; renderChat();
     $('msgs').querySelector(`[data-mid="${m.id}"]`)?.scrollIntoView({ block: 'start' });
-  } catch (e) { console.warn('브리핑 못 씀', e); }
+  } catch (e) { console.warn('브리핑 못 씀', e); if (again) toast('⚠️ 브리핑을 못 썼어요: ' + e.message, 5000); }
   finally { briefBusy = false; renderChat(); }
 }
 async function loadOlder() {
@@ -2352,6 +2352,7 @@ async function send(text) {
   const cm = effMode(); // 이 대화가 들어갈 방(대답 기다리는 사이 모드가 바뀌어도 같은 방에)
   const um = { id: uid('c'), role: 'user', text, file: file?.name || '', ts: Date.now(), mode: cm };
   S.chat.push(um); renderChat('<div class="typing">비서가 생각하고 있어요… ✍️</div>');
+  let saved = false; // 내 말이 서버에 저장됐는지(그 뒤 오류면 내 말은 남겨요)
   try {
     await gRefresh(); // 구글 일정·메일 (3분 안에 받아 둔 게 있으면 그걸 써요)
     const hist = S.chat.filter(m => chatIn(m, cm)).slice(-30).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })); // (v0.38) 16→30개
@@ -2367,7 +2368,7 @@ async function send(text) {
       renderChat('<div class="typing">찾은 걸 정리하고 있어요… ✍️</div>');
       r = await gemini(hist);
     }
-    put('chat', um);
+    put('chat', um); saved = true;
     const res = applyActions(r.actions);
     res.done.unshift(...looked);
     for (const a of (r.actions || []).filter(x => x.type === 'watch_site')) {
@@ -2384,13 +2385,14 @@ async function send(text) {
       const ok = await setCoolDone(x.id, true);
       res.done.push(ok ? `📨 쿨메신저 체크: ${x.text.slice(0, 30)}` : `⚠️ 쿨메신저 체크 못 함: ${x.text.slice(0, 30)}`);
     }
-    for (const a of (r.actions || []).filter(x => x.type === 'add_att' && !x.propose).slice(0, 10)) res.done.push(...(window.addAttByAI ? addAttByAI({ ...a, _said: text }) : ['⚠️ 출결: 학급 기능이 아직 안 열렸어요. 잠시 뒤 다시 말해 주세요'])); // 🧒 (v0.39) 학급 탭 출결에
+    for (const a of (r.actions || []).filter(x => x.type === 'add_att').slice(0, 10)) res.done.push(...(window.addAttByAI ? addAttByAI({ ...a, _said: text }) : ['⚠️ 출결: 학급 기능이 아직 안 열렸어요. 잠시 뒤 다시 말해 주세요'])); // 🧒 (v0.39) 학급 탭 출결에
     for (const a of (r.actions || []).filter(x => x.type === 'set_brief').slice(0, 1)) res.done.push(await setBrief(a));
     for (const a of (r.actions || []).filter(x => x.type === 'set_weather').slice(0, 1)) { try { res.done.push(await setWeatherBy(a.text || a.title)); } catch (err) { res.done.push('⚠️ ' + err.message); } }
     for (const a of (r.actions || []).filter(x => x.type === 'add_routine').slice(0, 6)) res.done.push(await addRoutine({ ...a, _said: text }));
     for (const a of (r.actions || []).filter(x => x.type === 'update_routine').slice(0, 6)) res.done.push(await updRoutine(a));
     for (const a of (r.actions || []).filter(x => x.type === 'delete_routine')) res.done.push(await delRoutine(a.id));
     if ((r.actions || []).some(x => x.type === 'tidy_mail')) res.done.push(await tidyMailNow());
+    res.done = [...new Set(res.done)];
     let reply = r.reply || '';
     // ⚠️ 해 달라는 일을 못 했는데 AI가 "만들어 뒀어요"라고 하면 헷갈려요 → 대답을 바로잡아요
     const fails = res.done.filter(x => /^⚠️/.test(x)), oks = res.done.filter(x => !/^⚠️/.test(x));
@@ -2404,9 +2406,9 @@ async function send(text) {
     put('chat', am); renderChat();
     if (owner && res.addedIds.length) { am.check = await verifyOnServer(res.addedIds); put('chat', am); renderChat(); }
   } catch (e) {
-    S.chat = S.chat.filter(m => m !== um);
-    chatErr = `<div class="m err">⚠️ 대답을 못 받았어요: ${esc(e.message)}<br><small>보낸 말은 입력칸에 다시 넣어 뒀어요. 한 번 더 보내 보세요.</small></div>`; busy = false; renderChat(chatErr);
-    if (!$('inp').value) { $('inp').value = text; grow(); }
+    if (!saved) S.chat = S.chat.filter(m => m !== um);
+    chatErr = `<div class="m err">⚠️ ${saved ? '처리하다 문제가 생겼어요' : '대답을 못 받았어요'}: ${esc(e.message)}<br><small>${saved ? '한 번 더 말해 주세요.' : '보낸 말은 입력칸에 다시 넣어 뒀어요. 한 번 더 보내 보세요.'}</small></div>`; busy = false; renderChat(chatErr);
+    if (!saved && !$('inp').value) { $('inp').value = text; grow(); }
   } finally { busy = false; }
 }
 
