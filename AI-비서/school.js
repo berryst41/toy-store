@@ -481,12 +481,31 @@ function attWhyOf(a) {
   if (/미인정|무단|늦잠/.test(m)) return '미인정';
   return '기타';
 }
+// "10~14일", "12/10~12/14", "10일", "오늘·내일·모레" → [시작, 끝] (못 찾으면 null)
+function attDatesOf(s) {
+  const t = today(), y = +t.slice(0, 4), mo = +t.slice(5, 7), dd = +t.slice(8, 10);
+  const mk = (m, d) => { let yy = y; if (m < mo - 6) yy++; return `${yy}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; };
+  const day = d => mk(d < dd - 15 ? (mo % 12) + 1 : mo, d); // 이미 한참 지난 날짜면 다음 달로 봐요
+  let m;
+  if ((m = s.match(/(\d{1,2})\s*[\/월.]\s*(\d{1,2})\s*일?\s*[~∼\-–]\s*(?:(\d{1,2})\s*[\/월.]\s*)?(\d{1,2})\s*일?/))) return [mk(+m[1], +m[2]), mk(m[3] ? +m[3] : +m[1], +m[4])];
+  if ((m = s.match(/(\d{1,2})\s*일?\s*[~∼\-–]\s*(\d{1,2})\s*일/))) { const a0 = day(+m[1]); return [a0, a0.slice(0, 8) + String(+m[2]).padStart(2, '0')]; }
+  if ((m = s.match(/(\d{1,2})\s*[\/월.]\s*(\d{1,2})\s*일?/))) { const d0 = mk(+m[1], +m[2]); return [d0, d0]; }
+  if ((m = s.match(/(\d{1,2})\s*일/))) { const d0 = day(+m[1]); return [d0, d0]; }
+  if (/모레/.test(s)) { const d0 = addDays(t, 2); return [d0, d0]; }
+  if (/내일/.test(s)) { const d0 = addDays(t, 1); return [d0, d0]; }
+  if (/오늘/.test(s)) return [t, t];
+  return null;
+}
+window.attDatesOf = attDatesOf;
 function addAttByAI(a) {
   const r = roster(); if (!r.length) return '⚠️ 출결: 학급 탭에 명렬표가 없어서 못 넣었어요 — 📋 명렬표를 먼저 넣어 주세요';
   const k = ATT_K.includes(a.mode) ? a.mode : '결석', why = attWhyOf(a), memo = String(a.title || '').trim();
   const okD = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
-  let f = okD(a.date) ? a.date : today(), t = okD(a.until) ? a.until : f; if (t < f) [f, t] = [t, f];
-  const names = (a.values || []).map(s => String(s).trim()).filter(Boolean), out = [], miss = [];
+  // (v0.39.1) 사용자가 한 말(_said)을 먼저 믿어요 — AI가 이름·날짜를 꼬아 줘도 틀리지 않게
+  const said = String(a._said || ''), sd = attDatesOf(said);
+  let f = sd ? sd[0] : okD(a.date) ? a.date : today(), t = sd ? sd[1] : okD(a.until) ? a.until : f; if (t < f) [f, t] = [t, f];
+  const inSaid = r.filter(s => s.name && (said.includes(s.name) || (s.name.length >= 3 && said.includes(s.name.slice(1)) && r.filter(x => x.name.slice(1) === s.name.slice(1)).length === 1)));
+  const names = inSaid.length ? inSaid.map(s => s.name) : (a.values || []).map(s => (String(s).match(/[가-힣]{2,5}/) || [''])[0]).filter(Boolean), out = [], miss = [];
   for (const nm of names) {
     const bare = nm.replace(/\s|학생|군|양/g, '');
     const s = r.find(x => x.name === bare) || r.find(x => String(x.no) === bare.replace(/번$/, '')) || (bare.length >= 2 && r.filter(x => x.name.endsWith(bare)).length === 1 ? r.find(x => x.name.endsWith(bare)) : null);
@@ -494,7 +513,7 @@ function addAttByAI(a) {
     const days = []; for (let x = f; x <= t && days.length < 60; x = addDays(x, 1)) if (schoolDay(x)) { attSave(String(s.no), { k, why, memo, doc: false, neis: false }, x); days.push(x); }
     out.push(`✅ 출결: ${s.no}. ${s.name} ${dLabel(f)}${t !== f ? '~' + dLabel(t) : ''} ${k}(${why}${memo ? '·' + memo : ''}) — 학교 가는 날 ${days.length}일${days.length ? '' : ' (모두 쉬는 날이라 안 넣었어요)'}`);
   }
-  if (miss.length) out.push(`⚠️ 출결: 명렬표에서 ${miss.join(', ')}을(를) 못 찾았어요 — 이름을 확인해 주세요`);
+  if (miss.length) out.push(`⚠️ 출결: 명렬표에서 ${miss.map(x => x.slice(0, 12)).join(', ')}을(를) 못 찾았어요 — 이름을 확인해 주세요`);
   if (!names.length) out.push('⚠️ 출결: 학생 이름이 없어서 못 넣었어요');
   if (out.some(x => x.startsWith('✅'))) { out.push(`📌 ${why === '미인정' ? '🖥️ 나이스 입력' : '📄 서류·🖥️ 나이스 입력'}은 학급 탭 출결의 챙길 것에 있어요`); if ($('pClass')?.classList.contains('on')) cRender(); }
   return out;

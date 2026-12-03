@@ -427,7 +427,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.39.0';
+const VERSION = '0.39.1';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -2225,6 +2225,8 @@ async function gemini(contents, opt = {}) {
         const data = await res.json();
         const txt = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
         if (!txt) throw new Error('AI가 답을 주지 않았어요(내용이 차단됐을 수 있어요)');
+        // (v0.39.1) AI가 꼬여서 같은 글자를 끝없이 쓰면(예: 이름 칸에 0이 수천 개) 버리고 다시 받아요
+        if (/(.)\1{60,}/.test(txt) || txt.length > 40000) { last = new Error('AI 대답이 꼬였어요. 한 번 더 보내 주세요'); const w = $('msgs')?.querySelector('.typing'); if (w) w.textContent = 'AI 대답이 꼬여서 다시 받는 중… ⏳'; continue; }
         try { return JSON.parse(txt); } catch (e) { return { reply: txt, actions: [] }; }
       }
       let m = ''; try { m = (await res.json()).error?.message || ''; } catch (e) {}
@@ -2379,7 +2381,7 @@ async function send(text) {
       const ok = await setCoolDone(x.id, true);
       res.done.push(ok ? `📨 쿨메신저 체크: ${x.text.slice(0, 30)}` : `⚠️ 쿨메신저 체크 못 함: ${x.text.slice(0, 30)}`);
     }
-    for (const a of (r.actions || []).filter(x => x.type === 'add_att' && !x.propose).slice(0, 10)) res.done.push(...(window.addAttByAI ? addAttByAI(a) : ['⚠️ 출결: 학급 기능이 아직 안 열렸어요. 잠시 뒤 다시 말해 주세요'])); // 🧒 (v0.39) 학급 탭 출결에
+    for (const a of (r.actions || []).filter(x => x.type === 'add_att' && !x.propose).slice(0, 10)) res.done.push(...(window.addAttByAI ? addAttByAI({ ...a, _said: text }) : ['⚠️ 출결: 학급 기능이 아직 안 열렸어요. 잠시 뒤 다시 말해 주세요'])); // 🧒 (v0.39) 학급 탭 출결에
     for (const a of (r.actions || []).filter(x => x.type === 'set_brief').slice(0, 1)) res.done.push(await setBrief(a));
     for (const a of (r.actions || []).filter(x => x.type === 'set_weather').slice(0, 1)) { try { res.done.push(await setWeatherBy(a.text || a.title)); } catch (err) { res.done.push('⚠️ ' + err.message); } }
     for (const a of (r.actions || []).filter(x => x.type === 'add_routine').slice(0, 6)) res.done.push(await addRoutine({ ...a, _said: text }));
