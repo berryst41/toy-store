@@ -430,7 +430,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.39.6';
+const VERSION = '0.39.7';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -912,6 +912,31 @@ async function subscribePush() {
     ls.set('pushOn', '1'); renderBrief(); toast('🔔 이 기기에서 알림을 받아요');
   } catch (e) { toast('⚠️ 알림 켜기 실패: ' + e.message, 5000); }
 }
+// (v0.39.7) 🔔 알림 자리 저절로 다시 맞추기 — 폰 알림 자리(구독)가 만료되면 서버가 지워 버려서 아침 브리핑이 0곳에 갔어요.
+// 앱을 열 때마다 이 기기 구독이 서버에 있는지 보고, 없으면 새로 만들어 다시 올려요(알림을 허락해 둔 기기만, 묻는 창은 안 띄워요).
+async function syncPush() {
+  try {
+    if (!owner || !('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') return;
+    if (Notification.permission !== 'granted') return; // 허락 안 한 기기는 건드리지 않아요
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub && !ls.get('pushOn')) return; // 이 기기에서 알림을 켠 적이 없으면 그대로
+    const { key } = await gcall('push_key');
+    if (sub) {
+      // 서버에 이 기기 자리가 남아 있나요? 없으면(만료돼 지워짐) 옛 자리를 버리고 새로 받아요
+      const { data } = await sb.from('ai_push_subs').select('id').eq('user_id', user.id).eq('endpoint', sub.endpoint).maybeSingle();
+      if (data) { ls.set('pushOn', '1'); return; }
+      try { await sub.unsubscribe(); } catch (_) {}
+      sub = null;
+    }
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+    const j = sub.toJSON();
+    const { error } = await sb.from('ai_push_subs').upsert({ user_id: user.id, endpoint: j.endpoint, sub: j }, { onConflict: 'endpoint' });
+    if (error) throw new Error(error.message);
+    ls.set('pushOn', '1'); renderBrief();
+    toast('🔔 알림 자리가 끊겨 있어서 다시 연결했어요');
+  } catch (e) { console.warn('syncPush', e); }
+}
 function renderBrief() {
   const b = briefCfg();
   $('bOn').checked = !!b.on; $('bTime').value = b.time || '07:30'; $('bTime2').value = b.time_off || '';
@@ -1296,6 +1321,7 @@ async function startSession(u) {
       if (p.new?.updated_at > ls.get('pulledAt', '')) ls.set('pulledAt', p.new.updated_at);
     }).subscribe();
   renderAcct();
+  syncPush(); // (v0.39.7) 🔔 끊긴 알림 자리 다시 잇기
   await gConfig(); renderG();
   if (G.configured) { try { const d = await gcall('list'); G.accounts = d.accounts; gSave(); renderG(); } catch (e) {} }
   await finishOAuth();
