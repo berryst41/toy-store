@@ -905,6 +905,8 @@ async function subscribePush() {
     const { key } = await gcall('push_key');
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
+    // (v0.39.7) 이 기기 자리가 서버에서 지워졌으면(만료) 옛 자리는 죽은 것 → 버리고 새로 받아요
+    if (sub) { const { data } = await sb.from('ai_push_subs').select('id').eq('user_id', user.id).eq('endpoint', sub.endpoint).maybeSingle(); if (!data) { try { await sub.unsubscribe(); } catch (_) {} sub = null; } }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
     const j = sub.toJSON();
     const { error } = await sb.from('ai_push_subs').upsert({ user_id: user.id, endpoint: j.endpoint, sub: j }, { onConflict: 'endpoint' });
