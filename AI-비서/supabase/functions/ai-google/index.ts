@@ -426,12 +426,14 @@ async function buildBrief(uid: string) {
   return { title: `${sch ? '🏫' : '🏠'} ${day} ${sch ? '학교 가는 날' : '쉬는 날'} 아침 브리핑`, body: lines.join('\n'), mode: now, parts };
 }
 // (v0.28) 아침 브리핑을 💬 대화창에도 남겨요 — (v0.31) 🏫 학교 방·🏠 일상 방에 따로
-async function briefChat(uid: string, msg: { title: string; body: string; parts?: { mode: string; title: string; body: string }[] }) {
+async function briefChat(uid: string, msg: { title: string; body: string; parts?: { mode: string; title: string; body: string }[] }, sent?: number) {
+  // (v0.39.7) 폰 알림이 0곳에 갔으면 대화창에 그렇게 적어요 → 왜 안 왔는지 바로 알게
+  const acts = ['☀️ 아침 브리핑', ...(sent === 0 ? ['⚠️ 폰 알림은 못 보냈어요(알림 받을 기기 0곳) — 앱을 열면 저절로 다시 연결돼요'] : [])];
   const list = msg.parts?.length ? msg.parts : [{ mode: '', title: msg.title, body: msg.body }];
   const ts = Date.now();
   await admin.from('ai_items').upsert(list.map((p, i) => ({
     id: 'c' + (ts + i).toString(36).slice(-4) + Math.random().toString(36).slice(2, 6), user_id: uid, kind: 'chat',
-    data: { role: 'model', text: `☀️ **${p.title}**\n\n${p.body}`, acts: ['☀️ 아침 브리핑'], ts: ts + i, ...(p.mode ? { mode: p.mode } : {}) }, deleted: false
+    data: { role: 'model', text: `☀️ **${p.title}**\n\n${p.body}`, acts, ts: ts + i, ...(p.mode ? { mode: p.mode } : {}) }, deleted: false
   })));
 }
 async function vapidKey() {
@@ -512,8 +514,9 @@ Deno.serve(async req => {
         if (p?.brief_sent === t || now < at || now > at + 180) continue;
         await admin.from('ai_profile').update({ brief_sent: t }).eq('user_id', o.user_id); // 먼저 표시 → 두 번 안 가게
         const bm = await buildBrief(o.user_id);
-        out.push(await pushTo(o.user_id, bm));
-        try { await briefChat(o.user_id, bm); } catch (_) { /* 대화창 남기기가 안 돼도 알림은 갔어요 */ }
+        const sent = await pushTo(o.user_id, bm);
+        out.push(sent);
+        try { await briefChat(o.user_id, bm, sent); } catch (_) { /* 대화창 남기기가 안 돼도 알림은 갔어요 */ }
       }
       return json({ ok: true, out });
     }
@@ -564,7 +567,7 @@ Deno.serve(async req => {
       }
       return json({ sent });
     }
-    if (act === 'push_test') { await vapidKey(); const msg = await buildBrief(user.id); const sent = await pushTo(user.id, msg); await briefChat(user.id, msg).catch(() => {}); return json({ sent, ...msg }); }
+    if (act === 'push_test') { await vapidKey(); const msg = await buildBrief(user.id); const sent = await pushTo(user.id, msg); await briefChat(user.id, msg, sent).catch(() => {}); return json({ sent, ...msg }); }
     if (!(CID && CSECRET)) return json({ error: 'not_configured' }, 400);
 
     const { data: rows } = await admin.from('ai_google_accounts').select('*').eq('user_id', user.id).order('created_at');
