@@ -739,6 +739,9 @@ async function addRoutine(a) {
   // AI가 기간(until)을 빠뜨려도 사용자 말("3일간", "일주일 동안")에서 채워요
   const nDays = (m => m ? +m[1] : /일주일|한\s*주/.test(said) ? 7 : 0)(said.match(/(\d+)\s*일\s*(간|동안)/));
   if (!a.until && nDays > 0 && nDays <= 60) a.until = addDays(okDate(a.date) ? a.date : today(), nDays - 1);
+  // "오늘 5시에 알려 줘"처럼 한 번만 할 일을 AI가 매일 반복으로 만들어도, 사용자 말에 반복 말이 없고 날짜 말이 있으면 그날 하루만 (v0.39.8)
+  const once = !a.until && !a.done_today ? onceDate(said, a.date) : '';
+  if (once) { a.date = once; a.until = once; a.values = []; a.mode = ''; }
   if (a.remind && /^[^\s]{0,2}\s*(아침|점심|저녁|자기\s*전)?\s*약$/.test(String(a.text || '').trim())) a.text = `💊 ${(a.title || a.text).trim()} 드실 시간이에요`;
   const t = today(), from = okDate(a.date) ? a.date : '', until = okDate(a.until) ? a.until : '', time = routineTime(a);
   // 요일을 안 줬는데 기간이 있으면 그 기간 동안 매일로 봐요
@@ -749,6 +752,7 @@ async function addRoutine(a) {
   if (until && until < (from || t)) return '⚠️ 반복 일을 못 만들었어요(끝나는 날이 시작하는 날보다 앞이에요)';
   const r = { id: uid('r'), title: (a.title || a.text).trim().slice(0, 40), text: (a.text || a.title).trim(), time, days, on: true };
   if (RT.some(x => x.time === time && x.title === r.title && (x.until || '') === until)) return `⏰ 이미 있어요: ${time} ${r.title}`; // 같은 걸 두 번 만들지 않아요
+  if (once && once === t && new Date().getHours() * 60 + new Date().getMinutes() > +time.slice(0, 2) * 60 + +time.slice(3) + 10) return `⚠️ 알림을 못 만들었어요(오늘 ${time}은 이미 지났어요)`;
   if (from && from > t) r.from = from;
   if (until) r.until = until;
   if (a.remind) r.remind = true;
