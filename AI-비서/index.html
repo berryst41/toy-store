@@ -430,7 +430,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.39.9';
+const VERSION = '0.40.0';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -710,9 +710,36 @@ const rtOver = (r, t, nowM) => !!r.until && (r.until < t || (r.until === t && no
 const rtLive = (r, t) => (!r.from || r.from <= t) && (!r.until || r.until >= t); // 기간 안인지
 // "아침·점심·저녁"처럼 시각을 말로 하면 기본 시각으로 바꿔요
 const TIME_WORD = [[/새벽/, '06:00'], [/아침|기상/, '07:00'], [/점심|낮/, '12:00'], [/저녁/, '17:30'], [/밤|자기\s*전|취침/, '22:00']];
+// (v0.40.0) "출근할 때·퇴근 후"처럼 시각 없이 말하면 🏫 학교 시간(⚙️ 모드 나누기)으로 대충 짐작해요: 출근 = 시작 30분 전, 퇴근 = 끝나는 시각
+function roughTime(s) {
+  s = String(s || ''); const A = (window.MAUTO && MAUTO()) || {}, st = /^\d{2}:\d{2}$/.test(A.start || '') ? A.start : '08:30', en = /^\d{2}:\d{2}$/.test(A.end || '') ? A.end : '16:40';
+  const shift = (hm, n) => { const v = +hm.slice(0, 2) * 60 + +hm.slice(3) + n; return pad(Math.floor(v / 60)) + ':' + pad(v % 60); };
+  if (/퇴근/.test(s)) return /전/.test(s.split('퇴근')[1] || '') ? shift(en, -30) : en;
+  if (/출근/.test(s)) return /후|하고|하면|도착/.test(s.split('출근')[1] || '') ? st : shift(st, -30);
+  if (/점심\s*(먹고|후|뒤)/.test(s)) return '13:00';
+  if (/저녁\s*(먹고|후|뒤)/.test(s)) return '19:00';
+  return '';
+}
+// (v0.40.0) 말로 한 시각 읽기 — "저녁 6시"를 못 읽어 '시각이 빠졌어요'로 실패하던 것
+function parseClock(s) {
+  s = String(s || ''); let m = s.match(/(\d{1,2}):(\d{2})\s*(am|pm|AM|PM)?/);
+  let h, mi = 0, pm = false, am = false;
+  if (m) { h = +m[1]; mi = +m[2]; pm = /pm/i.test(m[3] || ''); am = /am/i.test(m[3] || ''); }
+  else { m = s.match(/(\d{1,2})\s*시\s*(반|(\d{1,2})\s*분)?/); if (!m) return /정오/.test(s) ? '12:00' : ''; h = +m[1]; mi = m[2] === '반' ? 30 : m[3] ? +m[3] : 0; }
+  const pre = s.slice(0, s.indexOf(m[0]));
+  if (/오후|저녁|밤|퇴근/.test(pre.slice(-6)) || pm) { if (h < 12) h += 12; }
+  else if (/낮/.test(pre.slice(-4)) && h < 7) h += 12;
+  else if (/오전|아침|새벽/.test(pre.slice(-6)) || am) { if (h === 12) h = 0; }
+  else if (h >= 1 && h <= 6 && !/새벽/.test(s)) h += 12; // "5시에 알려 줘"는 보통 오후 5시
+  return h < 24 && mi < 60 ? pad(h) + ':' + pad(mi) : '';
+}
+const HAS_CLOCK = s => /\d{1,2}\s*시|\d{1,2}:\d{2}|정오|자정/.test(String(s || '')); // 사용자가 몇 시라고 직접 말했나요
+const ALERT_RE = /알려\s*(줘|주|달)|알림|리마인드|말해\s*줘/; // "~ 알려줘"는 기억이 아니라 알림 팝업이에요(사용자 말)
 function routineTime(a) {
   const t = String(a.time || '').trim(), m = t.match(/^(\d{1,2}):(\d{2})$/);
   if (m && +m[1] < 24) return pad(+m[1]) + ':' + m[2];
+  const ck = parseClock(t) || parseClock(a._said); if (ck) return ck; // (v0.40.0) "저녁 6시", "오후 6시 반", "18시", "6:00 PM"도 읽어요
+  const rg = roughTime(t) || roughTime(a.title) || roughTime(a._said); if (rg) return rg;
   for (const [re, v] of TIME_WORD) if (re.test(t) || re.test(a.title || '')) return v;
   return '';
 }
@@ -783,9 +810,14 @@ async function addRoutine(a) {
   const nowM = new Date().getHours() * 60 + new Date().getMinutes(), at = +time.slice(0, 2) * 60 + +time.slice(3);
   const skipToday = rtLive(r, t) && r.days.includes(new Date().getDay()) && (a.done_today || nowM > at + 10);
   const ok = await saveRoutines([...RT, r]);
+  // (v0.40.0) "~ 알려 줘" 한 번짜리 알림은 ✅ 할 일에도 넣어요(사용자 요청) — 같은 제목이 이미 있으면 안 넣어요
+  let todoTxt = '';
+  if (ok && r.remind && r.until && (r.from || t) === r.until && ALERT_RE.test(said) && !S.todos.some(x => !x.done && x.title === r.title)) {
+    put('todo', { id: uid('t'), title: r.title, due: r.until, made: t, done: false }); todoTxt = ' · ✅ 할 일에도 넣음';
+  }
   if (ok && skipToday) { RT_LAST = { ...RT_LAST, [r.id]: t }; await pushProfile({ rt_last: RT_LAST }); renderRt(); }
   if (ok && once) return `⏰ 한 번만 알림 만듦: ${dLabel(once)} ${time} — ${r.title}`;
-  return ok ? `⏰ 반복 일 만듦: ${daysTxt(days)} ${time}${rtSpan(r)} — ${r.title}${skipToday ? (a.done_today ? ' (오늘 것은 했다고 표시)' : ' (오늘은 시각이 지나서 내일부터)') : ''}` : '⚠️ 반복 일을 서버에 저장하지 못했어요';
+  return ok ? `⏰ 반복 일 만듦: ${daysTxt(days)} ${time}${rtSpan(r)} — ${r.title}${skipToday ? (a.done_today ? ' (오늘 것은 했다고 표시)' : ' (오늘은 시각이 지나서 내일부터)') : ''}${todoTxt}` : '⚠️ 반복 일을 서버에 저장하지 못했어요';
 }
 // ✏️ 반복 일 고치기: 기간(until)·시각·이름·글·켜기/끄기만 바꿔요
 async function updRoutine(a) {
@@ -2054,11 +2086,12 @@ $('msgs').onclick = async e => {
   if (no) { m.ask.status = 'no'; put('chat', m); renderChat(); return; }
   m.ask.status = 'run'; renderChat();
   const local = m.ask.actions.filter(a => !G_TYPES.has(a.type) && !PH_TYPES.has(a.type)), goog = m.ask.actions.filter(a => G_TYPES.has(a.type)), phone = m.ask.actions.filter(a => PH_TYPES.has(a.type));
-  const r = applyActions(local, true);
+  const r = applyActions(local.filter(a => a.type !== 'add_routine'), true);
+  const rtDone = []; for (const a of local.filter(a => a.type === 'add_routine')) rtDone.push(await addRoutine(a)); // (v0.40.0) 짐작 시각 알림은 허락 뒤에
   // 지운 게 정말 없어졌는지 확인
   let check = r.removedIds.every(id => !Object.values(LIST).some(k => S[k].some(x => x.id === id)));
   if (check && owner && local.length) check = await verifyOnServer(r.addedIds, r.removedIds);
-  const result = [];
+  const result = [...rtDone];
   for (const a of goog) {
     try { const g = await runG(a); result.push(g.text); if (!g.ok) check = false; }
     catch (err) { result.push('⚠️ ' + err.message); check = false; }
@@ -2182,6 +2215,7 @@ function systemPrompt() {
    🌤️ 날씨: [날씨]를 보고 대답해(옷차림·우산·미세먼지·체육 같은 바깥 활동 조언도). 사용자가 날씨 지역을 정하거나 바꾸라고 하면 set_weather(text=지역 이름, 예: "세종", "서울 강남구"). 다른 지역이나 며칠 뒤 날씨는 아직 모른다고 해.
    ⏰ 반복 일: 사용자가 "매주 금요일 4시에 다음 주 일정 정리해 줘", "평일 아침 8시마다 오늘 할 일 알려 줘"처럼 정해진 때마다 해 달라고 하면 add_routine(title=짧은 이름, text=그때 AI에게 시킬 말(그것만 읽어도 알게 자세히, 예: "다음 주 월~금 일정과 마감 할 일을 요일별로 정리하고 준비할 것을 알려 줘"), time=HH:MM 24시간, values=요일 목록 예 ["금"] / 매일이면 ["매일"] / 평일이면 ["평일"] / 주말이면 ["주말"]). 그만하거나 지우라면 delete_routine(id=[반복 일]의 id). 매달·격주는 아직 못 한다고 해. 반복 일은 결과를 대화와 알림으로 보여 주기만 하고 일정·할 일을 바꾸지는 않아. 매일 아침 브리핑 알림 자체는 set_brief야.
    ⏰ 한 번만: "오늘 5시에 알려 줘", "내일 3시에 ~하라고 해 줘", "12/10 9시에 알려 줘"처럼 매일·매주·마다 같은 반복 말이 없으면 절대 매일로 만들지 마. add_routine에 date=그날, until=그날(같은 날), time을 넣고, 그냥 알려 달라는 거면 remind=true + text=알림에 보일 말. reply에는 "○월 ○일 ○시에 한 번 알려 드릴게요"처럼 한 번이라고 밝혀.
+   🔔 "~ 알려 줘"는 언제나 알림 팝업이야(기억 add_memo가 아니야): add_routine(remind=true, text=알림에 보일 말)으로 담아. "퇴근 후·출근할 때·점심 먹고"처럼 몇 시인지 말하지 않으면 되묻지 말고 대충 시각을 짐작해서 time에 넣어(퇴근 = 학교 끝나는 시각, 출근할 때 = 학교 시작 30분 전). 앱이 그 시각이 맞는지 [허락] 카드로 사용자에게 확인받으니, reply에는 "퇴근 시각 4시 40분쯤으로 맞출까요?"처럼 짐작한 시각을 밝혀.
    🔔 반복 알림(약 먹기·물 마시기·스트레칭처럼 "~할 때 알려 줘", "~하라고 알려 줘". 약이 아니어도 "5시에 ○○하라고 알려 줘"처럼 정해진 말만 띄우면 되는 건 모두 알림이야): add_routine에 remind=true를 넣고 text=알림에 보일 말(예: "💊 점심 약 드실 시간이에요"). 시각마다 add_routine을 하나씩 따로 담아(아침·점심·저녁이면 3개, 최대 6개. 각각 title="아침 약"·"점심 약"·"저녁 약"처럼 달리 써). 시각을 정확히 말하지 않아도 되묻지 말고 기본 시각을 써: 아침 07:00, 점심 12:00, 저녁 17:30, 자기 전 22:00 — 그리고 reply에 쓴 시각을 밝혀(바꾸고 싶으면 말해 달라고). 정말 아무 때인지 모를 때만 물어봐.
    ✏️ 이미 있는 반복 일의 끝나는 날·시각·이름을 바꾸라면 새로 만들지 말고 update_routine(id=[반복 일]의 id, until=YYYY-MM-DD, time, title, text, mode=on/off 중 바뀌는 것만)을 하나씩 담아. 예: "약 알림 내일 점심까지만" → 아침·점심 약은 until=내일, 저녁 약은 until=오늘. 고치지 않고 "수정해 둘게요"라고만 말하면 안 돼.
    📆 기간: "3일간·이번 주만·금요일까지"처럼 기간이 있으면 date=시작일(오늘부터면 비워도 돼), until=마지막 날(YYYY-MM-DD, 그날까지 포함), values=["매일"]. "오늘부터 3일간"은 오늘 포함 3일이라 until=오늘+2일(아래 달력으로 정확히 계산하고 reply에 "○일(○)까지"라고 날짜를 밝혀). 기간이 끝나면 저절로 지워져.
@@ -2307,7 +2341,13 @@ async function gemini(contents, opt = {}) {
 const okDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const okTime = s => /^\d{2}:\d{2}$/.test(s || '') ? s : '';
 const NEED_OK = new Set(['delete_event', 'delete_todo', 'delete_memo', 'add_gcal_event', 'delete_gcal_event', 'send_mail', 'do_on_site', 'book_site', 'add_gtask', 'done_gtask', 'append_sheet', 'make_doc', 'add_phone_event', 'update_phone_event', 'delete_phone_event']); // 허락이 필요한 일
+// (v0.40.0) 짐작한 알림 시각 확인 카드 글
+function rtDescribe(a) {
+  const once = onceDate(a._said, a.date), day = once ? dLabel(once) : (parseDays(a.values?.length ? a.values : a.mode || '').length ? daysTxt(parseDays(a.values?.length ? a.values : a.mode || '')) : '매일');
+  return `⏰ ${a.remind ? '🔔 알림' : '반복 일'} 맞추기: ${day} ${routineTime(a)} — ${a.title || a.text} (시각은 짐작이에요. 다르면 취소하고 "5시 반에"처럼 다시 말해 주세요)`;
+}
 function describe(a) {
+  if (a.type === 'add_routine') return rtDescribe(a);
   const f = arr => arr.find(x => x.id === a.id);
   if (a.type === 'add_phone_event') { const c = phoneCalOf(a.account); return okDate(a.date) && a.title && c ? `📱 폰 캘린더 [${c.name}]에 넣기: ${dLabel(a.date)} ${okTime(a.time)}${okTime(a.end_time) ? '~' + okTime(a.end_time) : ''} ${a.title}${a.text ? ' @' + a.text : ''}` : null; }
   if (a.type === 'update_phone_event') {
@@ -2427,7 +2467,21 @@ async function send(text) {
       r = await gemini(hist);
     }
     put('chat', um); saved = true;
+    // (v0.40.0) "~ 알려줘"는 기억이 아니라 알림 팝업 — AI가 기억(add_memo)으로만 주면 🔔 알림으로 바꿔요
+    if (ALERT_RE.test(text) && !/기억|메모/.test(text) && !(r.actions || []).some(x => x.type === 'add_routine')) {
+      r.actions = (r.actions || []).map(x => x.type !== 'add_memo' || !x.title ? x : { type: 'add_routine', title: x.title.replace(/^오늘\s*|^내일\s*/, '').slice(0, 40), text: x.title, remind: true, time: roughTime(text) || '', values: [] });
+    }
+    // (v0.40.0) 사용자가 몇 시라고 말하지 않았으면(퇴근 후·출근할 때 등) 짐작한 시각을 먼저 확인받아요 → [허락] 카드
+    const rtAsk = [];
+    r.actions = (r.actions || []).filter(x => {
+      if (x.type !== 'add_routine' || HAS_CLOCK(text)) return true;
+      x._said = text;
+      if (!routineTime(x)) { const n = new Date(); n.setMinutes(0); n.setHours(n.getHours() + 1); x.time = roughTime(text) || pad(n.getHours()) + ':00'; } // 단서가 없으면 한 시간 뒤로 짐작
+      else x.time = routineTime(x);
+      rtAsk.push(x); return false;
+    });
     const res = applyActions(r.actions);
+    for (const x of rtAsk) res.wait.push({ a: x, d: rtDescribe(x) });
     res.done.unshift(...looked);
     for (const a of (r.actions || []).filter(x => x.type === 'watch_site')) {
       if (!okUrl(a.url) || !a.text) continue;
