@@ -761,6 +761,7 @@ async function addRoutine(a) {
   const skipToday = rtLive(r, t) && r.days.includes(new Date().getDay()) && (a.done_today || nowM > at + 10);
   const ok = await saveRoutines([...RT, r]);
   if (ok && skipToday) { RT_LAST = { ...RT_LAST, [r.id]: t }; await pushProfile({ rt_last: RT_LAST }); renderRt(); }
+  if (ok && once) return `⏰ 한 번만 알림 만듦: ${dLabel(once)} ${time} — ${r.title}`;
   return ok ? `⏰ 반복 일 만듦: ${daysTxt(days)} ${time}${rtSpan(r)} — ${r.title}${skipToday ? (a.done_today ? ' (오늘 것은 했다고 표시)' : ' (오늘은 시각이 지나서 내일부터)') : ''}` : '⚠️ 반복 일을 서버에 저장하지 못했어요';
 }
 // ✏️ 반복 일 고치기: 기간(until)·시각·이름·글·켜기/끄기만 바꿔요
