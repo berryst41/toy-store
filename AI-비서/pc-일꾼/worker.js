@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), readline =
 
 const SB_URL = 'https://aaiplfmwljguzsvgdxit.supabase.co';
 const SB_KEY = 'sb_publishable_CJMXrbPYqKs8a1cxvYyQbw_iJtzslLD'; // 공개용 키(안전)
-const VERSION = '0.10.3';
+const VERSION = '0.10.4';
 const TEST = process.env.AIW_TEST ? JSON.parse(fs.readFileSync(process.env.AIW_TEST, 'utf8')) : null; // 시험용(가짜 서버·가짜 AI)
 const HOME = TEST?.home || (TEST ? fs.mkdtempSync(path.join(os.tmpdir(), 'aiw-')) : path.join(process.env.LOCALAPPDATA || os.homedir(), 'AI비서일꾼'));
 fs.mkdirSync(HOME, { recursive: true });
@@ -111,7 +111,7 @@ function testBackend() {
   const cool = TEST.cool || [];
   return {
     rows, cool,
-    async coolAll() { return cool.map(r => ({ ...r })); },
+    async coolAll() { if (TEST.coolAllWrite) { fs.writeFileSync(TEST.coolAllWrite.file, TEST.coolAllWrite.text); delete TEST.coolAllWrite; } return cool.map(r => ({ ...r })); }, // coolAllWrite: 서버를 기다리는 사이 창에서 체크한 것처럼
     async coolGone(ids) { cool.filter(x => ids.includes(x.id)).forEach(x => x.gone = true); },
     async coolUpsert(list) { for (const r of list) { const o = cool.find(x => x.id === r.id); if (o) Object.assign(o, r); else cool.push({ kind: 'todo', text: '', done: false, gone: false, ...r }); } },
     async tasks(st) { return rows.filter(r => st.includes(r.status)); },
@@ -575,6 +575,7 @@ async function coolSync() {
   if (myDirty) { const tmp = myF + '.aiw.tmp'; fs.writeFileSync(tmp, JSON.stringify(mine), 'utf8'); fs.renameSync(tmp, myF); }
   const up = [], gone = [], seen = new Set(), base = {};
   let fromApp = 0, fromPc = 0;
+  const appSet = new Map(); // (v0.10.4) 앱에서 바뀐 체크만 따로 — done.json에 쓸 때 이것만 얹어요
   for (const it of [...items, ...mine]) {
     if (!it) continue;
     const row = rowOf(it), id = row.id; if (!id || seen.has(id)) continue; seen.add(id);
@@ -585,7 +586,7 @@ async function coolSync() {
       if (b === undefined) done = p || s.done;
       else if (s.done !== b) done = s.done;
     }
-    if (done !== p) { done ? pc.add(id) : pc.delete(id); fromApp++; }
+    if (done !== p) { done ? pc.add(id) : pc.delete(id); appSet.set(id, done); fromApp++; }
     base[id] = done;
     const sig = JSON.stringify(row);
     const pcChanged = !!s && s.done !== done;
@@ -598,9 +599,16 @@ async function coolSync() {
   // 쿨메신저 비서에서 없어진 항목은 '사라짐' 표시만 (파일을 잘못 읽어 비어 보일 때는 건너뛰어요)
   if (seen.size || srv.size < 5) for (const [id, s] of srv) if (!seen.has(id) && !s.gone) { gone.push(id); delete st.sig[id]; }
   if (fromApp) { // 앱에서 체크한 것 → done.json (쿨메신저 비서 창이 2초 안에 다시 읽어요)
+    // (v0.10.4) 서버를 기다리는 사이 창에서 체크한 것을 지우지 않게, 쓰기 바로 전에 다시 읽고 앱에서 바뀐 것만 얹어요.
+    // 다시 읽기에 실패하면 이번엔 쓰지 않고 base도 그대로 둬서 다음 번(20초 뒤)에 다시 해요.
+    const now = readJ(doneF, null);
+    if (!Array.isArray(now)) throw new Error('done.json을 다시 읽지 못해서 다음에 맞출게요');
+    const merged = new Set(now.map(String));
+    for (const [id, d] of appSet) d ? merged.add(id) : merged.delete(id);
+    // 그사이 창에서 체크·풀기 한 것은 base를 건드리지 않아요 → 다음 번(20초 뒤)에 'PC 체크'로 서버에 올라가요
     const tmp = doneF + '.aiw.tmp';
-    fs.writeFileSync(tmp, JSON.stringify([...pc]), 'utf8');
-    fs.renameSync(tmp, doneF);
+    fs.writeFileSync(tmp, JSON.stringify([...merged]), 'utf8');
+    try { fs.renameSync(tmp, doneF); } catch (e) { fs.rmSync(tmp, { force: true }); throw new Error('done.json 쓰기 실패(다음에 다시): ' + e.message); }
   }
   if (up.length) await B.coolUpsert(up);
   if (gone.length) await B.coolGone(gone);
