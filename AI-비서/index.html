@@ -726,6 +726,25 @@ async function saveRoutines(list) {
 // 칸 순서와 상관없이 같은지 보기 (서버 jsonb는 칸 순서를 바꿔 저장해요)
 const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v;
 const sameJson = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+// 사용자 말이 "한 번만"인지 보고 그 날짜(YYYY-MM-DD)를, 반복이면 ''를 돌려줘요
+const REPEAT_RE = /매일|마다|매주|매달|매월|평일|주말|반복|계속|항상|부터|격주/;
+function onceDate(said, aDate) {
+  said = String(said || '');
+  if (!said || REPEAT_RE.test(said)) return '';
+  const t = today(), pad = n => String(n).padStart(2, '0');
+  if (/모레/.test(said)) return addDays(t, 2);
+  if (/내일/.test(said)) return addDays(t, 1);
+  if (/오늘|이따|있다가|좀\s*있다|조금\s*뒤|잠시\s*뒤/.test(said)) return t;
+  const y = +t.slice(0, 4), m0 = +t.slice(5, 7);
+  const md = said.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일|(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/);
+  if (md) {
+    const mm = +(md[1] || md[3]), dd = +(md[2] || md[4]);
+    if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) { let s = `${y}-${pad(mm)}-${pad(dd)}`; if (s < t) s = `${y + 1}-${pad(mm)}-${pad(dd)}`; return s; }
+  }
+  const d1 = said.match(/(?:^|[^\d월\/])(\d{1,2})\s*일\s*(?:에|날|오전|오후|아침|저녁|\d)/);
+  if (d1 && +d1[1] >= 1 && +d1[1] <= 31) { let s = `${y}-${pad(m0)}-${pad(+d1[1])}`; if (s < t) s = m0 === 12 ? `${y + 1}-01-${pad(+d1[1])}` : `${y}-${pad(m0 + 1)}-${pad(+d1[1])}`; return s; }
+  return okDate(aDate) && aDate >= t ? aDate : '';
+}
 async function addRoutine(a) {
   // time에 "07:00,12:00,17:30"이나 "아침·점심·저녁"처럼 여러 시각이 오면 시각마다 하나씩 만들어요
   const parts = String(a.time || '').split(/[,，、·\/]+|\s+및\s+|\s+그리고\s+/).map(x => x.trim()).filter(Boolean);
