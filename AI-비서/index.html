@@ -430,7 +430,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.40.1';
+const VERSION = '0.40.2';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -712,7 +712,7 @@ const rtLive = (r, t) => (!r.from || r.from <= t) && (!r.until || r.until >= t);
 const TIME_WORD = [[/새벽/, '06:00'], [/아침|기상/, '07:00'], [/점심|낮/, '12:00'], [/저녁/, '17:30'], [/밤|자기\s*전|취침/, '22:00']];
 // (v0.40.0) "출근할 때·퇴근 후"처럼 시각 없이 말하면 🏫 학교 시간(⚙️ 모드 나누기)으로 대충 짐작해요: 출근 = 시작 30분 전, 퇴근 = 끝나는 시각
 function roughTime(s) {
-  s = String(s || ''); const A = (window.MAUTO && MAUTO()) || {}, st = /^\d{2}:\d{2}$/.test(A.start || '') ? A.start : '08:30', en = /^\d{2}:\d{2}$/.test(A.end || '') ? A.end : '16:40';
+  s = String(s || ''); const A = (typeof MAUTO === 'function' && MAUTO()) || {}, st = /^\d{2}:\d{2}$/.test(A.start || '') ? A.start : '08:30', en = /^\d{2}:\d{2}$/.test(A.end || '') ? A.end : '16:40';
   const shift = (hm, n) => { const v = +hm.slice(0, 2) * 60 + +hm.slice(3) + n; return pad(Math.floor(v / 60)) + ':' + pad(v % 60); };
   if (/퇴근/.test(s)) return /전/.test(s.split('퇴근')[1] || '') ? shift(en, -30) : en;
   if (/출근/.test(s)) return /후|하고|하면|도착/.test(s.split('출근')[1] || '') ? st : shift(st, -30);
@@ -2344,7 +2344,7 @@ const NEED_OK = new Set(['delete_event', 'delete_todo', 'delete_memo', 'add_gcal
 // (v0.40.0) 짐작한 알림 시각 확인 카드 글
 function rtDescribe(a) {
   const once = onceDate(a._said, a.date), day = once ? dLabel(once) : (parseDays(a.values?.length ? a.values : a.mode || '').length ? daysTxt(parseDays(a.values?.length ? a.values : a.mode || '')) : '매일');
-  return `⏰ ${a.remind ? '🔔 알림' : '반복 일'} 맞추기: ${day} ${routineTime(a)} — ${a.title || a.text} (시각은 짐작이에요. 다르면 취소하고 "5시 반에"처럼 다시 말해 주세요)`;
+  return `⏰ ${a.remind ? '🔔 알림' : '반복 일'} 맞추기: ${day} ${routineTime(a)} — ${a.title || a.text || ''} (시각은 짐작이에요. 다르면 취소하고 "5시 반에"처럼 다시 말해 주세요)`;
 }
 function describe(a) {
   if (a.type === 'add_routine') return rtDescribe(a);
@@ -2473,6 +2473,9 @@ async function send(text) {
     }
     // (v0.40.0) 사용자가 몇 시라고 말하지 않았으면(퇴근 후·출근할 때 등) 짐작한 시각을 먼저 확인받아요 → [허락] 카드
     const rtAsk = [];
+    // (v0.40.2) AI가 알림 제목을 빠뜨리면(undefined) 사용자 말에서 만들어요
+    const sayTitle = () => text.replace(/\s*(이?라고|하라고|다고|한다고|라는\s*거)?\s*(꼭\s*)?(알려\s*(줘|주세요|줄래|달라)|알림\s*(맞춰|해)\s*줘).*$/, '').replace(/^(오늘|내일|모레)\s*/, '').replace(/^(출근\s*(하면|할\s*때|해서|후에?)|퇴근\s*(하면|할\s*때|후에?|하고)|이따가?)\s*/, '').trim().slice(0, 40);
+    for (const x of r.actions || []) if (x.type === 'add_routine' && !(x.title || '').trim() && !(x.text || '').trim()) { x.title = sayTitle(); x.text = x.title; }
     r.actions = (r.actions || []).filter(x => {
       if (x.type !== 'add_routine' || HAS_CLOCK(text)) return true;
       x._said = text;
@@ -2520,7 +2523,7 @@ async function send(text) {
     const fails = res.done.filter(x => /^⚠️/.test(x)), oks = res.done.filter(x => !/^⚠️/.test(x));
     if (fails.length && !oks.length && !res.wait.length) reply = `⚠️ **죄송해요, 말씀하신 걸 처리하지 못했어요.**\n\n${fails.map(x => '- ' + x.replace(/^⚠️\s*/, '')).join('\n')}\n\n조금 더 자세히(언제·몇 시·무엇을) 다시 말씀해 주세요.`;
     else if (fails.length) reply = `⚠️ **일부는 처리하지 못했어요** — 아래 ⚠️ 줄을 확인해 주세요.\n\n` + reply;
-    else if (!(r.actions || []).length && /(수정|변경|바꿔|맞춰|설정|만들어|넣어|지워|등록)\S*\s*(둘게요|뒀어요|드릴게요|드렸어요|놨어요|했어요)/.test(reply)) reply += '\n\n⚠️ (실제로는 아무것도 바뀌지 않았어요. 한 번 더 말씀해 주세요)';
+    else if (!(r.actions || []).length && !rtAsk.length && /(수정|변경|바꿔|맞춰|설정|만들어|넣어|지워|등록)\S*\s*(둘게요|뒀어요|드릴게요|드렸어요|놨어요|했어요)/.test(reply)) reply += '\n\n⚠️ (실제로는 아무것도 바뀌지 않았어요. 한 번 더 말씀해 주세요)';
     if (!res.wait.length) reply = reply.replace(/[^.!?\n]*허락(해|하여|을 눌러)\s*주세요[.!?~]?/g, '').replace(/[ \t]+\n/g, '\n').trim(); // 허락 카드가 없는데 "허락해 주세요"라고 하면 그 문장 빼기
     const am = { id: uid('c'), role: 'model', text: reply || (res.done.length ? '해 뒀어요.' : '(대답이 비어 있어요)'), acts: res.done, ts: Date.now(), mode: cm };
     const nx = [...rtNext, ...(r.next || [])].map(s => String(s).trim()).filter(s => s && s.length <= 40).slice(0, 3); if (nx.length) am.next = nx; // 💬 이어서 물어볼 말 (v0.40.1: 짐작 시각이면 바꾸기 단추 먼저)
