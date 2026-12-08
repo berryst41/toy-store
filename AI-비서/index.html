@@ -430,7 +430,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.39.7';
+const VERSION = '0.39.8';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -759,7 +759,7 @@ async function addRoutine(a) {
   const nDays = (m => m ? +m[1] : /일주일|한\s*주/.test(said) ? 7 : 0)(said.match(/(\d+)\s*일\s*(간|동안)/));
   if (!a.until && nDays > 0 && nDays <= 60) a.until = addDays(okDate(a.date) ? a.date : today(), nDays - 1);
   // "오늘 5시에 알려 줘"처럼 한 번만 할 일을 AI가 매일 반복으로 만들어도, 사용자 말에 반복 말이 없고 날짜 말이 있으면 그날 하루만 (v0.39.8)
-  const once = !a.until && !a.done_today ? onceDate(said, a.date) : '';
+  const once = a.until && okDate(a.until) && a.until === (okDate(a.date) ? a.date : today()) ? a.until : !a.until && !a.done_today ? onceDate(said, a.date) : '';
   if (once) { a.date = once; a.until = once; a.values = []; a.mode = ''; }
   if (a.remind && /^[^\s]{0,2}\s*(아침|점심|저녁|자기\s*전)?\s*약$/.test(String(a.text || '').trim())) a.text = `💊 ${(a.title || a.text).trim()} 드실 시간이에요`;
   const t = today(), from = okDate(a.date) ? a.date : '', until = okDate(a.until) ? a.until : '', time = routineTime(a);
@@ -775,6 +775,7 @@ async function addRoutine(a) {
   if (from && from > t) r.from = from;
   if (until) r.until = until;
   if (a.remind) r.remind = true;
+  if (once) r.once = true;
   // 오늘 회차를 건너뛸 때: 사용자가 "오늘 ○○은 했어"라고 했거나, 시각이 이미 지났을 때(늦은 알림 막기)
   const nowM = new Date().getHours() * 60 + new Date().getMinutes(), at = +time.slice(0, 2) * 60 + +time.slice(3);
   const skipToday = rtLive(r, t) && r.days.includes(new Date().getDay()) && (a.done_today || nowM > at + 10);
@@ -799,7 +800,7 @@ async function updRoutine(a) {
 async function delRoutine(id) { const r = RT.find(x => x.id === id); if (!r) return '⚠️ 그 반복 일을 못 찾았어요'; await saveRoutines(RT.filter(x => x.id !== id)); return `🗑️ 반복 일 지움: ${r.title}`; }
 function renderRt() {
   const el = $('rtSet'); if (!el) return;
-  el.innerHTML = RT.length ? RT.map(r => `<div class="rt"><input type="checkbox" data-rt-on="${r.id}" ${r.on !== false ? 'checked' : ''} title="켜기·끄기"><div class="t"><b>${daysTxt(r.days || [])} ${esc(r.time)}${esc(rtSpan(r))}</b> · ${r.remind ? '🔔 ' : ''}${esc(r.title)}<br><small style="color:var(--sub)">${esc(r.text)}${RT_LAST[r.id] ? ` · 최근 알림 ${esc(RT_LAST[r.id].slice(5).replace('-', '/'))}` : ''}</small></div><button class="del" data-rt-del="${r.id}" title="지우기">✕</button></div>`).join('') : '<div class="hint" style="margin:0">아직 없어요.</div>';
+  el.innerHTML = RT.length ? RT.map(r => `<div class="rt"><input type="checkbox" data-rt-on="${r.id}" ${r.on !== false ? 'checked' : ''} title="켜기·끄기"><div class="t"><b>${r.once && r.until ? esc(dLabel(r.until)) + ' ' + esc(r.time) + ' 한 번' : daysTxt(r.days || []) + ' ' + esc(r.time) + esc(rtSpan(r))}</b> · ${r.remind ? '🔔 ' : ''}${esc(r.title)}<br><small style="color:var(--sub)">${esc(r.text)}${RT_LAST[r.id] ? ` · 최근 알림 ${esc(RT_LAST[r.id].slice(5).replace('-', '/'))}` : ''}</small></div><button class="del" data-rt-del="${r.id}" title="지우기">✕</button></div>`).join('') : '<div class="hint" style="margin:0">아직 없어요.</div>';
 }
 $('rtSet').onclick = async e => {
   const d = e.target.closest('[data-rt-del]'), o = e.target.closest('[data-rt-on]');
@@ -2224,7 +2225,7 @@ ${isSchool() ? `
 [쿨메신저] ${!isSchool() ? `(학교 일 ${coolOpen().length}개는 🏫 학교 방에서만 다뤄요. 일상 방에서는 꺼내지 마)` : coolOpen().sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 40).map(x => `(${x.id}) [${{ todo: '할 일', note: '일정', remember: '알아 둘 것' }[x.kind] || x.kind}] ${x.text}${x.due ? ' ~' + x.due + (x.time ? ' ' + x.time : '') : ''}${x.sender ? ' (보낸이:' + x.sender + ')' : ''}`).join(' / ') || '(없음)'}
 [지메일 정리] ${G.accounts.filter(a => a.caps?.tidy).map(a => aName(a)).join(', ') || '허락한 계정 없음'}
 [날씨] ${WX && WX.day === t ? wxText() + (WX.tom ? ` / 내일 ${WX_ICON(WX.tom.code)} ${WX.tom.min}~${WX.tom.max}° 비 ${WX.tom.pop}%` : '') : wxLoc() ? '(아직 못 받아 옴)' : '(지역 안 정함 — ⚙️ 설정이나 대화로 정할 수 있어)'}
-${window.scPrompt ? scPrompt() : ''}[반복 일] ${RT.map(r => `(${r.id}) ${daysTxt(r.days || [])} ${r.time}${r.until ? ' ~' + r.until + '까지' : ' (끝나는 날 없음)'}${r.remind ? ' [알림]' : ''} ${r.title}${r.on === false ? ' [꺼 둠]' : ''}: ${r.text}`).join(' / ') || '(없음)'}
+${window.scPrompt ? scPrompt() : ''}[반복 일] ${RT.map(r => `(${r.id}) ${r.once && r.until ? r.until + ' 한 번만' : daysTxt(r.days || [])} ${r.time}${r.once ? '' : r.until ? ' ~' + r.until + '까지' : ' (끝나는 날 없음)'}${r.remind ? ' [알림]' : ''} ${r.title}${r.on === false ? ' [꺼 둠]' : ''}: ${r.text}`).join(' / ') || '(없음)'}
 [아침 브리핑] ${(b => b.on ? `매일 ${b.time}에 받음${b.time_off ? ` (쉬는 날은 ${b.time_off})` : ''}` : '꺼짐')(briefCfg())}${ls.get('pushOn') ? '' : ' (이 기기 알림은 아직 안 켬)'}
 [PC 일꾼] ${W ? (workerOn() ? '켜짐' : '꺼짐') : '연결 안 됨'} / 맡긴 일: ${T.slice(0, 5).map(t => `${t.title}(${ST[t.status] || t.status})`).join(', ') || '(없음)'}
 [구글 계정] ${G.accounts.map(a => `${aName(a)}(${a.email}, ${LEVEL_TXT[a.level]}${capTxt(a)}${a.is_default ? ', ⭐기본' : ''})`).join(' / ') || '(연결 안 됨)'}
