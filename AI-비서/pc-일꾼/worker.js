@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), readline =
 
 const SB_URL = 'https://aaiplfmwljguzsvgdxit.supabase.co';
 const SB_KEY = 'sb_publishable_CJMXrbPYqKs8a1cxvYyQbw_iJtzslLD'; // 공개용 키(안전)
-const VERSION = '0.10.2';
+const VERSION = '0.10.3';
 const TEST = process.env.AIW_TEST ? JSON.parse(fs.readFileSync(process.env.AIW_TEST, 'utf8')) : null; // 시험용(가짜 서버·가짜 AI)
 const HOME = TEST?.home || (TEST ? fs.mkdtempSync(path.join(os.tmpdir(), 'aiw-')) : path.join(process.env.LOCALAPPDATA || os.homedir(), 'AI비서일꾼'));
 fs.mkdirSync(HOME, { recursive: true });
@@ -527,8 +527,11 @@ async function coolSync() {
   const itemsF = path.join(COOL_DIR, 'items.json'), doneF = path.join(COOL_DIR, 'done.json');
   if (!fs.existsSync(itemsF)) return (coolInfo = null); // 쿨메신저 비서가 없는 PC(예: 집 PC)
   const myF = path.join(COOL_DIR, 'my.json'); // (v0.9) 직접 넣은 항목: 쿨메신저 비서 창 ➕(my-…)·AI 비서 앱(app-…)
-  const items = readJ(itemsF, null), doneArr = readJ(doneF, []), mine = fs.existsSync(myF) ? readJ(myF, null) : [];
-  if (!Array.isArray(items) || !Array.isArray(doneArr) || !Array.isArray(mine)) return; // 쓰는 중일 수 있어요 → 다음 번에
+  const editsF = path.join(COOL_DIR, 'edits.json'); // (v0.10.3) 앱에서 고친 정리 항목의 글·마감일 → 쿨메신저 비서 창이 덧씌워 보여 줘요(items.json은 엔진 것이라 안 건드려요)
+  const items0 = readJ(itemsF, null), doneArr = readJ(doneF, []), mine = fs.existsSync(myF) ? readJ(myF, null) : [];
+  let edits = fs.existsSync(editsF) ? readJ(editsF, null) : {};
+  if (!edits || typeof edits !== 'object' || Array.isArray(edits)) edits = {};
+  if (!Array.isArray(items0) || !Array.isArray(doneArr) || !Array.isArray(mine)) return; // 쓰는 중일 수 있어요 → 다음 번에
   const pc = new Set(doneArr.map(String));
   const st = readJ(COOL_STATE, { base: {}, sig: {} }); st.pulled ||= {};
   const srv = new Map((await B.coolAll()).map(r => [r.id, r]));
@@ -554,6 +557,21 @@ async function coolSync() {
     }
     if (/^app-/.test(id)) st.pulled[id] = true;
   }
+  // 앱에서 고친 정리 항목(쿨메신저 비서 엔진이 만든 것) → edits.json에 적어 창에도 고친 글이 보이게
+  let editsDirty = false;
+  const items = items0.map(it => (it && edits[String(it.id)]) ? { ...it, ...edits[String(it.id)] } : it);
+  for (const it of items) {
+    if (!it?.id) continue;
+    const id = String(it.id), s = srv.get(id); if (!s || s.gone) continue;
+    const r = rowOf(it), sv = rowOf(s);
+    if (st.sig[id] === JSON.stringify(r) && (r.kind !== sv.kind || r.text !== sv.text || r.due !== sv.due || r.time !== sv.time)) {
+      edits[id] = { kind: sv.kind, text: sv.text, due: sv.due, time: sv.time };
+      Object.assign(it, edits[id]); editsDirty = true; pulledN++;
+    }
+  }
+  const liveIds = new Set(items0.filter(x => x?.id).map(x => String(x.id)));
+  for (const id of Object.keys(edits)) if (!liveIds.has(id)) { delete edits[id]; editsDirty = true; }
+  if (editsDirty) { const tmp = editsF + '.aiw.tmp'; fs.writeFileSync(tmp, JSON.stringify(edits), 'utf8'); fs.renameSync(tmp, editsF); }
   if (myDirty) { const tmp = myF + '.aiw.tmp'; fs.writeFileSync(tmp, JSON.stringify(mine), 'utf8'); fs.renameSync(tmp, myF); }
   const up = [], gone = [], seen = new Set(), base = {};
   let fromApp = 0, fromPc = 0;
