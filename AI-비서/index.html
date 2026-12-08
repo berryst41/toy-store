@@ -430,7 +430,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.39.7';
+const VERSION = '0.39.8';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -736,6 +736,14 @@ async function addRoutine(a) {
   }
   const said = a._said || '';
   if (!a.remind && (/약\s*(먹|드|챙|복용)|복용|영양제|물\s*마시|스트레칭/.test((a.title || '') + ' ' + (a.text || '')) || /알려\s*줘|알림/.test(said) && /약|복용|영양제/.test(said + (a.title || '')))) a.remind = true; // 약 먹기 같은 건 AI 없이 알림만
+  // (v0.39.8) "5시에 ~하라고 알려 줘"처럼 정해진 글만 띄우면 되는 건 약이 아니어도 🔔 알림으로 — AI 반복 일은 PC 일꾼·앱이 켜져 있어야만 돼서 안 뜰 수 있어요
+  const AI_WORK = /정리|요약|브리핑|날씨|찾아|검색|뉴스|일정|할\s*일|메일|추천|분석|써\s*줘|만들어/;
+  if (!a.remind && /알려\s*(줘|주|달)|알림|리마인드|말해\s*줘/.test(said) && !AI_WORK.test(said + ' ' + (a.text || ''))) a.remind = true;
+  // (v0.39.8) "오늘 5시에"·"내일 8시에"처럼 한 번만이면(매일·마다·매주·평일·요일 말이 없으면) 그날 하루만
+  if (!a.until && !a.date && said && !/매일|마다|매주|평일|주말|요일|반복|계속|날마다|일\s*(간|동안)|일주일|부터|까지/.test(said)) {
+    const one = /모레/.test(said) ? addDays(today(), 2) : /내일/.test(said) ? addDays(today(), 1) : /오늘|이따|이따가|퇴근/.test(said) ? today() : '';
+    if (one) { a.date = one; a.until = one; }
+  }
   // AI가 기간(until)을 빠뜨려도 사용자 말("3일간", "일주일 동안")에서 채워요
   const nDays = (m => m ? +m[1] : /일주일|한\s*주/.test(said) ? 7 : 0)(said.match(/(\d+)\s*일\s*(간|동안)/));
   if (!a.until && nDays > 0 && nDays <= 60) a.until = addDays(okDate(a.date) ? a.date : today(), nDays - 1);
@@ -768,6 +776,7 @@ async function updRoutine(a) {
   if (a.title && a.title.trim() !== r.title) { n.title = a.title.trim().slice(0, 40); ch.push('이름 ' + n.title); }
   if (a.text && a.text.trim() !== r.text) { n.text = a.text.trim(); ch.push('글 바꿈'); }
   if (a.mode === 'off' || a.mode === 'on') { n.on = a.mode === 'on'; ch.push(a.mode === 'on' ? '켬' : '끔'); }
+  if (a.remind === true && !r.remind) { n.remind = true; ch.push('🔔 알림으로'); } // (v0.39.8)
   if (!ch.length) return `⚠️ ${r.title}: 바꿀 게 없었어요`;
   const ok = await saveRoutines(RT.map(x => x.id === r.id ? n : x));
   return ok ? `✏️ 반복 일 고침: ${r.time} ${r.title} → ${ch.join(', ')}` : '⚠️ 반복 일을 서버에 저장하지 못했어요';
@@ -2152,7 +2161,7 @@ function systemPrompt() {
    ☀️ 아침 브리핑 알림: 사용자가 브리핑 시각을 바꾸거나 켜고 끄라고 하면 set_brief(time=HH:MM 24시간, mode=on 또는 off). "7시 반"은 07:30, "저녁 9시"는 21:00. 시각을 말하지 않고 켜 달라고만 하면 몇 시에 받을지 먼저 물어봐. 지금 설정은 [아침 브리핑]을 봐.
    🌤️ 날씨: [날씨]를 보고 대답해(옷차림·우산·미세먼지·체육 같은 바깥 활동 조언도). 사용자가 날씨 지역을 정하거나 바꾸라고 하면 set_weather(text=지역 이름, 예: "세종", "서울 강남구"). 다른 지역이나 며칠 뒤 날씨는 아직 모른다고 해.
    ⏰ 반복 일: 사용자가 "매주 금요일 4시에 다음 주 일정 정리해 줘", "평일 아침 8시마다 오늘 할 일 알려 줘"처럼 정해진 때마다 해 달라고 하면 add_routine(title=짧은 이름, text=그때 AI에게 시킬 말(그것만 읽어도 알게 자세히, 예: "다음 주 월~금 일정과 마감 할 일을 요일별로 정리하고 준비할 것을 알려 줘"), time=HH:MM 24시간, values=요일 목록 예 ["금"] / 매일이면 ["매일"] / 평일이면 ["평일"] / 주말이면 ["주말"]). 그만하거나 지우라면 delete_routine(id=[반복 일]의 id). 매달·격주는 아직 못 한다고 해. 반복 일은 결과를 대화와 알림으로 보여 주기만 하고 일정·할 일을 바꾸지는 않아. 매일 아침 브리핑 알림 자체는 set_brief야.
-   🔔 반복 알림(약 먹기·물 마시기·스트레칭처럼 "~할 때 알려 줘", "~하라고 알려 줘"): add_routine에 remind=true를 넣고 text=알림에 보일 말(예: "💊 점심 약 드실 시간이에요"). 시각마다 add_routine을 하나씩 따로 담아(아침·점심·저녁이면 3개, 최대 6개. 각각 title="아침 약"·"점심 약"·"저녁 약"처럼 달리 써). 시각을 정확히 말하지 않아도 되묻지 말고 기본 시각을 써: 아침 07:00, 점심 12:00, 저녁 17:30, 자기 전 22:00 — 그리고 reply에 쓴 시각을 밝혀(바꾸고 싶으면 말해 달라고). 정말 아무 때인지 모를 때만 물어봐.
+   🔔 반복 알림(약 먹기·물 마시기·스트레칭처럼 "~할 때 알려 줘", "~하라고 알려 줘". 약이 아니어도 "5시에 ○○하라고 알려 줘"처럼 정해진 말만 띄우면 되는 건 모두 알림이야. "오늘 5시에"처럼 한 번만이면 date·until을 그날로): add_routine에 remind=true를 넣고 text=알림에 보일 말(예: "💊 점심 약 드실 시간이에요"). 시각마다 add_routine을 하나씩 따로 담아(아침·점심·저녁이면 3개, 최대 6개. 각각 title="아침 약"·"점심 약"·"저녁 약"처럼 달리 써). 시각을 정확히 말하지 않아도 되묻지 말고 기본 시각을 써: 아침 07:00, 점심 12:00, 저녁 17:30, 자기 전 22:00 — 그리고 reply에 쓴 시각을 밝혀(바꾸고 싶으면 말해 달라고). 정말 아무 때인지 모를 때만 물어봐.
    ✏️ 이미 있는 반복 일의 끝나는 날·시각·이름을 바꾸라면 새로 만들지 말고 update_routine(id=[반복 일]의 id, until=YYYY-MM-DD, time, title, text, mode=on/off 중 바뀌는 것만)을 하나씩 담아. 예: "약 알림 내일 점심까지만" → 아침·점심 약은 until=내일, 저녁 약은 until=오늘. 고치지 않고 "수정해 둘게요"라고만 말하면 안 돼.
    📆 기간: "3일간·이번 주만·금요일까지"처럼 기간이 있으면 date=시작일(오늘부터면 비워도 돼), until=마지막 날(YYYY-MM-DD, 그날까지 포함), values=["매일"]. "오늘부터 3일간"은 오늘 포함 3일이라 until=오늘+2일(아래 달력으로 정확히 계산하고 reply에 "○일(○)까지"라고 날짜를 밝혀). 기간이 끝나면 저절로 지워져.
    ✅ 사용자가 "오늘 아침 약은 먹었어"처럼 오늘 그 회차는 이미 했다고 하면 그 시각의 add_routine에 done_today=true를 넣어(오늘만 건너뛰고 내일부터 알려 줘). 이미 지난 시각은 앱이 알아서 오늘 건너뛰어.
