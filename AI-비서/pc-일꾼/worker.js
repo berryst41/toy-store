@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), readline =
 
 const SB_URL = 'https://aaiplfmwljguzsvgdxit.supabase.co';
 const SB_KEY = 'sb_publishable_CJMXrbPYqKs8a1cxvYyQbw_iJtzslLD'; // 공개용 키(안전)
-const VERSION = '0.10.1';
+const VERSION = '0.10.2';
 const TEST = process.env.AIW_TEST ? JSON.parse(fs.readFileSync(process.env.AIW_TEST, 'utf8')) : null; // 시험용(가짜 서버·가짜 AI)
 const HOME = TEST?.home || (TEST ? fs.mkdtempSync(path.join(os.tmpdir(), 'aiw-')) : path.join(process.env.LOCALAPPDATA || os.homedir(), 'AI비서일꾼'));
 fs.mkdirSync(HOME, { recursive: true });
@@ -36,7 +36,8 @@ function takeLock() {
   return null;
 }
 const touchLock = () => { try { fs.writeFileSync(LOCK_FILE, JSON.stringify({ pid: process.pid, t: Date.now(), hidden: HIDDEN })); } catch (e) {} };
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(sig, () => process.exit(0));
+// 신호로 꺼지면(Node.js 업데이트·윈도우가 닫음 등) 2로 끝내요 — 0이면 autostart.ps1이 '일부러 끔'으로 보고 다시 안 켜요 (v0.10.2)
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(sig, () => process.exit(2));
 
 // 예약·결제처럼 되돌리기 어려운 버튼 (이 말이 들어간 버튼은 AI가 뭐라 해도 허락을 받아요)
 const RISKY = /결제|구매|주문|예매|예약|신청|제출|보내기|전송|발송|확정|완료|등록|삭제|취소|탈퇴|동의|승인|송금|이체|충전|pay|buy|order|checkout|submit|confirm|book|reserve|purchase|send|delete/i;
