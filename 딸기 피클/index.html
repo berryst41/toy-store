@@ -580,14 +580,14 @@ async function flow(b, tok) {
   while (walk.nextNode()) nodes.push([walk.currentNode, Array.from(walk.currentNode.nodeValue)]);
   const total = nodes.reduce((s, [, a]) => s + a.length, 0);
   if (total < 12) return true;
-  const h = b.offsetHeight; b.style.minHeight = h + 'px'; // 자리를 먼저 잡아 줄이 들썩이지 않게
+  b.style.width = b.offsetWidth + 'px'; b.style.minHeight = b.offsetHeight + 'px'; // 자리를 먼저 잡아 줄이 들썩이지 않게
   nodes.forEach(([n]) => n.nodeValue = '');
   const step = Math.max(1, Math.ceil(total / 45)); // 길어도 1.4초쯤이면 다 나와요
   for (const [n, a] of nodes) for (let i = 0; i < a.length; i += step) {
     n.nodeValue = a.slice(0, i + step).join('');
     await sleep(30); if (tok !== token) return false;
   }
-  b.style.minHeight = ''; return true;
+  b.style.minHeight = b.style.width = ''; return true;
 }
 async function meSays(tok, html, wait = 600, avatar = '') { await sleep(wait); if (tok !== token) return false; add('me', html, { avatar }); return true; }
 function chips(list) {
