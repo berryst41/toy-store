@@ -776,6 +776,7 @@ function SAMPLE() {
 }
 // AI 비서 서버에서 읽기 (모두 읽기만, 체크·미루기 할 때만 써요)
 async function loadBrief() {
+  if (sb && !user) { try { user = (await sb.auth.getSession()).data?.session?.user || null; } catch (e) {} } // 로그인 확인이 끝나길 기다려요
   if (!sb || !user) return SAMPLE();
   const t = ymd(), B = { real: true, events: [], todos: [], mail: null, wx: null, errors: [] };
   const [it, co, pf, ph] = await Promise.allSettled([
