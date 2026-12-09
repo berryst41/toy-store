@@ -231,6 +231,39 @@ body.demo .phone{max-height:none}
 .acct b{display:block;color:var(--text);font-size:14px;margin-bottom:8px;word-break:break-all}
 .acct button{color:var(--berry);font-weight:700}
 
+/* ── 8단계 딸기 꾸미기 ── */
+.lk-stage{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;padding:0 0 8px}
+.lk-stage::before{content:"";position:absolute;width:200px;height:200px;border-radius:50%;top:-14px;left:50%;transform:translateX(-50%);background:radial-gradient(circle,var(--pink) 0,transparent 68%)}
+.lk-bot{position:relative;height:170px}
+.lk-bot.spin .rb{animation:diceSpin .55s var(--spring)}
+@keyframes diceSpin{from{transform:rotate(-220deg) scale(.5)}}
+.lk-stage .pill-name{font-size:13.5px;padding:4px 14px;max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk-panel{flex:1;min-height:0;overflow-y:auto;padding:6px 18px 12px;scrollbar-width:none;border-top:1px solid var(--line)}
+.lk-panel::-webkit-scrollbar{display:none}
+.lk-sec{margin-top:12px}
+.lk-t{font-size:13px;font-weight:800;color:var(--berry);margin:0 2px 7px}.lk-t small{color:var(--gray);font-weight:600;margin-left:4px}
+.lk-sec .field{margin:0;height:46px}
+.lk-tone{display:flex;align-items:center;gap:10px}
+.lk-tone input{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:14px;border-radius:7px;background:linear-gradient(90deg,#ffc2cf,#ff5a6e 50%,#8f0b22);outline:none;margin:0}
+.lk-tone input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--berry);box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.lk-tone input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--berry)}
+.lk-white{flex:none;background:var(--card);border:1.5px solid var(--line);border-radius:999px;padding:7px 11px;font-size:13px;font-weight:700;transition:transform .25s var(--spring)}
+.lk-white.on{border-color:var(--berry);color:var(--berry);background:var(--pink50)}
+.lk-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:8px}
+.lk-o{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--card);border:2px solid transparent;border-radius:16px;padding:6px 2px 5px;font-size:12.5px;font-weight:700;color:var(--gray);box-shadow:0 1px 4px rgba(224,38,63,.08);transition:transform .25s var(--spring),border-color .2s}
+.lk-o.on{border-color:var(--berry);color:var(--berry);background:var(--pink50)}
+.lk-voice{display:flex;gap:8px;align-items:center}
+.lk-voice select{flex:1;min-width:0;padding:0 12px;font-size:14px}
+.lk-voice .round{flex:none;color:var(--berry);font-size:15px}
+.lk-foot{flex:none;padding:8px 18px 22px}
+.lk-fly .lk-panel,.lk-fly .lk-foot,.lk-fly .head,.lk-fly .lk-stage .pill-name,.lk-fly .lk-stage::before{opacity:0;transition:opacity .3s}
+.av{cursor:pointer}
+.av.land .rb{animation:popIn .45s var(--spring) both}
+.rb .b-zz{animation:zz 2.6s ease-in-out infinite}
+@keyframes zz{0%{opacity:0;transform:translate(0,12px)}40%{opacity:1}100%{opacity:0;transform:translate(16px,-28px)}}
+.rb .b-spark{transform-box:fill-box;transform-origin:center;animation:spark 2.2s ease-in-out infinite}
+@keyframes spark{0%,100%{transform:scale(.3);opacity:.25}50%{transform:scale(1.1);opacity:1}}
+
 /* ── 5단계 딸기 로봇 움직임 ── */
 .rb{display:block;overflow:visible}
 .rb .b-all{transform-box:view-box;transform-origin:256px 430px;animation:breathe 3.2s ease-in-out infinite}
@@ -422,7 +455,7 @@ function statusBar() {
   return `<div class="status"><span>${t}</span><span class="r"><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span><span class="bat"><i></i></span></span></div>`;
 }
 const headChat = () => `<header class="head"><button class="round" data-act="menu" aria-label="지난 대화">${ic('menu')}</button>
-  <div class="who"><div class="av">${bot({ size: 44, id: 'headBot' })}</div><div class="pill-name">딸기</div></div><span class="round ghost"></span></header>`;
+  <div class="who"><div class="av" data-act="look" title="딸기 꾸미기">${bot({ size: 44, id: 'headBot' })}</div><div class="pill-name">${esc(LOOK.name || '딸기')}</div></div><span class="round ghost"></span></header>`;
 const tabs = on => `<nav class="tabs">${[['chat', '대화', 1], ['compass', '둘러보기', 5], ['box', '보관함', 0], ['user', '나', 0]]
   .map(([i, l, s], k) => `<button class="tab ${on === k ? 'on' : ''}" data-go="${s}">${ic(i, 21)}${l}</button>`).join('')}</nav>`;
 const inputBar = () => `<div class="inp"><button class="plus" aria-label="더하기">${ic('plus')}</button>
@@ -513,6 +546,7 @@ phone.addEventListener('click', e => {
   if (a?.dataset.act === 'menu') phone.classList.add('open');
   if (a?.dataset.act === 'close') phone.classList.remove('open');
   if (a?.dataset.act === 'back') show(1);
+  if (a?.dataset.act === 'look') { buzz(); show(6); }
   if (g) { const n = +g.dataset.go; n ? show(n) : toast('이 탭은 16·17단계에서 만들어요'); }
 });
 
