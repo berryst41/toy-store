@@ -584,7 +584,7 @@ const SCREENS = {
       const check = sb ? sb.auth.getSession().then(r => r.data?.session?.user || null).catch(() => null) : Promise.resolve(null);
       const [u] = await Promise.all([check, sleep(1100)]); if (tok !== token) return;
       user = u;
-      if (user && !DEMO) { sp.classList.add('out'); await sleep(300); if (tok === token) goApp(true); return; }
+      if (user && !DEMO) { sp.classList.add('out'); await sleep(300); if (tok === token) goApp(true, true); return; }
       sp.classList.add('out'); setTimeout(() => sp.remove(), 400);
     }
     setState('wave'); later(() => setState(''), 1800);
