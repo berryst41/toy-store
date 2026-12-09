@@ -504,8 +504,33 @@ const drawer = () => `<div class="scrim" data-act="close"></div><aside class="dr
 
 function frame({ head, foot = '', between = '' }) {
   phone.className = 'phone';
-  phone.innerHTML = statusBar() + head + between + `<div class="body"><div class="main" id="main"></div></div>` + foot + drawer();
-  wireInput(); renderAcct();
+  phone.innerHTML = statusBar() + head + between + `<div class="body"><div class="main" id="main"></div><button class="newmsg" id="newmsg">새 메시지 ↓</button></div>` + foot + drawer();
+  wireInput(); renderAcct(); wireScroll(); idleBot();
+}
+// 위로 올려 보는 중엔 끌어내리지 않고 「새 메시지 ↓」만 보여 줘요
+let awayFromEnd = false, userScrollAt = 0;
+function wireScroll() {
+  const m = main(), nb = $('#newmsg'); awayFromEnd = false;
+  const touch = () => userScrollAt = Date.now();
+  ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach(ev => m.addEventListener(ev, touch, { passive: true }));
+  m.addEventListener('scroll', () => {
+    const gap = m.scrollHeight - m.scrollTop - m.clientHeight;
+    if (gap < 40) { awayFromEnd = false; nb.classList.remove('show'); }
+    else if (Date.now() - userScrollAt < 1200) awayFromEnd = gap > 120;
+  }, { passive: true });
+  nb.onclick = () => { awayFromEnd = false; nb.classList.remove('show'); m.scrollTo({ top: m.scrollHeight, behavior: 'smooth' }); };
+}
+// 딸기가 가만히 있을 때: 가끔 옆을 보거나 갸웃
+function idleBot() {
+  const tick = () => {
+    const el = $('#headBot');
+    if (el && !STATES.some(s => el.classList.contains('is-' + s)) && document.activeElement?.id !== 'msg') {
+      const c = ['look-l', 'look-r', 'nod'][Math.floor(Math.random() * 3)];
+      el.classList.add(c); setTimeout(() => el.classList.remove(c), 1200);
+    }
+    later(tick, 5000 + Math.random() * 5000);
+  };
+  later(tick, 4000);
 }
 function renderAcct() {
   const el = $('#acct'); if (!el) return;
@@ -515,7 +540,11 @@ function renderAcct() {
 }
 const main = () => $('#main');
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1800); }
-function scrollDown() { const m = main(); m.scrollTo({ top: m.scrollHeight, behavior: 'smooth' }); }
+function scrollDown(isNew = true) {
+  const m = main(); if (!m) return;
+  if (awayFromEnd) { if (isNew) $('#newmsg')?.classList.add('show'); return; }
+  m.scrollTo({ top: m.scrollHeight, behavior: 'smooth' });
+}
 
 // 말풍선 넣기
 let lastWho = '';
