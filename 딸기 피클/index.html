@@ -183,6 +183,29 @@ body.demo .phone{max-height:none}
 .tab{border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;color:#a7a1b1;transition:background .2s,color .2s}
 .tab.on{background:var(--pink50);color:var(--berry)}
 
+/* ── 10단계 브리핑 카드 ── */
+.brief{transition:opacity .2s}
+.brief.reload{opacity:.45;pointer-events:none}
+.bf-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.bf-h b{font-size:16px;display:block}.bf-h small{color:var(--gray);font-size:12px}
+.ring{flex:none;width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--berry) var(--p),var(--pink) 0);display:grid;place-items:center}
+.ring span{width:34px;height:34px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:11.5px;font-weight:800;color:var(--berry)}
+.bf-wx{font-size:13.5px;background:var(--pink50);border-radius:12px;padding:7px 10px;margin:4px 0 6px;line-height:1.45}
+.bf-wx b{color:var(--berry);white-space:nowrap}
+.bf-sum{font-size:14.5px;line-height:1.5;margin:6px 0 8px;font-weight:600}
+.sec-t small{color:var(--gray);font-weight:600;font-size:11.5px;margin-left:4px}
+.li .tx{flex:1;min-width:0}
+.li .from{flex:none;max-width:38%;color:var(--gray);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li.past{opacity:.45}
+.li.td .ck{flex:none;width:21px;height:21px;border-radius:7px;border:2px solid var(--cheek);display:grid;place-items:center;color:transparent;transition:background .2s,border-color .2s,transform .25s var(--spring)}
+.li.td .ck .ic{width:13px;height:13px}
+.li.td.done .ck{background:var(--leaf2);border-color:var(--leaf2);color:#fff;animation:okPop .4s var(--spring)}
+.li.td.done .tx{text-decoration:line-through;color:var(--gray)}
+.mps{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 6px}
+.mp{font-size:12px;font-weight:700;background:var(--pink50);color:var(--berry);padding:3px 8px;border-radius:999px}
+.bf-act{display:flex;gap:6px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+.bf-act .chip{padding:6px 11px;font-size:13px}
+
 /* ── 9단계 대화 화면 기본 ── */
 .bubble{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .2s var(--spring)}
 .bubble.held{transform:scale(1.04)}
@@ -352,7 +375,7 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.4.0</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.5.0</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -725,6 +748,244 @@ phone.addEventListener('click', e => {
 const today = new Date();
 const md = (d = today) => `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
 const plus = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
+
+// ───────── 10단계 아침 브리핑 — AI 비서 자료를 읽어 딸기식 카드로 ─────────
+// AI 비서보다 좋아진 점: 카드에서 바로 체크(AI 비서에도 체크돼요) · 지금/다음 일정 · 오늘 진행 동그라미
+//   · 어제 브리핑 뒤 ✨새로 생긴 것 · 딸기가 먼저 제안 · 줄을 누르면 그 일로 대화 · 🔊 들려주기 · 날씨·우산
+const p2 = n => String(n).padStart(2, '0');
+const ymd = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const addD = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+const dDiff = s => Math.round((new Date(s + 'T00:00:00') - new Date(ymd() + 'T00:00:00')) / 864e5);
+const hm2m = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+const nowM = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const leftTxt = m => m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}`;
+const dueTxt = s => { const d = dDiff(s); return d < 0 ? `${-d}일 지남` : d === 0 ? '오늘' : d === 1 ? '내일' : `D-${d}`; };
+const onDay = (x, t) => x.date === t || (!!x.date && !!x.endDate && x.date <= t && t <= x.endDate);
+const WXT = c => c === 0 ? '☀️ 맑음' : c <= 2 ? '🌤️ 구름 조금' : c === 3 ? '☁️ 흐림' : c <= 48 ? '🌫️ 안개' : c <= 57 ? '🌦️ 이슬비' : c <= 67 ? '🌧️ 비' : c <= 77 ? '🌨️ 눈' : c <= 82 ? '🌧️ 소나기' : c <= 86 ? '🌨️ 눈' : '⛈️ 뇌우';
+const MAILCAT = { reply: '✍️ 답장', todo: '✅ 할 일', event: '📅 일정', info: '📄 알림', ad: '🗞️ 광고' };
+
+// 로그인 안 했을 때·자동 재생 때 보여 줄 예시
+function SAMPLE() {
+  const t = ymd();
+  return { real: false, wx: { code: 61, now: 3, hi: 7, lo: -2, pop: 60 },
+    events: [{ key: 'e1', title: '동학년 협의회', time: '10:40', end: '11:30', label: '학교', loc: '3층 협의실' }, { key: 'e2', title: '학부모 상담', time: '15:00', end: '15:30', label: '학교' }],
+    todos: [{ key: 't3', src: 'todo', title: '방과후 신청서 걷기', due: addD(t, -1) }, { key: 't2', src: 'cool', title: '생기부 행동특성 점검', due: t, from: '교무부' },
+      { key: 't1', src: 'todo', title: '체험학습 보고서', due: addD(t, 2) }, { key: 't4', src: 'todo', title: '교실 화분 물 주기', due: t, done: true }],
+    mail: { cnt: { reply: 2, todo: 1, info: 5, ad: 9 }, reply: [{ s: '겨울방학 방과후 신청 안내', f: '교무실' }, { s: '상담 시간 바꿀 수 있을까요', f: '학부모' }], todo: [{ s: '안전교육 이수 확인', f: '교육청', due: addD(t, 3) }] },
+    unread: 12, isSample: true };
+}
+// AI 비서 서버에서 읽기 (모두 읽기만, 체크·미루기 할 때만 써요)
+async function loadBrief() {
+  if (!sb || !user) return SAMPLE();
+  const t = ymd(), B = { real: true, events: [], todos: [], mail: null, wx: null, errors: [] };
+  const [it, co, pf, ph] = await Promise.allSettled([
+    sb.from('ai_items').select('id,kind,data').in('kind', ['event', 'todo']).eq('deleted', false),
+    sb.from('ai_cool').select('id,kind,text,due,time,sender,done').eq('gone', false),
+    sb.from('ai_profile').select('mail,weather:settings->weather').maybeSingle(),
+    sb.from('ai_phone_cal').select('calendars,events'),
+  ]);
+  const got = (r, what) => { if (r.status === 'fulfilled' && !r.value.error) return r.value.data; B.errors.push(what); return null; };
+  for (const r of got(it, 'AI 비서 일정·할 일') || []) {
+    const x = r.data || {};
+    if (r.kind === 'event' && onDay(x, t)) B.events.push({ key: 'i' + r.id, title: x.title, time: x.time || '', end: x.end || '', label: 'AI 비서', loc: x.loc || '' });
+    if (r.kind === 'todo' && x.kind !== 'remember' && x.title && (!x.done || x.doneAt === t))
+      B.todos.push({ key: 'i' + r.id, id: r.id, src: 'todo', title: x.title, due: x.due || '', done: !!x.done, raw: x });
+  }
+  for (const c of got(co, '쿨메신저') || []) {
+    if (c.kind === 'todo' && c.due && !c.done) B.todos.push({ key: 'c' + c.id, id: c.id, src: 'cool', title: c.text, due: c.due, from: c.sender || '', done: false });
+    else if (c.kind === 'note' && c.due === t) B.events.push({ key: 'c' + c.id, title: c.text, time: c.time || '', label: '쿨메신저' });
+  }
+  const pd = got(pf, '메일 요약'); B.mail = pd?.mail || null;
+  for (const row of got(ph, '폰 캘린더') || []) {
+    const cals = new Map((row.calendars || []).map(c => [String(c.id), c]));
+    for (const e of row.events || []) {
+      const c = cals.get(String(e.cal)) || {}; if (c.visible === false) continue;
+      if (onDay({ date: e.date, endDate: e.end_date }, t)) B.events.push({ key: 'p' + e.id, title: e.title, time: e.all_day ? '' : e.time || '', end: e.end || '', label: c.name || '폰 캘린더', loc: e.loc || '' });
+    }
+  }
+  if (pd?.weather?.lat) B.wx = await getWx(pd.weather).catch(() => null);
+  tidyBrief(B); return B;
+}
+// 날씨: Open-Meteo (무료·키 없음). 지역은 AI 비서 ⚙️에서 정한 곳
+async function getWx(L) {
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1`;
+  const j = await (await fetch(u)).json();
+  return { name: L.name || '', code: j.daily.weather_code[0], now: Math.round(j.current.temperature_2m), hi: Math.round(j.daily.temperature_2m_max[0]), lo: Math.round(j.daily.temperature_2m_min[0]), pop: j.daily.precipitation_probability_max?.[0] ?? null };
+}
+// 구글 캘린더·지메일 (AI 비서의 구글 연결을 그대로 써요). 늦게 와도 카드를 다시 그려요
+async function addGoogle(B) {
+  try {
+    const call = sb.functions.invoke('ai-google', { body: { action: 'context', from: addD(ymd(), -1), to: addD(ymd(), 1), max: 10 } });
+    const { data, error } = await Promise.race([call, sleep(15000).then(() => ({ error: 'timeout' }))]);
+    if (error || data?.error || !data?.accounts?.length) return false;
+    const t = ymd();
+    for (const e of data.events || []) if (onDay(e, t)) B.events.push({ key: 'g' + e.id, title: e.title, time: e.time || '', end: e.end || '', label: e.label || '구글', loc: e.loc || '' });
+    B.unread = (data.mails || []).filter(m => m.unread).length; B.google = true;
+    tidyBrief(B); return true;
+  } catch (e) { return false; }
+}
+function tidyBrief(B) {
+  const seen = new Set();
+  B.events = B.events.filter(e => { const k = (e.time || '') + '|' + String(e.title || '').trim(); if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => (hm2m(a.time) ?? -1) - (hm2m(b.time) ?? -1));
+  B.todos.sort((a, b) => (a.done - b.done) || ((a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : 0));
+}
+// 브리핑을 날짜별로 이 기기에 보관 (16단계 보관함에서 써요) + 어제와 비교해 ✨새로 생긴 것
+const BKEY = 'ddalgi.briefs';
+const briefStore = () => { try { return JSON.parse(localStorage.getItem(BKEY) || '{}'); } catch (e) { return {}; } };
+function markNew(B) {
+  const st = briefStore(), prev = Object.keys(st).filter(d => d < ymd()).sort().pop(), old = prev ? new Set(st[prev].keys) : null;
+  if (B.isSample) { B.todos[2].isNew = true; return; }
+  [...B.events, ...B.todos].forEach(x => x.isNew = !!old && !old.has(x.key));
+}
+function saveBrief(B) {
+  if (!B.real) return;
+  const st = briefStore();
+  st[ymd()] = { keys: [...B.events, ...B.todos].map(x => x.key), sum: briefSum(B), events: B.events.map(e => [e.time, e.title]), todos: B.todos.map(x => [x.title, x.due, !!x.done]), at: Date.now() };
+  Object.keys(st).sort().slice(0, -30).forEach(k => delete st[k]); // 30일치만
+  try { localStorage.setItem(BKEY, JSON.stringify(st)); } catch (e) {}
+}
+const openTodos = B => B.todos.filter(x => !x.done);
+const nextEvent = B => B.events.find(e => (hm2m(e.time) ?? -1) > nowM());
+function briefSum(B) {
+  const op = openTodos(B), urgent = op.filter(x => x.due && dDiff(x.due) <= 0).length, rep = B.mail?.cnt?.reply || 0;
+  if (!B.events.length && !op.length && !rep) return '오늘은 챙길 게 없어요. 여유로운 하루예요 🍓';
+  const parts = [B.events.length ? `일정 ${B.events.length}개` : '', op.length ? `할 일 ${op.length}개${urgent ? `(오늘까지 ${urgent}개)` : ''}` : '', rep ? `답장할 메일 ${rep}통` : ''].filter(Boolean);
+  return `오늘은 ${parts.join(', ')}이 있어요.`;
+}
+function briefInner(B) {
+  B.lines = []; const L = x => B.lines.push(x) - 1;
+  const now = nowM(), op = openTodos(B), doneN = B.todos.length - op.length, pct = B.todos.length ? Math.round(doneN / B.todos.length * 100) : 0;
+  const nx = nextEvent(B);
+  const evs = B.events.map(e => {
+    const s = hm2m(e.time), en = hm2m(e.end) ?? (s != null ? s + 60 : null);
+    let tag = '', cls = '';
+    if (s == null) tag = '<span class="tag">하루 종일</span>';
+    else if (en <= now) cls = 'past';
+    else if (s <= now) tag = '<span class="tag red">지금</span>';
+    else if (e === nx) tag = `<span class="tag">다음 · ${leftTxt(s - now)} 뒤</span>`;
+    return `<div class="li ${cls}" data-bl="${L({ type: 'event', x: e })}"><span class="t">${esc(e.time || '종일')}</span><span class="tx">${esc(e.title)}${e.isNew ? ' ✨' : ''}</span>${tag}</div>`;
+  }).join('');
+  const dTag = x => !x.due ? '' : `<span class="tag ${dDiff(x.due) <= 0 ? 'red' : ''}">${dueTxt(x.due)}</span>`;
+  const MAX = 6;
+  const tds = B.todos.slice(0, MAX).map(x => { const i = L({ type: 'todo', x });
+    return `<div class="li td ${x.done ? 'done' : ''}" data-bl="${i}"><button class="ck" data-ck="${i}" aria-label="${x.done ? '다시 할 일로' : '끝냄'}">${ic('check', 13, 3.4)}</button><span class="tx">${x.src === 'cool' ? '📨 ' : ''}${esc(x.title)}${x.isNew ? ' ✨' : ''}</span>${x.done ? '' : dTag(x)}</div>`; }).join('')
+    + (B.todos.length > MAX ? `<div class="muted" style="padding:3px 0">그 밖에 ${B.todos.length - MAX}개 더 있어요</div>` : '');
+  const M = B.mail, cnt = M?.cnt || {};
+  const pills = Object.keys(MAILCAT).filter(k => cnt[k]).map(k => `<span class="mp">${MAILCAT[k]} ${cnt[k]}</span>`).join('');
+  const mails = [...(M?.reply || []).slice(0, 3).map(m => ({ ...m, k: 'reply' })), ...(M?.todo || []).slice(0, 2).map(m => ({ ...m, k: 'todo' }))]
+    .map(m => `<div class="li" data-bl="${L({ type: 'mail', x: m })}"><span class="tx">${m.k === 'reply' ? '✍️' : '✅'} ${esc(m.s)}</span>${m.due ? dTag(m) : `<span class="from">${esc(m.f)}</span>`}</div>`).join('');
+  const mailSec = (M || B.unread) ? `<div class="sec"><div class="sec-t">✉️ 메일${B.unread ? ` <small>안 읽은 ${B.unread}통</small>` : ''}</div>${pills ? `<div class="mps">${pills}</div>` : ''}${mails}${M?.at ? `<div class="muted" style="padding-top:3px">AI 비서가 ${agoTxt(M.at)} 나눠 둔 거예요</div>` : ''}</div>` : '';
+  const W = B.wx;
+  const wx = W ? `<div class="bf-wx">${WXT(W.code)}${W.name ? ` · ${esc(W.name)}` : ''} · 지금 ${W.now}° (${W.lo}°~${W.hi}°)${W.pop != null ? ` · 비 ${W.pop}%` : ''}${W.pop >= 50 ? ' <b>☂️ 우산 챙겨요</b>' : W.lo <= -5 ? ' <b>🧣 많이 추워요</b>' : ''}</div>` : '';
+  const warn = B.errors?.length ? `<div class="muted" style="color:var(--berry)">⚠️ ${esc(B.errors.join(', '))}을(를) 못 읽었어요</div>` : '';
+  const t = new Date();
+  return `<div class="bf-h"><div><b>${md()}</b><small>딸기 브리핑${B.isSample ? ' · 예시' : ''} · ${p2(t.getHours())}:${p2(t.getMinutes())} 기준${B.google ? ' · 구글 포함' : ''}</small></div>
+      ${B.todos.length ? `<div class="ring" style="--p:${pct}%" title="오늘 할 일 ${doneN}/${B.todos.length}"><span>${doneN}/${B.todos.length}</span></div>` : ''}</div>
+    ${wx}<div class="bf-sum">${briefSum(B)}</div>${warn}
+    <div class="sec"><div class="sec-t">📅 오늘 일정</div>${evs || '<div class="muted">오늘 일정이 없어요</div>'}</div>
+    <div class="sec"><div class="sec-t">✅ 남은 일 <small>눌러서 체크${B.real ? ' · AI 비서에도 체크돼요' : ''}</small></div>${tds || '<div class="muted">남은 일이 없어요 🎉</div>'}</div>
+    ${mailSec}
+    <div class="bf-act"><button class="chip press" data-bf="say">🔊 들려줘</button><button class="chip press" data-bf="re">🔄 새로 보기</button></div>`;
+}
+const agoTxt = iso => { const m = Math.round((Date.now() - new Date(iso)) / 6e4); return m < 60 ? `${Math.max(1, m)}분 전에` : m < 1440 ? `${Math.round(m / 60)}시간 전에` : `${Math.round(m / 1440)}일 전에`; };
+// 소리로 들려줄 글 (10:40 → 10시 40분)
+const sayTime = t => { const m = hm2m(t); return m == null ? '' : `${Math.floor(m / 60)}시${m % 60 ? ' ' + m % 60 + '분' : ''}`; };
+function briefSpeech(B) {
+  const W = B.wx, nx = nextEvent(B), op = openTodos(B);
+  return [`${md()} 딸기 브리핑이에요.`, W ? `날씨는 ${WXT(W.code).replace(/^\S+\s/, '')}, 최고 ${W.hi}도, 최저 ${W.lo}도예요.${W.pop >= 50 ? ' 우산을 챙기세요.' : ''}` : '',
+    briefSum(B).replace(/[🍓🎉]/g, ''), nx ? `다음 일정은 ${sayTime(nx.time)}, ${nx.title}이에요.` : '',
+    op.length ? `먼저 할 일은 ${op.slice(0, 2).map(x => x.title).join(', 그리고 ')}이에요.` : ''].filter(Boolean).join(' ');
+}
+// 카드 누르기: 체크 · 줄 → 대화 · 들려줘 · 새로 보기
+function wireBrief(card, B) {
+  const redraw = () => { card.innerHTML = briefInner(B); };
+  card.onclick = async e => {
+    const ck = e.target.closest('[data-ck]'), bl = e.target.closest('[data-bl]'), bf = e.target.closest('[data-bf]');
+    if (ck) { e.stopPropagation(); await toggleTodo(B, B.lines[+ck.dataset.ck].x, redraw); return; }
+    if (bf?.dataset.bf === 'say') { buzz(); if (!sayAloud(briefSpeech(B))) toast('이 브라우저는 읽어 주기가 없어요'); return; }
+    if (bf?.dataset.bf === 're') {
+      buzz(); card.classList.add('reload'); const tok = token;
+      const nb = B.isSample ? SAMPLE() : await loadBrief(); if (tok !== token) return;
+      Object.keys(B).forEach(k => delete B[k]); Object.assign(B, nb); markNew(B); redraw(); saveBrief(B); card.classList.remove('reload');
+      if (B.real) addGoogle(B).then(g => { if (g && tok === token) { markNew(B); redraw(); saveBrief(B); } });
+      toast('지금 기준으로 다시 모았어요'); return;
+    }
+    if (bl) talkAbout(B, B.lines[+bl.dataset.bl], redraw);
+  };
+}
+// 할 일 체크 → AI 비서(ai_items) / 쿨메신저(ai_cool)에도 그대로
+async function toggleTodo(B, x, redraw) {
+  const was = !!x.done; x.done = !was; redraw();
+  if (x.done) { setState('happy'); buzz([10, 40, 10]); later(() => setState(''), 1200); } else buzz();
+  if (!B.real) { toast(x.done ? '끝! 🎉 (둘러보기라 저장은 안 해요)' : '다시 할 일로 돌렸어요'); return true; }
+  let error = null;
+  try {
+    if (x.src === 'todo') { const data = { ...x.raw, done: x.done, doneAt: x.done ? ymd() : '' }; ({ error } = await sb.from('ai_items').upsert({ id: x.id, kind: 'todo', data, deleted: false, user_id: user.id })); if (!error) x.raw = data; }
+    else ({ error } = await sb.from('ai_cool').update({ done: x.done, done_src: 'app' }).eq('id', x.id));
+  } catch (e) { error = e; }
+  if (error) { x.done = was; redraw(); toast('⚠️ 저장하지 못했어요. 인터넷을 확인해 주세요'); return false; }
+  saveBrief(B); toast(x.done ? (x.src === 'cool' ? '끝! 쿨메신저 비서에도 체크했어요 ✔️' : '끝! AI 비서에도 체크했어요 ✔️') : '다시 할 일로 돌렸어요'); return true;
+}
+// 마감 미루기 (내일로)
+async function postpone(B, list, redraw) {
+  const to = addD(ymd(), 1); let fail = 0;
+  for (const x of list) {
+    if (!B.real) { x.due = to; continue; }
+    let error = null;
+    try {
+      if (x.src === 'todo') { const data = { ...x.raw, due: to }; ({ error } = await sb.from('ai_items').upsert({ id: x.id, kind: 'todo', data, deleted: false, user_id: user.id })); if (!error) x.raw = data; }
+      else ({ error } = await sb.from('ai_cool').update({ due: to }).eq('id', x.id));
+    } catch (e) { error = e; }
+    if (error) fail++; else x.due = to;
+  }
+  tidyBrief(B); redraw(); saveBrief(B); return fail;
+}
+// 버튼이 달린 칩 (누르면 내 말로 남기고 할 일을 해요)
+function actChips(list) {
+  const c = addEl(`<div class="chips pop">${list.map(([t], i) => `<button class="chip" data-i="${i}">${t}</button>`).join('')}</div>`);
+  c.onclick = async e => {
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    const tok = token, fn = list[+b.dataset.i][1]; c.remove(); add('me', esc(b.textContent));
+    if (fn) await fn(tok); else await botSays(tok, '알겠어요 🍓', { think: 400 });
+  };
+}
+// 딸기가 먼저 제안 (피클처럼 "해 드릴까요?")
+async function suggest(tok, B) {
+  const redraw = () => { const c = $('#briefCard'); if (c) c.innerHTML = briefInner(B); };
+  const op = openTodos(B), over = op.filter(x => x.due && dDiff(x.due) < 0), rep = B.mail?.reply || [], nx = nextEvent(B);
+  if (over.length) {
+    if (!await botSays(tok, `마감이 지난 할 일이 ${over.length}개 있어요. 내일로 미뤄 둘까요?`)) return;
+    actChips([['📆 내일로 미뤄 줘', async t => { const f = await postpone(B, over, redraw); await botSays(t, f ? `⚠️ ${f}개는 못 미뤘어요` : `내일로 미뤘어요 ✔️${B.real ? ' AI 비서에도 바뀌었어요.' : ''}`); }], ['괜찮아', null]]);
+  } else if (rep.length) {
+    if (!await botSays(tok, `답장할 메일이 ${B.mail.cnt?.reply || rep.length}통 있어요. 같이 볼까요?`)) return;
+    actChips([['응, 보여 줘', async t => { await botSays(t, rep.map(m => `✍️ <b>${esc(m.s)}</b><br><span class="muted">${esc(m.f)}${m.due ? ' · ' + dueTxt(m.due) + '까지' : ''}</span>`).join('<br>') + '<br>답장은 AI 비서 메일 탭에서 쓸 수 있어요.'); actChips([['📬 AI 비서 메일 열기', async () => { window.open('../ai/', '_blank'); }]]); }], ['나중에', null]]);
+  } else if (op.length) {
+    await botSays(tok, `오늘은 「${esc(op[0].title)}」부터 하면 좋겠어요. 끝나면 카드에서 체크해 주세요 ✔️`);
+  } else if (nx) {
+    await botSays(tok, `다음 일정은 ${esc(nx.time)} 「${esc(nx.title)}」이에요. ${leftTxt(hm2m(nx.time) - nowM())} 남았어요.`);
+  } else await botSays(tok, '오늘 할 일을 다 끝냈어요! 수고했어요 🎉', { state: 'happy' });
+}
+// 카드 줄을 누르면 그 일로 대화가 이어져요
+async function talkAbout(B, it, redraw) {
+  const tok = token, x = it.x; buzz();
+  if (it.type === 'event') {
+    add('me', `「${esc(x.title)}」 일정 알려 줘`);
+    const s = hm2m(x.time), left = s != null && s > nowM() ? `<br>⏰ ${leftTxt(s - nowM())} 뒤에 시작해요` : '';
+    await botSays(tok, `📅 <b>${esc(x.title)}</b><br>${x.time ? esc(x.time) + (x.end ? '~' + esc(x.end) : '') : '하루 종일'}${x.loc ? ' · 📍 ' + esc(x.loc) : ''}<br><span class="muted">${esc(x.label)} 캘린더</span>${left}`);
+  } else if (it.type === 'todo') {
+    add('me', `「${esc(x.title)}」 어떻게 돼?`);
+    const where = x.src === 'cool' ? `📨 쿨메신저${x.from ? ' · ' + esc(x.from) : ''}` : '✅ AI 비서 할 일';
+    if (!await botSays(tok, `<b>${esc(x.title)}</b><br>${x.due ? `마감 ${esc(x.due.slice(5).replace('-', '/'))} (${dueTxt(x.due)})` : '마감 없음'}${x.done ? ' · 끝냈어요 ✔️' : ''}<br><span class="muted">${where}</span>`)) return;
+    actChips(x.done ? [['↩️ 다시 할 일로', async t => { await toggleTodo(B, x, redraw); }]]
+      : [['✔️ 끝냈어요', async t => { if (await toggleTodo(B, x, redraw)) await botSays(t, '수고했어요! 🎉', { state: 'happy', think: 400 }); }],
+         ['📆 내일로 미루기', async t => { const f = await postpone(B, [x], redraw); await botSays(t, f ? '⚠️ 미루지 못했어요' : '내일로 미뤘어요 ✔️', { think: 400 }); }]]);
+  } else if (it.type === 'mail') {
+    add('me', `「${esc(x.s)}」 메일 알려 줘`);
+    if (!await botSays(tok, `✉️ <b>${esc(x.s)}</b><br>보낸 사람: ${esc(x.f || '?')}${x.due ? `<br>⏰ ${dueTxt(x.due)}까지` : ''}<br><span class="muted">${x.k === 'reply' ? '답장이 필요한 메일' : '할 일이 들어 있는 메일'}이에요. 본문은 AI 비서 메일 탭에서 볼 수 있어요.</span>`)) return;
+    actChips([['📬 AI 비서 메일 열기', async () => { window.open('../ai/', '_blank'); }]]);
+  }
+}
 
 // ───────── 4단계 화면 6개 ─────────
 const SCREENS = {
