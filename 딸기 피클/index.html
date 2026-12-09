@@ -376,7 +376,7 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.5.2</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.5.3</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -853,7 +853,8 @@ function briefSum(B) {
   const op = openTodos(B), urgent = op.filter(x => x.due && dDiff(x.due) <= 0).length, rep = B.mail?.cnt?.reply || 0;
   if (!B.events.length && !op.length && !rep) return '오늘은 챙길 게 없어요. 여유로운 하루예요 🍓';
   const parts = [B.events.length ? `일정 ${B.events.length}개` : '', op.length ? `할 일 ${op.length}개${urgent ? `(오늘까지 ${urgent}개)` : ''}` : '', rep ? `답장할 메일 ${rep}통` : ''].filter(Boolean);
-  return `오늘은 ${parts.join(', ')}가 있어요.`;
+  const w = parts.join(', '), h = w.replace(/[^가-힣]/g, ''), c = h.charCodeAt(h.length - 1) - 0xAC00;
+  return `오늘은 ${w}${c % 28 ? '이' : '가'} 있어요.`; // 받침 있으면 이, 없으면 가
 }
 function briefInner(B) {
   B.lines = []; const L = x => B.lines.push(x) - 1;
