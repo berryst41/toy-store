@@ -201,19 +201,19 @@ body.demo .phone{max-height:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ── 5단계 딸기 로봇 움직임 ── */
-.bot{display:block;overflow:visible}
-.bot .b-all{transform-box:view-box;transform-origin:256px 430px;animation:breathe 3.2s ease-in-out infinite}
+.rb{display:block;overflow:visible}
+.rb .b-all{transform-box:view-box;transform-origin:256px 430px;animation:breathe 3.2s ease-in-out infinite}
 @keyframes breathe{50%{transform:scale(1.03,1.02)}}
-.bot .b-eyes{transition:transform .3s}
-.bot .b-open{transform-box:fill-box;transform-origin:center;animation:blink 3.8s infinite}
+.rb .b-eyes{transition:transform .3s}
+.rb .b-open{transform-box:fill-box;transform-origin:center;animation:blink 3.8s infinite}
 @keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
-.bot .b-happy,.bot .b-talk{display:none}
-.bot .b-leaf{transform-box:view-box;transform-origin:256px 165px;animation:sway 4.2s ease-in-out infinite}
+.rb .b-happy,.rb .b-talk{display:none}
+.rb .b-leaf{transform-box:view-box;transform-origin:256px 165px;animation:sway 4.2s ease-in-out infinite}
 @keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
-.bot .b-ball{animation:glow 5s infinite}
+.rb .b-ball{animation:glow 5s infinite}
 @keyframes glow{0%,85%,100%{fill:#ffd43b}90%{fill:#fff7c2}}
-.bot .b-arm-l{transform-box:view-box;transform-origin:120px 300px}
-.bot .b-arm-r{transform-box:view-box;transform-origin:392px 300px}
+.rb .b-arm-l{transform-box:view-box;transform-origin:120px 300px}
+.rb .b-arm-r{transform-box:view-box;transform-origin:392px 300px}
 /* 생각 중: 갸웃 + 안테나 깜빡 + 위를 봄 */
 .is-think .b-all{animation:tilt 1.4s ease-in-out infinite}
 @keyframes tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(-9deg)}}
@@ -289,7 +289,7 @@ const WHITE = { c1: '#ffffff', c2: '#ffe1e8', seed: '#ff8fa3' }; // 친구의 �
 function bot({ size = 44, id = '', color = BERRY } = {}) {
   const g = 'g' + (++RID);
   const d = (Math.random() * 3).toFixed(2); // 딸기마다 깜빡이는 때를 다르게
-  return `<svg class="bot" ${id ? `id="${id}"` : ''} viewBox="60 66 392 376" width="${size}" height="${size}" aria-hidden="true">
+  return `<svg class="rb" ${id ? `id="${id}"` : ''} viewBox="60 66 392 376" width="${size}" height="${size}" aria-hidden="true">
   <defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color.c1}"/><stop offset="1" stop-color="${color.c2}"/></linearGradient></defs>
   <g class="b-all">
     <g><line x1="256" y1="96" x2="256" y2="132" stroke="#5b4fd6" stroke-width="10" stroke-linecap="round"/>
@@ -547,7 +547,7 @@ const SCREENS = {
     await sleep(1200); if (tok !== token) return;
     addEl(`<div class="sys pop">✓ 지은님이 1번 한식당 소담을 골랐어요</div>`);
     await say('l', '예약했어요! 두 분 캘린더에 넣어 둘게요 📅', 900);
-    main().querySelectorAll('.row.bot .bot').forEach(b => setState('happy', b));
+    main().querySelectorAll('.row.bot .rb').forEach(b => setState('happy', b));
     await sleep(1800);
   } },
 
