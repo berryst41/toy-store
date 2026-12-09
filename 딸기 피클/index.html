@@ -398,7 +398,7 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.6.0</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.7.0</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -1020,8 +1020,6 @@ async function talkAbout(B, it, redraw) {
 const SHOPS = {
   coupang: { name: '쿠팡', days: 1, find: q => `https://www.coupang.com/np/search?q=${encodeURIComponent(q)}`, track: 'https://mc.coupang.com/ssr/desktop/order/list' },
   naver: { name: '네이버 쇼핑', days: 2, find: q => `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(q)}`, track: 'https://pay.naver.com/pc/history' },
-  gmarket: { name: 'G마켓', days: 2, find: q => `https://www.gmarket.co.kr/n/search?keyword=${encodeURIComponent(q)}`, track: 'https://myg.gmarket.co.kr/' },
-  st11: { name: '11번가', days: 2, find: q => `https://search.11st.co.kr/Search.tmall?kwd=${encodeURIComponent(q)}`, track: 'https://buy.11st.co.kr/my11st/order/OrderList.tmall' },
 };
 // 물건 이름 → 그림(상품 사진 대신, 무료라서)
 const EMO = [[/색연필|연필|샤프|볼펜|펜$|네임펜/, '✏️'], [/공책|노트|수첩|스케치북|종합장/, '📒'], [/크레파스|크레용|사인펜|물감|마커|파스넷/, '🖍️'], [/풀|본드/, '🧴'], [/테이프/, '🩹'],
@@ -1177,7 +1175,7 @@ async function shopFlow(tok, L) {
   const order = { id: 'o' + Date.now().toString(36), at: new Date().toISOString(), shop: ship.shop, items: items.map(x => ({ n: x.n, p: x.p })), total: total(), unknown: unknown(), arrive: ymd(when), addr: ship.addr, msg: ship.msg, status: 'ordered', todo: '' };
   if (user && !DEMO) {
     const id = 't' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 6);
-    const data = { id, title: `📦 ${S.name} 주문 도착 확인 (${items[0].n}${items.length > 1 ? ` 외 ${items.length - 1}개` : ''})`, due: order.arrive, made: ymd(), done: false, shopOrder: order.id };
+    const data = { id, title: `📦 ${S.name} 주문 도착 확인 (${items[0].n}${items.length > 1 ? ` 외 ${items.length - 1}개` : ''})`, due: order.arrive, made: ymd(), done: false, shopOrder: order.id, shop: ship.shop, items: items.map(x => x.n), orderedAt: order.at };
     try { const { error } = await sb.from('ai_items').upsert({ id, kind: 'todo', data, deleted: false, user_id: user.id }); if (!error) order.todo = id; } catch (e) {}
   }
   const orders = store('ddalgi.orders', []); orders.unshift(order); keep('ddalgi.orders', orders.slice(0, 100));
@@ -1199,6 +1197,67 @@ async function shopFlow(tok, L) {
   };
   await sleep(700); if (tok !== token) return;
   await botSays(tok, `주문 기록했어요! ${when.getMonth() + 1}월 ${when.getDate()}일쯤 ${ship.addr ? esc(ship.addr) + josa(ship.addr, '으로', '로') + ' ' : ''}와요 📦${order.todo ? '<br><span class="muted">AI 비서 할 일에 「도착 확인」도 넣었어요.</span>' : ''}`, { state: 'happy', think: 600 });
+}
+
+// 📦 도착 확인 저절로 체크 (v0.7.0)
+// 어디서 찾나: ① 캘린더 다리 앱이 보낸 폰 알림(문자·알림톡·쿠팡/네이버 팝업, ai_items kind=delivery)
+//             ② AI 비서에 연결한 지메일에서 "배송 완료" 메일 (ai-google mail_search, 읽기만)
+// 맞추기: 쇼핑몰 이름이나 산 물건 이름이 들어 있으면 그 주문. 아무것도 안 맞아도 열린 주문이 하나뿐이면 그 주문.
+const DELIV_RE = /배송\s*(이\s*)?완료|배달\s*(이\s*)?완료|도착\s*완료|(문\s*앞|문앞|현관|경비실|택배함|무인함)에\s*(두었|놓았|보관|배송)|배송을\s*완료|배달을\s*완료/;
+const SHOP_RE = { coupang: /쿠팡|coupang|로켓배송/i, naver: /네이버|naver|스마트스토어/i };
+const DELIV_MAIL_Q = 'newer_than:14d (배송완료 OR "배송 완료" OR 배달완료 OR "배달 완료" OR "배송이 완료" OR "배달이 완료")';
+let delivChecked = 0;
+async function checkDeliveries() {
+  if (DEMO || !sb || !user || Date.now() - delivChecked < 5 * 60e3) return [];
+  delivChecked = Date.now();
+  const { data: rows, error } = await sb.from('ai_items').select('id,kind,data').in('kind', ['todo', 'delivery']).eq('deleted', false);
+  if (error || !rows) return [];
+  const open = rows.filter(r => r.kind === 'todo' && r.data?.shopOrder && !r.data.done);
+  if (!open.length) return [];
+  const since = open.map(r => r.data.orderedAt || r.data.made + 'T00:00:00').sort()[0];
+  const notes = rows.filter(r => r.kind === 'delivery' && !r.data?.used && (r.data?.at || '') >= since)
+    .map(r => ({ id: r.id, at: r.data.at, from: `📱 ${r.data.app || '폰 알림'}`, text: `${r.data.app || ''} ${r.data.pkg || ''} ${r.data.title || ''} ${r.data.text || ''}` }));
+  try { // 지메일 (연결 안 돼 있으면 그냥 건너뛰어요)
+    const call = sb.functions.invoke('ai-google', { body: { action: 'mail_search', q: DELIV_MAIL_Q, max: 10 } });
+    const { data } = await Promise.race([call, sleep(12000).then(() => ({}))]);
+    for (const m of data?.mails || []) if (m.date >= since && DELIV_RE.test(`${m.subject} ${m.snippet}`)) notes.push({ id: 'mail:' + m.id, at: m.date, from: `✉️ 메일 (${(m.from || '').replace(/<.*>/, '').replace(/"/g, '').trim() || '보낸 사람 모름'})`, text: `${m.from} ${m.subject} ${m.snippet}` });
+  } catch (e) {}
+  const usedMail = store('ddalgi.delivMail', []);
+  const found = [];
+  for (const n of notes.sort((a, b) => a.at.localeCompare(b.at))) {
+    if (usedMail.includes(n.id) || !DELIV_RE.test(n.text)) continue;
+    const left = open.filter(r => !found.some(f => f.todo.id === r.id) && n.at >= (r.data.orderedAt || r.data.made + 'T00:00:00'));
+    const hit = left.find(r => (r.data.items || []).some(it => n.text.includes(it.replace(/\s*\d+\s*\S*$/, ''))))
+      || left.find(r => SHOP_RE[r.data.shop]?.test(n.text))
+      || (left.length === 1 && !Object.entries(SHOP_RE).some(([k, re]) => k !== left[0].data.shop && re.test(n.text)) ? left[0] : null);
+    if (hit) found.push({ todo: hit, note: n });
+  }
+  // 찾은 것: 할 일 체크 + 그 알림은 다시 안 쓰게 표시
+  const ok = [];
+  for (const f of found) {
+    const data = { ...f.todo.data, done: true, doneAt: ymd(), doneBy: 'ddalgi-delivery', delivNote: f.note.from };
+    const { error: e1 } = await sb.from('ai_items').upsert({ id: f.todo.id, kind: 'todo', data, deleted: false, user_id: user.id });
+    if (e1) continue;
+    f.todo.data = data; ok.push(f);
+    if (f.note.id.startsWith('mail:')) usedMail.push(f.note.id);
+    else { const r = rows.find(x => x.id === f.note.id); await sb.from('ai_items').update({ data: { ...r.data, used: f.todo.id } }).eq('id', f.note.id); }
+    const os = store('ddalgi.orders', []), o = os.find(y => y.id === data.shopOrder); if (o) { o.status = 'delivered'; o.deliveredAt = f.note.at; keep('ddalgi.orders', os); }
+  }
+  keep('ddalgi.delivMail', usedMail.slice(-100));
+  // 30일 지난 폰 배송 알림은 정리
+  const old = rows.filter(r => r.kind === 'delivery' && (r.data?.at || '') < new Date(Date.now() - 30 * 864e5).toISOString()).map(r => r.id);
+  if (old.length) sb.from('ai_items').update({ deleted: true }).in('id', old).then(() => {}, () => {});
+  return ok;
+}
+// 찾은 게 있으면 딸기가 말해 줘요 (잘못 체크했으면 되돌리기)
+async function tellDeliveries(tok) {
+  const ok = await checkDeliveries().catch(() => []); if (!ok.length || tok !== token) return;
+  setState('happy');
+  if (!await botSays(tok, `📦 ${ok.map(f => `<b>${esc(f.todo.data.title.replace(/^📦\s*/, '').replace(' 주문 도착 확인', ''))}</b> — ${esc(f.note.from)}에서 「배송 완료」를 찾았어요`).join('<br>')}<br>도착 확인을 체크했어요 ✔️`, { state: 'happy' })) return;
+  actChips([['👍 고마워', null], ['↩️ 아직 안 왔어', async t => {
+    for (const f of ok) { const data = { ...f.todo.data, done: false, doneAt: '', doneBy: '' }; await sb.from('ai_items').upsert({ id: f.todo.id, kind: 'todo', data, deleted: false, user_id: user.id }); }
+    await botSays(t, '되돌렸어요. 도착하면 다시 알려 드릴게요 🍓', { think: 400 });
+  }]]);
 }
 
 // ───────── 4단계 화면 6개 ─────────
@@ -1281,6 +1340,7 @@ const SCREENS = {
     // 구글 일정·메일은 조금 늦게 와요 → 오면 카드를 다시 그려요
     if (B.real) addGoogle(B).then(g => { if (g && tok === token) { markNew(B); card.innerHTML = briefInner(B); saveBrief(B); } });
     await sleep(800); if (tok !== token) return;
+    await tellDeliveries(tok); if (tok !== token) return;
     await suggest(tok, B);
     await sleep(1500);
     if (DEMO && tok === token) { openLp($('#main .row.bot .bubble')); await sleep(1800); closeLp(); } // 길게 누르기 메뉴 보여 주기
@@ -1290,6 +1350,7 @@ const SCREENS = {
   2: { name: '🛒 주문', async run(tok, opt = {}) {
     frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
     let L = opt.text ? { from: '💬 내 말', text: opt.text, items: parseList(opt.text) } : null;
+    if (!opt.text) { await tellDeliveries(tok); if (tok !== token) return; }
     if (!L) {
       const think = botSays(tok, '살 것 목록을 찾아볼게요 🔍', { think: 500, state: 'work' });
       const [ok, ls] = await Promise.all([think, DEMO ? [] : findLists()]); if (!ok || tok !== token) return;

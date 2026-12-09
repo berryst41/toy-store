@@ -51,6 +51,7 @@ public class Sync {
         try {
             if (!Api.loggedIn(c)) throw new Exception("로그인이 필요해요");
             if (!hasPermission(c)) throw new Exception("캘린더 읽기 권한이 없어요. 앱을 열어 [캘린더 권한 허용]을 눌러 주세요");
+            Delivery.flush(c); // 📦 못 보낸 배송 완료 알림이 있으면 같이 (v0.5.0)
             Cmd.process(c); // 0) AI 딸기가 남긴 쪽지(넣기·고치기·지우기)부터 처리해요
 
             // 1) 캘린더 목록 (삼성 계정, 구글, 내 폰 …)

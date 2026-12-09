@@ -106,6 +106,21 @@ public class MainActivity extends Activity {
         step("④ ⚡ 바로 깨우기", ps.isEmpty() ? "[지금 보내기]를 한 번 누르면 준비돼요" : ps
             + (pr.getLong("push_last", 0) > 0 ? "\n(마지막 신호 " + DateUtils.getRelativeTimeSpanString(pr.getLong("push_last", 0)) + ")" : ""), ps.startsWith("✅"));
 
+        // ⑥ 📦 배송 완료 알림 (v0.5.0) — 문자·알림톡·쇼핑 앱 팝업에서 "배송 완료"만 골라 딸기에 알려요
+        boolean dl = Delivery.allowed(this);
+        step("⑤ 📦 배송 완료 알림 읽기", dl ? "✅ 켜짐 — 문자·카톡 알림톡·쿠팡·네이버 알림 중 '배송 완료'가 들어간 것만 딸기에 보내요"
+            + (pr.getInt("deliv_count", 0) > 0 ? "\n(지금까지 " + pr.getInt("deliv_count", 0) + "개, 마지막 " + DateUtils.getRelativeTimeSpanString(pr.getLong("deliv_last", 0)) + ")" : "")
+            : "꺼짐 — 켜면 딸기가 주문한 물건의 「도착 확인」을 저절로 체크해요", dl);
+        String derr = pr.getString("deliv_err", null);
+        if (derr != null) text(derr, 14, PINK, false);
+        if (!dl) {
+            small("아래 버튼 → '🍓 캘린더 다리' 켜기 → [허용]. 다른 알림은 읽기만 하고 버려요(어디에도 안 보내요).");
+            button("알림 읽기 허용하기", v -> {
+                try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+                catch (Exception e) { openAppSettings(); }
+            });
+        }
+
         // ⑤ 보낼 캘린더 고르기 — 체크를 끄면 그 캘린더 일정은 AI 딸기로 안 보내요
         if (perm) {
             gap(12);
