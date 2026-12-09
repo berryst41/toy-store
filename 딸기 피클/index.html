@@ -793,21 +793,20 @@ const SCREENS = {
     if (DEMO) { await sleep(2600); if (tok !== token) return; $('#emailGo').classList.add('pressing'); await sleep(160); $('#emailGo').classList.remove('pressing'); phone.classList.add('open'); await sleep(2400); }
   } },
 
-  // 1. 아침 브리핑
+  // 1. 아침 브리핑 (10단계: 로그인하면 AI 비서의 진짜 자료, 아니면 예시)
   1: { name: '☀️ 브리핑', async run(tok) {
     frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
-    addEl(`<div class="day">${md()}</div>`);
-    if (!await meSays(tok, '오늘 뭐 있어?')) return;
-    if (!await botSays(tok, '좋은 아침이에요! 오늘 챙길 것을 모아 봤어요 ☀️')) return;
-    await sleep(250); if (tok !== token) return;
-    addCard(`<div class="card"><div class="card-h"><b>${md()}</b><span class="muted">아침 브리핑</span></div>
-      <div class="sec"><div class="sec-t">📅 오늘 일정</div><div class="li"><span class="t">10:40</span>동학년 협의회</div><div class="li"><span class="t">15:00</span>학부모 상담</div></div>
-      <div class="sec"><div class="sec-t">✅ 남은 일</div><div class="li"><span class="tag red">D-2</span>체험학습 보고서</div><div class="li"><span class="tag">오늘</span>생기부 행동특성 점검</div></div>
-      <div class="sec"><div class="sec-t">🧒 출결</div><div class="li">결석 1명 · 서류가 아직 안 왔어요</div></div>
-      <div class="sec"><div class="sec-t">✉️ 메일</div><div class="li">새 메일 12통 · 중요 2통 (공문, 방과후 신청)</div></div></div>`);
-    await sleep(900); if (tok !== token) return;
-    if (!await botSays(tok, '15시 상담 전에 그 학생 지난 기록을 모아 둘까요?', { state: 'talk' })) return;
-    chips(['응, 모아 줘', '나중에']);
+    const h = new Date().getHours();
+    const hello = h < 11 ? '좋은 아침이에요!' : h < 17 ? '좋은 오후예요!' : h < 21 ? '오늘 하루 수고 많았어요!' : '늦게까지 수고 많아요!';
+    const [ok, B] = await Promise.all([botSays(tok, `${hello} 오늘 챙길 것을 모아 볼게요 ☀️`, { think: 700, state: 'work' }), DEMO ? SAMPLE() : loadBrief()]);
+    if (!ok || tok !== token) return;
+    markNew(B);
+    const card = addCard(`<div class="card brief" id="briefCard">${briefInner(B)}</div>`);
+    wireBrief(card, B); saveBrief(B);
+    // 구글 일정·메일은 조금 늦게 와요 → 오면 카드를 다시 그려요
+    if (B.real) addGoogle(B).then(g => { if (g && tok === token) { markNew(B); card.innerHTML = briefInner(B); saveBrief(B); } });
+    await sleep(800); if (tok !== token) return;
+    await suggest(tok, B);
     await sleep(1500);
     if (DEMO && tok === token) { openLp($('#main .row.bot .bubble')); await sleep(1800); closeLp(); } // 길게 누르기 메뉴 보여 주기
   } },
