@@ -671,7 +671,48 @@ function wireInput() {
   inp.onfocus = () => { $('#headBot')?.querySelector('.b-eyes')?.setAttribute('style', 'transform:translate(0,9px)'); };
   inp.onblur = () => { $('#headBot')?.querySelector('.b-eyes')?.removeAttribute('style'); };
 }
+// 답장할 말
+let replyTo = '';
+function setReply(t) {
+  replyTo = t.length > 40 ? t.slice(0, 40) + '…' : t;
+  const bar = $('#replyBar'); if (!bar) return;
+  bar.classList.toggle('show', !!t);
+  if (t) { bar.querySelector('span').innerHTML = `<b>↩ 답장</b> ${esc(replyTo)}`; $('#msg')?.focus(); }
+}
+// 말풍선 길게 누르기: 복사 · 답장 · 다시 말하기 · 지우기 (PC는 오른쪽 클릭)
+let lpT = 0, lpXY = null;
+function closeLp() { $('.lp-scrim')?.remove(); $('.lp')?.remove(); document.querySelector('.bubble.held')?.classList.remove('held'); }
+function openLp(b) {
+  if (!b || b.classList.contains('typing') || !b.closest('#main')) return;
+  closeLp(); buzz(25); b.classList.add('held');
+  const row = b.closest('.row'), q = b.querySelector('.quote');
+  const text = (q ? b.innerText.replace(q.innerText, '') : b.innerText).trim();
+  const menu = document.createElement('div'); menu.className = 'lp';
+  menu.innerHTML = [['📋', '복사', 'copy'], ['↩️', '답장', 'reply'], ['🔊', '다시 말하기', 'say'], ['🗑️', '지우기', 'del']]
+    .map(([e, l, k]) => `<button data-lp="${k}" class="${k === 'del' ? 'del' : ''}"><span>${e}</span>${l}</button>`).join('');
+  phone.insertAdjacentHTML('beforeend', '<div class="lp-scrim"></div>'); phone.appendChild(menu);
+  const pr = phone.getBoundingClientRect(), br = b.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
+  let x = (row.classList.contains('me') ? br.right - mw : br.left) - pr.left; x = Math.max(10, Math.min(x, pr.width - mw - 10));
+  let y = br.top - pr.top - mh - 8; if (y < 50) y = br.bottom - pr.top + 8;
+  menu.style.left = x + 'px'; menu.style.top = y + 'px';
+  $('.lp-scrim').onclick = closeLp;
+  menu.onclick = async e => {
+    const k = e.target.closest('[data-lp]')?.dataset.lp; if (!k) return; closeLp();
+    if (k === 'copy') { try { await navigator.clipboard.writeText(text); toast('복사했어요'); } catch (er) { toast('복사하지 못했어요'); } }
+    if (k === 'reply') setReply(text || '사진');
+    if (k === 'say') { if (!sayAloud(text || '사진이에요')) toast('이 브라우저는 읽어 주기가 없어요'); }
+    if (k === 'del') { row.classList.add('bye'); setTimeout(() => row.remove(), 280); lastWho = ''; toast('지웠어요'); }
+  };
+}
+phone.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.bubble'); if (!b || e.button > 0) return;
+  lpXY = [e.clientX, e.clientY]; clearTimeout(lpT); lpT = setTimeout(() => openLp(b), 480);
+});
+phone.addEventListener('pointermove', e => { if (lpXY && Math.hypot(e.clientX - lpXY[0], e.clientY - lpXY[1]) > 8) clearTimeout(lpT); });
+['pointerup', 'pointercancel'].forEach(ev => phone.addEventListener(ev, () => { clearTimeout(lpT); lpXY = null; }));
+phone.addEventListener('contextmenu', e => { const b = e.target.closest('.bubble'); if (b) { e.preventDefault(); openLp(b); } });
 phone.addEventListener('click', e => {
+  if (phone.classList.contains('pm-open') && !e.target.closest('.pm,.plus,input[type=file]')) phone.classList.remove('pm-open');
   const a = e.target.closest('[data-act]'), g = e.target.closest('[data-go]');
   if (a?.dataset.act === 'menu') phone.classList.add('open');
   if (a?.dataset.act === 'close') phone.classList.remove('open');
