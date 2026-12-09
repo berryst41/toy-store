@@ -183,6 +183,41 @@ body.demo .phone{max-height:none}
 .tab{border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;color:#a7a1b1;transition:background .2s,color .2s}
 .tab.on{background:var(--pink50);color:var(--berry)}
 
+/* ── 9단계 대화 화면 기본 ── */
+.bubble{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .2s var(--spring)}
+.bubble.held{transform:scale(1.04)}
+.bubble img.shot{display:block;max-width:190px;max-height:220px;border-radius:14px;margin:-4px -8px}
+.bubble a{color:inherit;font-weight:700}
+.quote{font-size:12.5px;opacity:.7;border-left:3px solid var(--berry2);padding-left:7px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.row.bye{animation:bye .28s ease-in forwards}
+@keyframes bye{to{opacity:0;transform:scale(.85);margin-top:-40px}}
+.lp-scrim{position:absolute;inset:0;z-index:8;background:rgba(43,37,71,.18)}
+.lp{position:absolute;z-index:9;display:flex;gap:2px;padding:5px;border-radius:18px;background:var(--glassSolid);box-shadow:0 10px 30px rgba(43,37,71,.22);animation:popIn .22s var(--spring) both}
+.lp button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 9px;border-radius:13px;font-size:11.5px;font-weight:700;min-width:54px;color:var(--text)}
+.lp button span{font-size:18px}
+.lp button:hover,.lp button:active{background:var(--pink50)}
+.lp button.del{color:var(--berry)}
+.newmsg{position:absolute;left:50%;bottom:10px;z-index:3;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--berry);color:#fff;font-size:13px;font-weight:800;padding:8px 14px;border-radius:999px;box-shadow:0 6px 16px rgba(224,38,63,.35);transition:transform .3s var(--spring),opacity .2s}
+.newmsg.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.reply-bar{display:none;align-items:center;gap:8px;background:var(--card);border-radius:16px;padding:7px 8px 7px 12px;font-size:13px;color:var(--gray);box-shadow:0 2px 8px rgba(224,38,63,.08)}
+.reply-bar.show{display:flex;animation:rise .2s ease-out}
+.reply-bar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reply-bar b{color:var(--berry)}
+.reply-bar button{width:26px;height:26px;border-radius:50%;background:var(--off);color:var(--gray);font-weight:800;flex:none}
+.pm{display:none;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--card);border-radius:22px;padding:12px 8px;box-shadow:0 2px 10px rgba(224,38,63,.1)}
+.pm-open .pm{display:grid;animation:rise .22s ease-out}
+.pm button{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--gray)}
+.pm button span{width:48px;height:48px;border-radius:16px;background:var(--pink50);display:grid;place-items:center;font-size:23px;transition:transform .25s var(--spring)}
+.pm button:active span{transform:scale(.9)}
+.pm-open .inp .plus .ic{transform:rotate(45deg);color:var(--berry)}
+.inp .plus .ic{transition:transform .25s var(--spring)}
+.inp.listening{box-shadow:0 0 0 3px var(--berry2),0 2px 10px rgba(224,38,63,.2)}
+.inp.listening .go{animation:live 1s infinite;transform:scale(1.12)}
+.rb.look-l .b-eyes{transform:translate(-9px,0)}
+.rb.look-r .b-eyes{transform:translate(9px,0)}
+.rb.nod .b-all{animation:nod 1.1s ease-in-out}
+@keyframes nod{40%{transform:rotate(-7deg)}75%{transform:rotate(3deg)}}
+
 /* 메뉴 서랍·알림 */
 .scrim{position:absolute;inset:0;background:rgba(43,37,71,.25);opacity:0;pointer-events:none;transition:opacity .3s;z-index:5}
 .drawer{position:absolute;top:0;bottom:0;left:0;width:78%;background:var(--card);z-index:6;transform:translateX(-102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding:60px 18px 20px;box-shadow:8px 0 30px rgba(0,0,0,.1)}
