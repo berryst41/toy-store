@@ -205,6 +205,7 @@ body.demo .phone{max-height:none}
 .mp{font-size:12px;font-weight:700;background:var(--pink50);color:var(--berry);padding:3px 8px;border-radius:999px}
 .bf-act{display:flex;gap:6px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
 .bf-act .chip{padding:6px 11px;font-size:13px}
+.more{color:var(--berry);font-size:13px;font-weight:700;padding:5px 0}
 
 /* ── 9단계 대화 화면 기본 ── */
 .bubble{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .2s var(--spring)}
@@ -375,7 +376,7 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.5.1</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.5.2</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -852,7 +853,7 @@ function briefSum(B) {
   const op = openTodos(B), urgent = op.filter(x => x.due && dDiff(x.due) <= 0).length, rep = B.mail?.cnt?.reply || 0;
   if (!B.events.length && !op.length && !rep) return '오늘은 챙길 게 없어요. 여유로운 하루예요 🍓';
   const parts = [B.events.length ? `일정 ${B.events.length}개` : '', op.length ? `할 일 ${op.length}개${urgent ? `(오늘까지 ${urgent}개)` : ''}` : '', rep ? `답장할 메일 ${rep}통` : ''].filter(Boolean);
-  return `오늘은 ${parts.join(', ')}이 있어요.`;
+  return `오늘은 ${parts.join(', ')}가 있어요.`;
 }
 function briefInner(B) {
   B.lines = []; const L = x => B.lines.push(x) - 1;
@@ -868,10 +869,10 @@ function briefInner(B) {
     return `<div class="li ${cls}" data-bl="${L({ type: 'event', x: e })}"><span class="t">${esc(e.time || '종일')}</span><span class="tx">${esc(e.title)}${e.isNew ? ' ✨' : ''}</span>${tag}</div>`;
   }).join('');
   const dTag = x => !x.due ? '' : `<span class="tag ${dDiff(x.due) <= 0 ? 'red' : ''}">${dueTxt(x.due)}</span>`;
-  const MAX = 6;
+  const MAX = B.showAll ? 99 : 6;
   const tds = B.todos.slice(0, MAX).map(x => { const i = L({ type: 'todo', x });
     return `<div class="li td ${x.done ? 'done' : ''}" data-bl="${i}"><button class="ck" data-ck="${i}" aria-label="${x.done ? '다시 할 일로' : '끝냄'}">${ic('check', 13, 3.4)}</button><span class="tx">${x.src === 'cool' ? '📨 ' : ''}${esc(x.title)}${x.isNew ? ' ✨' : ''}</span>${x.done ? '' : dTag(x)}</div>`; }).join('')
-    + (B.todos.length > MAX ? `<div class="muted" style="padding:3px 0">그 밖에 ${B.todos.length - MAX}개 더 있어요</div>` : '');
+    + (B.todos.length > MAX ? `<button class="more" data-bf="all">그 밖에 ${B.todos.length - MAX}개 더 보기 ⌄</button>` : B.showAll && B.todos.length > 6 ? '<button class="more" data-bf="all">접기 ⌃</button>' : '');
   const M = B.mail, cnt = M?.cnt || {};
   const pills = Object.keys(MAILCAT).filter(k => cnt[k]).map(k => `<span class="mp">${MAILCAT[k]} ${cnt[k]}</span>`).join('');
   const mails = [...(M?.reply || []).slice(0, 3).map(m => ({ ...m, k: 'reply' })), ...(M?.todo || []).slice(0, 2).map(m => ({ ...m, k: 'todo' }))]
@@ -904,6 +905,7 @@ function wireBrief(card, B) {
   card.onclick = async e => {
     const ck = e.target.closest('[data-ck]'), bl = e.target.closest('[data-bl]'), bf = e.target.closest('[data-bf]');
     if (ck) { e.stopPropagation(); await toggleTodo(B, B.lines[+ck.dataset.ck].x, redraw); return; }
+    if (bf?.dataset.bf === 'all') { B.showAll = !B.showAll; redraw(); return; }
     if (bf?.dataset.bf === 'say') { buzz(); if (!sayAloud(briefSpeech(B))) toast('이 브라우저는 읽어 주기가 없어요'); return; }
     if (bf?.dataset.bf === 're') {
       buzz(); card.classList.add('reload'); const tok = token;
