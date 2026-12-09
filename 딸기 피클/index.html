@@ -549,6 +549,7 @@ function scrollDown(isNew = true) {
 // 말풍선 넣기
 let lastWho = '';
 function add(who, html, { avatar = '', raw = false } = {}) {
+  if (!main().querySelector('.day')) main().insertAdjacentHTML('afterbegin', `<div class="day">${md()}</div>`); // 날짜 줄
   const row = document.createElement('div');
   row.className = `row ${who === 'me' ? 'me' : 'bot'} pop ${lastWho === who ? 'tight' : ''}`;
   row.innerHTML = (who !== 'me' && avatar ? `<span class="mini-av">${avatar}</span>` : '') +
