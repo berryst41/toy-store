@@ -493,7 +493,10 @@ const headChat = () => `<header class="head"><button class="round" data-act="men
   <div class="who"><div class="av" data-act="look" title="딸기 꾸미기">${bot({ size: 44, id: 'headBot' })}</div><div class="pill-name">${esc(LOOK.name || '딸기')}</div></div><span class="round ghost"></span></header>`;
 const tabs = on => `<nav class="tabs">${[['chat', '대화', 1], ['compass', '둘러보기', 5], ['box', '보관함', 0], ['user', '나', 0]]
   .map(([i, l, s], k) => `<button class="tab ${on === k ? 'on' : ''}" data-go="${s}">${ic(i, 21)}${l}</button>`).join('')}</nav>`;
-const inputBar = () => `<div class="inp"><button class="plus" aria-label="더하기">${ic('plus')}</button>
+const inputBar = () => `<div class="reply-bar" id="replyBar"><span></span><button id="replyX" aria-label="답장 그만두기">✕</button></div>
+  <div class="pm" id="pm">${[['🖼️', '사진', 'photo'], ['📄', '파일', 'file'], ['📸', '카메라', 'camera'], ['📍', '위치', 'where']].map(([e, l, k]) => `<button data-pm="${k}"><span>${e}</span>${l}</button>`).join('')}</div>
+  <input type="file" id="fPhoto" accept="image/*" hidden><input type="file" id="fFile" hidden><input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+  <div class="inp"><button class="plus" aria-label="더하기">${ic('plus')}</button>
   <input id="msg" placeholder="딸기에게 부탁하기" autocomplete="off"><button class="go" id="go" aria-label="말하기">${ic('mic', 20)}</button></div>`;
 const drawer = () => `<div class="scrim" data-act="close"></div><aside class="drawer"><h3>🍓 지난 대화</h3>
   ${[['오늘', '아침 브리핑'], ['오늘', '겨울방학 준비물 주문'], ['어제', '고속버스 자리 찾기'], ['12월 6일', '동학년 회식 약속'], ['12월 5일', '결석 서류 챙기기']]
