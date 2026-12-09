@@ -124,6 +124,15 @@ body.demo .phone{max-height:none}
 .ok{width:28px;height:28px;border-radius:50%;background:var(--leaf2);color:#fff;display:grid;place-items:center;flex:none;animation:okPop .45s var(--spring) both}
 @keyframes okPop{from{transform:scale(0)}}
 
+/* 14단계 연결 */
+.svc{cursor:pointer}.svc.dim{opacity:.55}
+.svc .st.warn{background:#f59f00;color:#fff;font-weight:900}
+.svc .st.no{background:var(--off);color:var(--gray);font-size:11px;font-weight:800;width:auto;padding:0 8px}
+.sh-scrim{position:absolute;inset:0;z-index:60;background:rgba(20,16,32,.45);display:flex;align-items:flex-end}
+.csheet{width:100%;max-height:82%;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:18px 18px 22px;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.csheet .sh-h{display:flex;align-items:center;gap:10px;font-size:17px;margin-bottom:8px}
+.csheet p{font-size:14px;margin:8px 0}.csheet .lead{font-weight:700;color:var(--berry)}
+.csheet .kv b{max-width:62%}
 /* 12단계 딸기의 브라우저 */
 .mini.shot{position:relative;padding:0;overflow:hidden;cursor:zoom-in}
 .mini.shot img{display:block;width:100%;max-height:230px;object-fit:cover;object-position:top}
@@ -414,7 +423,7 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.8.0</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.9.0</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -1463,6 +1472,119 @@ async function afterBook(tok, t) {
   }], ['괜찮아', null]]);
 }
 
+// ───────── 14단계 앱과 서비스 연결 ─────────
+// 연결은 AI 비서가 이미 해 둔 것을 그대로 읽어요(새로 서버를 고치지 않아요).
+//  구글: ai-google list(계정·허락 범위) · 쿨메신저: ai_workers.info.cool · 폰 캘린더·배송 알림: ai_phone_cal / ai_items(delivery)
+//  PC 일꾼(네이버 예약·고속버스·가격 지켜보기): ai_workers · 네이버·쿠팡 쇼핑: 연결 없이 링크로
+const AI_URL = '../ai/';
+const APK_URL = 'https://github.com/berryst41/toy-store/releases/download/calendar-bridge/calendar-bridge.apk';
+const WORKER_URL = 'https://github.com/berryst41/toy-store/tree/main/AI-%EB%B9%84%EC%84%9C/pc-%EC%9D%BC%EA%BE%BC';
+const CATS = ['전체', '학교', '쇼핑', '금융', '교통', '정부', '업무'];
+// 서비스 목록: 표시(첫 글자+색), 이름, 한 줄, 분류, 읽는 것, 대신하는 것, 연결하는 법
+const SVC = [
+  { k: 'gcal', mark: 'G', color: '#e0263f', name: '구글 캘린더', line: '일정 보기·넣기·고치기', cat: '업무', reads: '연결한 구글 계정의 캘린더 일정', does: '내가 [허락]한 일정 넣기·지우기', how: 'ai' },
+  { k: 'gmail', mark: 'M', color: '#ff5a6e', name: '지메일', line: '메일 요약·배송 완료 찾기·답장 초안', cat: '업무', reads: '받은 편지함 제목·앞부분(요약·배송 완료 찾기)', does: '허락하면 답장 보내기·라벨 정리', how: 'ai' },
+  { k: 'gdrive', mark: 'D', color: '#f59f00', name: '구글 드라이브·문서', line: '파일 찾기·새 문서 만들기', cat: '업무', reads: '드라이브 파일 이름·내용(찾을 때만)', does: '새 문서·시트 줄 더하기', how: 'ai' },
+  { k: 'gtask', mark: '✓', color: '#4c6ef5', name: '구글 할 일', line: '할 일 가져오기·체크', cat: '업무', reads: '구글 할 일 목록', does: '할 일 넣기·끝 체크', how: 'ai' },
+  { k: 'cool', mark: '쿨', color: '#5b4fd6', name: '쿨메신저', line: '학교 할 일 가져오기·체크', cat: '학교', reads: '쿨메신저 비서의 할 일·일정(학교 PC가 가져와요)', does: '체크하면 쿨메신저 비서에도 체크', how: 'worker' },
+  { k: 'phone', mark: '폰', color: '#2f9e44', name: '폰 캘린더 (캘린더 다리)', line: '삼성 캘린더 일정 넣기 · 📦 배송 완료 알림', cat: '업무', reads: '폰의 모든 캘린더 일정, "배송 완료" 알림만', does: '내가 [허락]한 일정 넣기·고치기·지우기', how: 'apk' },
+  { k: 'pc', mark: 'PC', color: '#495057', name: 'PC 일꾼', line: '딸기의 브라우저 — 예약·지켜보기', cat: '업무', reads: 'PC 창에서 연 예약 페이지 화면', does: '예약 대신하기(확정·결제 앞에선 물어봐요)', how: 'pc' },
+  { k: 'nbook', mark: 'N', color: '#20a464', name: '네이버 예약', line: '식당·체험·미용실 예약 대신하기', cat: '쇼핑', reads: '네이버 예약 페이지(PC 일꾼 창)', does: '날짜·시간 고르고 예약 신청(확정 전 물어봐요)', how: 'pc', need: 'pc' },
+  { k: 'bus', mark: '버', color: '#3b82f6', name: '고속버스', line: '빈자리 지켜보기', cat: '교통', reads: '고속버스 배차·남은 자리', does: '빈자리가 나면 폰으로 알림', how: 'pc', need: 'pc' },
+  { k: 'naver', mark: 'N', color: '#03c75a', name: '네이버 쇼핑', line: '살 것 찾아 주기·배송 완료 확인', cat: '쇼핑', reads: '없음 (검색 링크만 열어요)', does: '장바구니·결제는 내가 직접', how: 'free' },
+  { k: 'coupang', mark: 'C', color: '#e52528', name: '쿠팡', line: '살 것 찾아 주기·배송 완료 확인', cat: '쇼핑', reads: '없음 (검색 링크만 열어요)', does: '장바구니·결제는 내가 직접', how: 'free' },
+  { k: 'neis', mark: '나', color: '#0ea5e9', name: '나이스', line: '아직 못 해요', cat: '학교', how: 'no', why: '학교 업무 시스템은 보안 때문에 딸기가 들어갈 수 없어요. 출결·생기부 점검은 AI 비서 학급 탭에서 해요.' },
+  { k: 'gov', mark: '24', color: '#1e3a8a', name: '정부24', line: '아직 못 해요', cat: '정부', how: 'no', why: '공동인증서·본인 인증이 필요해서 딸기가 대신할 수 없어요.' },
+  { k: 'card', mark: '카', color: '#f08c00', name: '카드·은행', line: '아직 못 해요', cat: '금융', how: 'no', why: '돈과 관련된 곳은 안전을 위해 연결하지 않아요.' },
+];
+const ago = iso => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 6e4); return m < 2 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
+const dayOf = iso => { const d = new Date(iso); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; };
+// 지금 연결 상태 읽기 → { k: { on, sub, since, warn, acct } }
+async function loadConn() {
+  const S = {}; if (!await whoAmI()) return null;
+  const [g, wk, ph, dl] = await Promise.allSettled([
+    Promise.race([sb.functions.invoke('ai-google', { body: { action: 'list' } }), sleep(12000).then(() => ({ error: 'timeout' }))]),
+    sb.from('ai_workers').select('name,last_seen,info').order('last_seen', { ascending: false }).limit(5),
+    sb.from('ai_phone_cal').select('device,name,synced_at,app_version').order('synced_at', { ascending: false }).limit(3),
+    sb.from('ai_items').select('data').eq('kind', 'delivery').eq('deleted', false).limit(50),
+  ]);
+  const val = r => r.status === 'fulfilled' && !r.value.error ? r.value.data : null;
+  // 구글
+  const accts = val(g)?.accounts;
+  if (!accts) S._gerr = true;
+  const gl = accts || [], has = f => gl.filter(f), nm = a => a.label || a.email;
+  const put = (k, list, extra = '') => { S[k] = list.length ? { on: true, sub: list.map(nm).join(', ') + extra, accts: list } : { on: false }; };
+  put('gcal', gl); put('gmail', has(a => a.level === 'mail_read' || a.level === 'mail_send'));
+  put('gdrive', has(a => a.caps?.drive || a.caps?.make)); put('gtask', has(a => a.caps?.tasks));
+  // PC 일꾼 · 쿨메신저
+  const ws = val(wk) || [], live = w => w && Date.now() - new Date(w.last_seen) < 90000;
+  const pc = ws[0], cw = ws.find(w => w.info?.cool);
+  S.pc = pc ? { on: true, live: live(pc), sub: `${pc.name} · ${live(pc) ? '🟢 켜짐' : `⚪ 꺼짐 (${ago(pc.last_seen)})`}`, last: pc.last_seen, warn: Date.now() - new Date(pc.last_seen) > 3 * 864e5 } : { on: false };
+  S.nbook = S.bus = pc ? { on: true, sub: `PC 일꾼(${pc.name})이 해요`, last: pc.last_seen } : { on: false };
+  const ca = cw?.info?.cool?.at;
+  S.cool = cw ? { on: true, sub: `${cw.name}에서 ${ca ? ago(ca) + ' 가져옴' : '가져와요'}`, last: ca || cw.last_seen, warn: ca && Date.now() - new Date(ca) > 2 * 864e5 } : { on: false };
+  // 폰
+  const p = (val(ph) || [])[0], d = (val(dl) || []).map(r => r.data).filter(x => x?.at).sort((a, b) => b.at.localeCompare(a.at))[0];
+  S.phone = p ? { on: true, sub: `${p.name || '내 폰'} · ${ago(p.synced_at)} 보냄${p.app_version ? ' · v' + p.app_version : ''}${d ? ' · 📦 ' + ago(d.at) : ''}`, last: p.synced_at, warn: Date.now() - new Date(p.synced_at) > 864e5 } : { on: false };
+  S.naver = S.coupang = { on: true, free: true, sub: '연결 없이 바로 써요' };
+  return S;
+}
+// 끊긴 것(오래 소식이 없는 것) 모으기 → 대화창 알림용
+function connProblems(S) {
+  if (!S) return [];
+  const out = [];
+  if (S._gerr) out.push(['구글', '구글 계정 정보를 못 읽었어요']);
+  if (S.phone?.warn) out.push(['폰 캘린더', `폰 캘린더 소식이 ${ago(S.phone.last)}에 마지막이에요`]);
+  if (S.cool?.warn) out.push(['쿨메신저', `쿨메신저를 ${ago(S.cool.last)}에 마지막으로 가져왔어요`]);
+  if (S.pc?.warn) out.push(['PC 일꾼', `PC 일꾼이 ${ago(S.pc.last)}부터 꺼져 있어요`]);
+  return out;
+}
+// 브리핑에서 하루 한 번: 끊긴 게 있으면 알려 주고 다시 연결 단추
+async function tellConn(tok) {
+  if (DEMO) return; const key = 'ddalgi.connWarn', today = ymd();
+  if (store(key, '') === today) return;
+  const S = await loadConn().catch(() => null); if (!S || tok !== token) return;
+  const pb = connProblems(S); if (!pb.length) return;
+  keep(key, today);
+  if (!await botSays(tok, `🔌 연결이 끊긴 것 같아요<br>${pb.map(([, t]) => '· ' + esc(t)).join('<br>')}`)) return;
+  actChips([['🔗 다시 연결하기', async () => { history.replaceState(null, '', '?s=4'); show(4); }], ['나중에', null]]);
+}
+// 아래에서 올라오는 쪽지(시트)
+function sheet(html) {
+  $('.sh-scrim')?.remove();
+  phone.insertAdjacentHTML('beforeend', `<div class="sh-scrim"><div class="csheet pop">${html}</div></div>`);
+  const sc = $('.sh-scrim'); sc.onclick = e => { if (e.target === sc || e.target.closest('[data-close]')) sc.remove(); };
+  return sc.querySelector('.csheet');
+}
+const howTxt = { ai: ['AI 비서 ⚙️ 설정 → 「＋ 구글 계정 더하기」에서 연결해요.', '🍓 AI 비서 열기', AI_URL], apk: ['폰에 캘린더 다리 앱을 깔고 AI 비서 계정으로 로그인해요.', '⬇️ 캘린더 다리 받기', APK_URL],
+  pc: ['학교 PC나 집 PC에 PC 일꾼을 깔고 켜 두면 돼요.', '🖥️ PC 일꾼 설치법', WORKER_URL], worker: ['학교 PC의 PC 일꾼이 쿨메신저 비서에서 가져와요. 학교 PC에서 일꾼을 켜 두세요.', '🖥️ PC 일꾼 설치법', WORKER_URL] };
+function openSvc(s, st) {
+  buzz();
+  if (s.how === 'no') return sheet(`<div class="sh-h"><span class="logo" style="background:${s.color}">${s.mark}</span><b>${s.name}</b></div><p>${s.why}</p><div class="btns"><button class="btn white" data-close="1">알겠어요</button></div>`);
+  const on = st?.on, h = howTxt[s.how];
+  const el = sheet(`<div class="sh-h"><span class="logo" style="background:${s.color}">${s.mark}</span><b>${s.name}</b>${on ? `<span class="tag" style="margin-left:auto">${st.free ? '바로 써요' : '연결됨'}</span>` : ''}</div>
+    ${on ? '' : `<p class="lead">🍓 연결하면 딸기가 이런 걸 해요</p>`}
+    <div class="kv"><span>👀 읽는 것</span><b>${s.reads}</b></div>
+    <div class="kv"><span>🤖 대신하는 것</span><b>${s.does}</b></div>
+    ${on && st.sub ? `<div class="kv"><span>지금</span><b>${esc(st.sub)}</b></div>` : ''}
+    ${on && st.last ? `<div class="kv"><span>마지막 소식</span><b>${dayOf(st.last)} (${ago(st.last)})</b></div>` : ''}
+    ${s.need === 'pc' && !on ? '<p class="muted">먼저 PC 일꾼을 연결해야 해요.</p>' : ''}
+    ${!on && h ? `<p class="muted">${h[0]}</p>` : ''}
+    ${on && st.warn && h ? `<p class="muted" style="color:var(--berry)">⚠️ 오래 소식이 없어요. ${h[0]}</p>` : ''}
+    ${on && st.accts?.length ? `<div class="mall-h" style="margin-top:8px">연결된 구글 계정</div>${st.accts.map(a => `<div class="it"><span class="pe">G</span><span class="pn">${esc(a.label || a.email)}<br><small class="muted">${esc(a.email)}</small></span><button class="so" data-cut="${esc(a.id)}">연결 끊기</button></div>`).join('')}` : ''}
+    <div class="btns">${h && (!on || st.warn) ? `<a class="btn berry" href="${h[2]}" target="_blank" rel="noopener" style="display:grid;place-items:center;text-decoration:none">${h[1]}</a>` : ''}
+      ${on && !st.free && !st.accts ? `<button class="btn white" data-cutinfo="1">연결 끊기</button>` : ''}<button class="btn white" data-close="1">닫기</button></div>`);
+  el.onclick = async e => {
+    if (e.target.closest('[data-cutinfo]')) { el.querySelector('.btns').insertAdjacentHTML('beforebegin', `<p class="muted">${s.how === 'apk' ? '폰의 캘린더 다리 앱에서 로그아웃하거나 앱을 지우면 끊겨요.' : 'PC 일꾼 창을 닫고 「자동켜기-끄기」를 실행하면 끊겨요.'}</p>`); e.target.remove(); return; }
+    const b = e.target.closest('[data-cut]'); if (!b) return;
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '정말 끊어요?'; b.style.color = 'var(--berry)'; b.style.borderColor = 'var(--berry)'; return; }
+    b.textContent = '끊는 중...';
+    try { const { data, error } = await sb.functions.invoke('ai-google', { body: { action: 'remove', id: b.dataset.cut } }); if (error || data?.error) throw new Error(data?.error || error.message); }
+    catch (err) { toast('⚠️ 끊지 못했어요: ' + err.message); b.textContent = '연결 끊기'; delete b.dataset.sure; return; }
+    $('.sh-scrim')?.remove(); toast('🔌 연결을 끊었어요'); show(4);
+  };
+}
+
 // ───────── 4단계 화면 6개 ─────────
 const SCREENS = {
   // 0. 첫 실행과 가입 (7단계)
@@ -1544,6 +1666,7 @@ const SCREENS = {
     if (B.real) addGoogle(B).then(g => { if (g && tok === token) { markNew(B); card.innerHTML = briefInner(B); saveBrief(B); } });
     await sleep(800); if (tok !== token) return;
     await tellDeliveries(tok); if (tok !== token) return;
+    await tellConn(tok); if (tok !== token) return;
     await suggest(tok, B);
     await sleep(1500);
     if (DEMO && tok === token) { openLp($('#main .row.bot .bubble')); await sleep(1800); closeLp(); } // 길게 누르기 메뉴 보여 주기
@@ -1616,31 +1739,38 @@ const SCREENS = {
     await sleep(1500);
   } },
 
-  // 4. 앱과 서비스 연결
+  // 4. 앱과 서비스 연결 (14단계) — 로그인돼 있으면 진짜 연결 상태, 아니면 예시
   4: { name: '🔗 연결', async run(tok) {
-    const cats = ['전체', '학교', '쇼핑', '금융', '교통', '정부', '업무'];
-    const list = [
-      ['G', '#e0263f', '구글 캘린더', '일정 보기·넣기·고치기', '업무', 1], ['M', '#ff5a6e', '지메일', '메일 요약·정리·답장 초안', '업무', 1],
-      ['D', '#f59f00', '구글 드라이브', '파일 찾기·새 문서 만들기', '업무', 1], ['쿨', '#5b4fd6', '쿨메신저', '학교 할 일 가져오기·체크', '학교', 1],
-      ['폰', '#2f9e44', '폰 캘린더', '휴대폰 캘린더에 일정 넣기', '업무', 1], ['N', '#20a464', '네이버 예약', '식당·체험 예약 대신하기', '쇼핑', 0],
-      ['버', '#3b82f6', '고속버스 예매', '빈자리 지켜보기·좌석 잡기', '교통', 1], ['문', '#ff8fa3', '문구 도매몰', '교실 준비물 주문', '쇼핑', 0],
-      ['나', '#0ea5e9', '나이스', '출결·생기부 점검 도우미', '학교', 0], ['24', '#1e3a8a', '정부24', '서류 떼기 안내', '정부', 0],
-      ['카', '#f08c00', '카드 내역', '지출 모아 보기', '금융', 0],
-    ];
     frame({
-      head: `<header class="head page"><button class="round" data-act="back" aria-label="뒤로">${ic('back')}</button><b>앱과 서비스 연결</b><button class="round" aria-label="더하기">${ic('plus')}</button></header>`,
-      between: `<div class="pills" id="pills">${cats.map((c, i) => `<button class="pill ${i ? '' : 'on'}" data-c="${c}">${c}</button>`).join('')}</div>`,
+      head: `<header class="head page"><button class="round" data-act="back" aria-label="뒤로">${ic('back')}</button><b>앱과 서비스 연결</b><button class="round" id="cAdd" aria-label="연결 더하기">${ic('plus')}</button></header>`,
+      between: `<div class="pills" id="pills">${CATS.map((c, i) => `<button class="pill ${i ? '' : 'on'}" data-c="${c}">${c}</button>`).join('')}</div>`,
     });
-    const draw = cat => {
-      main().innerHTML = list.filter(x => cat === '전체' || x[4] === cat).map((x, i) => `<div class="svc pop press" style="animation-delay:${i * 45}ms">
-        <span class="logo" style="background:${x[1]}">${x[0]}</span><span class="txt"><b>${x[2]}</b><small>${x[3]}</small></span>
-        <span class="st ${x[5] ? 'on' : 'off'}">${ic(x[5] ? 'check' : 'plus', 16, 3)}</span></div>`).join('') + '<div style="height:80px"></div>';
-      main().querySelectorAll('.svc').forEach((r, i) => r.onclick = () => toast(r.querySelector('.st.on') ? '연결 정보 보기는 14단계에서 만들어요' : '연결하기는 14단계에서 만들어요'));
-    };
-    draw('전체');
+    main().innerHTML = '<div class="shot-wait">연결 상태를 보는 중...</div>';
     $('.body').insertAdjacentHTML('beforeend', `<label class="glass">${ic('search', 20)}<input placeholder="앱 또는 서비스 검색"></label>`);
-    $('#pills').onclick = e => { const p = e.target.closest('.pill'); if (!p) return; $('#pills .on').classList.remove('on'); p.classList.add('on'); draw(p.dataset.c); };
-    $('.glass input').oninput = e => { const v = e.target.value.trim(); main().querySelectorAll('.svc').forEach(r => r.style.display = r.textContent.includes(v) ? '' : 'none'); };
+    let S = DEMO ? null : await loadConn().catch(() => null); if (tok !== token) return;
+    const real = !!S;
+    if (!S) { S = {}; for (const k of ['gcal', 'gmail', 'gdrive', 'cool', 'phone', 'bus', 'naver', 'coupang']) S[k] = { on: true, sub: '예시', free: k === 'naver' || k === 'coupang' }; }
+    let cat = '전체', q = '';
+    const stIcon = (sv, st) => sv.how === 'no' ? `<span class="st no">아직</span>` : `<span class="st ${st?.on ? (st.warn ? 'warn' : 'on') : 'off'}">${st?.on ? (st.warn ? '!' : ic('check', 16, 3)) : ic('plus', 16, 3)}</span>`;
+    const draw = () => {
+      const list = SVC.filter(x => (cat === '전체' || x.cat === cat) && (!q || (x.name + x.line).includes(q)));
+      const order = x => x.how === 'no' ? 2 : S[x.k]?.on ? 0 : 1; // 연결된 것 → 연결할 수 있는 것 → 아직 못 하는 것
+      main().innerHTML = (real ? '' : '<div class="muted" style="padding:8px 4px">로그인하면 진짜 연결 상태가 보여요. 지금은 예시예요.</div>')
+        + list.sort((a, b) => order(a) - order(b)).map((x, i) => `<div class="svc pop press ${x.how === 'no' ? 'dim' : ''}" data-k="${x.k}" style="animation-delay:${i * 35}ms">
+        <span class="logo" style="background:${x.color}">${x.mark}</span><span class="txt"><b>${x.name}</b><small>${esc(S[x.k]?.on && S[x.k].sub && real ? S[x.k].sub : x.line)}</small></span>${stIcon(x, S[x.k])}</div>`).join('')
+        + (list.length ? '' : '<div class="shot-wait">찾는 서비스가 없어요</div>') + '<div style="height:80px"></div>';
+    };
+    draw();
+    main().onclick = e => { const r = e.target.closest('.svc'); if (!r) return; const sv = SVC.find(x => x.k === r.dataset.k); if (!real && sv.how !== 'no') return toast('로그인하면 연결을 볼 수 있어요'); openSvc(sv, S[sv.k]); };
+    $('#pills').onclick = e => { const p = e.target.closest('.pill'); if (!p) return; $('#pills .on').classList.remove('on'); p.classList.add('on'); cat = p.dataset.c; draw(); };
+    $('.glass input').oninput = e => { q = e.target.value.trim(); draw(); };
+    // ＋: 더 연결할 수 있는 것 모아 보기
+    $('#cAdd').onclick = () => {
+      const can = SVC.filter(x => x.how !== 'no' && !S[x.k]?.on);
+      const el = sheet(`<div class="sh-h"><b>🔗 더 연결하기</b></div>${can.length ? `<p class="lead">🍓 연결하면 딸기가 더 많은 일을 할 수 있어요</p>${can.map(x => `<div class="svc" data-k="${x.k}"><span class="logo" style="background:${x.color}">${x.mark}</span><span class="txt"><b>${x.name}</b><small>${x.line}</small></span><span class="st off">${ic('plus', 16, 3)}</span></div>`).join('')}` : '<p>할 수 있는 건 모두 연결돼 있어요 🎉</p>'}<div class="btns"><button class="btn white" data-close="1">닫기</button></div>`);
+      el.onclick = e => { const r = e.target.closest('.svc'); if (r) openSvc(SVC.find(x => x.k === r.dataset.k), S[r.dataset.k]); };
+    };
+    if (real) { const pb = connProblems(S); if (pb.length) setTimeout(() => toast(`🔌 ${pb.map(x => x[0]).join('·')} 연결을 확인해 주세요`), 600); }
     if (DEMO) {
       await sleep(1800); if (tok !== token) return; $('[data-c="학교"]').click();
       await sleep(1600); if (tok !== token) return; $('[data-c="전체"]').click();
