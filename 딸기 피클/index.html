@@ -124,6 +124,28 @@ body.demo .phone{max-height:none}
 .ok{width:28px;height:28px;border-radius:50%;background:var(--leaf2);color:#fff;display:grid;place-items:center;flex:none;animation:okPop .45s var(--spring) both}
 @keyframes okPop{from{transform:scale(0)}}
 
+/* 11단계 쇼핑 */
+.pk-list,.it-list{display:flex;flex-direction:column;gap:2px;margin:2px 0 8px}
+.pk,.it{display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:10px;font-size:14.5px}
+.pk{cursor:pointer}.pk:hover{background:var(--pink50)}
+.pk input{width:20px;height:20px;accent-color:var(--berry);flex:none}
+.pk.off .pn{text-decoration:line-through;color:var(--gray)}.pk small{margin-left:auto;color:var(--gray);font-size:12px}
+.pe{width:30px;height:30px;border-radius:9px;background:var(--pink50);display:grid;place-items:center;font-size:17px;flex:none}
+.pn{flex:1;min-width:0;overflow-wrap:anywhere}
+.mall-h{font-size:12.5px;color:var(--gray);font-weight:700;margin:4px 0 6px}
+.mall{display:flex;gap:6px;flex-wrap:wrap}
+.mchip{padding:6px 11px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:13px;color:var(--text)}
+.mchip.on{background:var(--berry);border-color:var(--berry);color:#fff}
+.it .pr{width:76px;height:32px;border-radius:9px;border:1.5px solid var(--line);background:var(--card);color:var(--text);padding:0 8px;font:inherit;font-size:13.5px;text-align:right;flex:none}
+.it .pr:focus{outline:none;border-color:var(--berry)}
+.it .so{font-size:11.5px;font-weight:800;color:var(--gray);border:1.5px solid var(--line);border-radius:999px;padding:4px 8px;flex:none;background:var(--card)}
+.it.link{color:inherit;text-decoration:none}.it.link:hover{background:var(--pink50)}.it .go{color:var(--berry);font-weight:800;font-size:13px;flex:none}
+.kv.ed{cursor:pointer;border-radius:8px}.kv.ed:hover{background:var(--pink50)}
+.kv .need{color:var(--berry);font-style:normal;font-weight:800}
+.kvin{width:100%;min-width:150px;height:30px;border:1.5px solid var(--berry);border-radius:8px;padding:0 8px;font:inherit;font-size:13.5px;background:var(--card);color:var(--text);text-align:right}
+.kv .tot{color:var(--text)}.tot{display:flex;flex-direction:column;align-items:flex-end}.tot b{font-size:22px;font-weight:800}.tot-note{font-size:11.5px}
+.card.faded{opacity:.55;pointer-events:none}
+
 /* 브라우저 카드 */
 .br-h{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px}
 .br-s{color:var(--berry2);font-weight:700;font-size:13px;margin:3px 0 10px;display:flex;align-items:center;gap:6px}
@@ -376,7 +398,7 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.5.3</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.6.0</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -644,6 +666,7 @@ function wireInput() {
     const tok = token; inp.value = ''; inp.oninput(); awayFromEnd = false; // 내가 보내면 맨 아래로
     const q = replyTo ? `<div class="quote">↩ ${esc(replyTo)}</div>` : ''; setReply('');
     add('me', q + esc(v));
+    if (SHOPWORD.test(v) && parseList(v).length) { await shopFlow(tok, { from: '💬 내 말', text: v, items: parseList(v) }); return; } // 🛒 11단계
     await botSays(tok, q ? '그 말에 이어서 답할게요. 지금은 미리 보기라서 정해진 화면만 보여 드려요 🍓' : '지금은 미리 보기라서 정해진 화면만 보여 드려요 🍓');
   };
   // 🎤 꾹 누르고 있으면 말로 입력 (휴대폰·브라우저의 무료 받아쓰기)
@@ -991,6 +1014,193 @@ async function talkAbout(B, it, redraw) {
   }
 }
 
+// ───────── 11단계 쇼핑과 주문 ─────────
+// 딸기는 돈을 쓰지 않아요: 목록 고르기 → 장바구니(이 기기) → 승인 카드 → 쇼핑몰에서 내가 결제 → 「다 주문했어요」 → 주문 완료 카드.
+// 모두 무료: 쇼핑몰 검색 주소만 열어 줘요. 값은 내가 적은 걸 기억해 두고, 다음에 달라지면 알려 줘요.
+const SHOPS = {
+  coupang: { name: '쿠팡', days: 1, find: q => `https://www.coupang.com/np/search?q=${encodeURIComponent(q)}`, track: 'https://mc.coupang.com/ssr/desktop/order/list' },
+  naver: { name: '네이버 쇼핑', days: 2, find: q => `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(q)}`, track: 'https://pay.naver.com/pc/history' },
+  gmarket: { name: 'G마켓', days: 2, find: q => `https://www.gmarket.co.kr/n/search?keyword=${encodeURIComponent(q)}`, track: 'https://myg.gmarket.co.kr/' },
+  st11: { name: '11번가', days: 2, find: q => `https://search.11st.co.kr/Search.tmall?kwd=${encodeURIComponent(q)}`, track: 'https://buy.11st.co.kr/my11st/order/OrderList.tmall' },
+};
+// 물건 이름 → 그림(상품 사진 대신, 무료라서)
+const EMO = [[/색연필|연필|샤프|볼펜|펜$|네임펜/, '✏️'], [/공책|노트|수첩|스케치북|종합장/, '📒'], [/크레파스|크레용|사인펜|물감|마커|파스넷/, '🖍️'], [/풀|본드/, '🧴'], [/테이프/, '🩹'],
+  [/가위|칼|커터/, '✂️'], [/지우개/, '🧽'], [/자$|줄자/, '📏'], [/색종이|도화지|복사지|A4|종이|색지/, '📄'], [/물티슈|휴지|티슈|키친타월/, '🧻'], [/우유|두유/, '🥛'], [/계란|달걀|메추리알/, '🥚'],
+  [/빵|식빵/, '🍞'], [/사과|딸기|귤|바나나|과일/, '🍎'], [/쌀/, '🍚'], [/세제|비누|샴푸|소독/, '🧼'], [/건전지|배터리/, '🔋'], [/파일|클리어/, '📁'], [/스티커|도장/, '⭐'], [/마스크/, '😷'],
+  [/생수|^물$/, '💧'], [/라면/, '🍜'], [/커피|녹차/, '☕'], [/과자|간식|사탕|초콜릿/, '🍪'], [/양말|옷|장갑|모자/, '🧦'], [/약|밴드/, '💊']];
+const TINT = ['#fff0f3', '#fff8e1', '#eef7ff', '#effaf1', '#f5f0ff'];
+const emo = n => (EMO.find(([r]) => r.test(n)) || [0, '🛍️'])[1];
+// 품절일 때 대신할 것 2~3개
+const ALT = [[/물풀|딱풀|^풀/, ['딱풀', '물풀', '양면테이프']], [/색연필/, ['사인펜', '크레파스', '파스넷']], [/연필/, ['샤프', '삼각 연필', '색연필']], [/공책|노트/, ['줄 공책', '스프링 노트', '종합장']],
+  [/물티슈/, ['각티슈', '키친타월']], [/휴지/, ['물티슈', '키친타월', '각티슈']], [/우유/, ['멸균 우유', '두유']], [/계란|달걀/, ['구운 계란', '메추리알']], [/크레파스/, ['색연필', '사인펜', '파스넷']],
+  [/지우개/, ['미술 지우개', '점보 지우개']], [/가위/, ['안전 가위', '어린이 가위']], [/테이프/, ['종이 테이프', '박스 테이프', '양면테이프']], [/색종이/, ['양면 색종이', 'A4 색지']], [/스케치북/, ['도화지', '드로잉북']],
+  [/복사지|A4/, ['A4 복사지 소포장', 'B4 복사지']]];
+const altOf = n => (ALT.find(([r]) => r.test(n))?.[1] || [`${n} 다른 상표`, `${n} 묶음`, `${n} 대용량`]).filter(a => a !== n).slice(0, 3);
+const won = n => n.toLocaleString('ko-KR') + '원';
+const josa = (n, a, b) => { const c = n.charCodeAt(n.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b; };
+const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (e) { return d; } };
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+// 기억해 두는 것: 값(ddalgi.prices), 배송지·메시지·쇼핑몰(ddalgi.ship), 주문 기록(ddalgi.orders → 16단계 보관함)
+const priceKey = n => n.replace(/\s+/g, '');
+
+// "살 것: 우유, 계란, 휴지" · "물풀이랑 가위 사야 해" → ['우유','계란','휴지']
+const SHOPWORD = /살\s?것|사야|사\s?와|사\s?줘|사기$|사\s?놓|구입|구매|주문해|주문할|장보기|장\s?봐|준비물|떨어졌|다\s?썼/;
+function parseList(t) {
+  let s = String(t).replace(/^.*?(살\s?것|준비물|장보기|장 볼 것|구입할\s?것|주문할\s?것)\s*(목록|은|는)?\s*[:：]?/, '');
+  s = s.replace(/(을|를)?\s*(좀\s*)?(사야\s*(해|돼|겠다|함|지)?|사\s*와\s*(줘)?|사\s*줘|사\s*놓기|사기|주문해\s*(줘|야\s*해)?|구입|구매|떨어졌(어|네)?|다\s*썼(어|네)?)\s*[.!~?]*\s*$/, '');
+  return [...new Set(s.split(/\s*[,，、·\n\/]\s*|(?<=[가-힣0-9])(?:이랑|랑|하고)\s+|\s+(?:하고|그리고|및)\s+/)
+    .map(x => x.replace(/^[-*•\d.)\s]+(?=\D)/, '').replace(/(을|를|도|만)$/, '').trim()).filter(x => x && x.length <= 20))].slice(0, 12);
+}
+// AI 비서 메모·할 일에서 살 것 목록 찾기 (읽기만)
+async function findLists() {
+  if (sb && !user) { try { user = (await sb.auth.getSession()).data?.session?.user || null; } catch (e) {} }
+  if (!sb || !user) return [];
+  const out = [];
+  try {
+    const { data, error } = await sb.from('ai_items').select('id,kind,data').in('kind', ['memo', 'todo']).eq('deleted', false);
+    if (error) throw error;
+    for (const r of data || []) {
+      const x = r.data || {}, text = r.kind === 'memo' ? x.text : x.title;
+      if (!text || x.done || x.kind === 'remember' || x.shopOrder || !SHOPWORD.test(text)) continue;
+      const items = parseList(text); if (items.length) out.push({ from: r.kind === 'memo' ? '🧠 메모' : '✅ 할 일', text, items });
+    }
+  } catch (e) { return null; }
+  return out.sort((a, b) => b.items.length - a.items.length);
+}
+const thumbsHtml = list => `<div class="thumbs">${list.slice(0, 4).map((n, i) => `<div class="thumb" style="background:${TINT[i % 5]}">${emo(n)}${i === 3 && list.length > 4 ? `<span class="more">+${list.length - 3}</span>` : ''}</div>`).join('')}</div>`;
+const arrive = shop => { const d = new Date(); d.setDate(d.getDate() + SHOPS[shop].days); if (d.getDay() === 0) d.setDate(d.getDate() + 1); return d; };
+// 버튼 여러 개 중 하나 누르기를 기다려요 (자동 재생일 땐 auto 버튼을 저절로)
+function pick(card, tok, auto) {
+  return new Promise(res => {
+    card.addEventListener('click', function f(e) { const b = e.target.closest('[data-go]'); if (!b) return; card.removeEventListener('click', f); res(tok === token ? b.dataset.go : false); });
+    const a = card.querySelector(`[data-go="${auto}"]`); if (a) waitPress(a, tok);
+  });
+}
+
+async function shopFlow(tok, L) {
+  const prices = store('ddalgi.prices', {}), ship = store('ddalgi.ship', { addr: '', msg: '', shop: 'coupang' });
+  if (!SHOPS[ship.shop]) ship.shop = 'coupang';
+  let items = L.items.map(n => ({ n, on: true, p: prices[priceKey(n)] ?? L.prices?.[n] ?? null, old: prices[priceKey(n)] ?? null }));
+  const ask = L.sample ? `살 것 목록을 아직 못 찾았어요. 예시로 보여 드릴게요 🍓<br><span class="muted">「우유, 계란, 휴지 사야 해」처럼 말하거나, AI 비서 메모에 「살 것: …」을 적어 두면 거기서 찾아요.</span>`
+    : `${L.from}에서 살 것 ${items.length}개를 찾았어요.<br><span class="muted">「${esc(L.text.length > 40 ? L.text.slice(0, 40) + '…' : L.text)}」</span><br>모자란 것만 골라서 주문할까요?`;
+  if (!await botSays(tok, ask, { think: 700 })) return;
+  // ① 모자란 것 고르기 + 쇼핑몰
+  const card = addCard(`<div class="card shop"></div>`);
+  const drawPick = () => card.innerHTML = `<div class="cart-h">🛒 모자란 것만 남겨 주세요</div>
+    <div class="pk-list">${items.map((x, i) => `<label class="pk ${x.on ? '' : 'off'}"><input type="checkbox" data-i="${i}" ${x.on ? 'checked' : ''}><span class="pe">${emo(x.n)}</span><span class="pn">${esc(x.n)}</span>${x.on ? '' : '<small>있어요</small>'}</label>`).join('')}</div>
+    <div class="mall-h">어디서 살까요?</div><div class="mall">${Object.entries(SHOPS).map(([k, s]) => `<button class="mchip ${k === ship.shop ? 'on' : ''}" data-shop="${k}">${s.name}</button>`).join('')}</div>
+    <div class="btns"><button class="btn white" data-go="no">그만둘래요</button><button class="btn berry" data-go="go">${items.filter(x => x.on).length}개 담기</button></div>`;
+  drawPick(); scrollDown();
+  card.onchange = e => { const i = e.target.dataset.i; if (i == null) return; items[i].on = e.target.checked; buzz(); drawPick(); };
+  card.onclick = e => { const k = e.target.closest('[data-shop]')?.dataset.shop; if (!k) return; ship.shop = k; keep('ddalgi.ship', ship); buzz(); drawPick(); };
+  for (;;) {
+    const r = await pick(card, tok, 'go'); if (!r) return;
+    if (r === 'no') { card.onchange = card.onclick = null; card.classList.add('faded'); await botSays(tok, '알겠어요. 필요할 때 다시 말해 주세요 🍓', { think: 400 }); return; }
+    if (items.some(x => x.on)) break;
+    toast('살 것을 하나는 남겨 주세요');
+  }
+  card.onchange = card.onclick = null;
+  items = items.filter(x => x.on);
+  // ② 장바구니에 담는 중 (사진이 하나씩 쌓여요)
+  setState('work');
+  card.innerHTML = `<div class="cart-h"><span class="spin"></span>장바구니에 담는 중 <b id="cartN" style="margin-left:auto;color:var(--berry)">0/${items.length}</b></div><div class="thumbs" id="th"></div>`;
+  for (let i = 0; i < items.length; i++) {
+    await sleep(380); if (tok !== token) return;
+    $('#cartN').textContent = `${i + 1}/${items.length}`;
+    if (i < 4) $('#th').insertAdjacentHTML('beforeend', `<div class="thumb pop" style="background:${TINT[i % 5]}">${emo(items[i].n)}</div>`);
+    else { $('#th .thumb:last-child .more')?.remove(); $('#th .thumb:last-child').insertAdjacentHTML('beforeend', `<span class="more pop">+${i - 2}</span>`); }
+  }
+  await sleep(450); if (tok !== token) return; setState('');
+  // ③ 결제 직전 승인 카드
+  const names = () => items.map(x => x.n);
+  const total = () => items.reduce((s, x) => s + (x.p || 0), 0), unknown = () => items.filter(x => x.p == null).length;
+  const totalHtml = () => `<b>${won(total())}</b>${unknown() ? `<small class="muted tot-note">값 모르는 것 ${unknown()}개 빼고</small>` : ''}`;
+  const drawOk = () => {
+    const d = arrive(ship.shop);
+    card.innerHTML = `<div class="ord-h">🔒 <b>주문 전에 확인해 주세요</b></div>${thumbsHtml(names())}
+      <div class="it-list">${items.map((x, i) => `<div class="it"><span class="pe">${emo(x.n)}</span><span class="pn">${esc(x.n)}${x.old != null && x.p != null && x.p !== x.old ? ` <span class="tag red">${x.p > x.old ? '▲' : '▼'} 값 바뀜</span>` : ''}</span>
+        <input class="pr" inputmode="numeric" placeholder="값" aria-label="${esc(x.n)} 값" data-i="${i}" value="${x.p ?? ''}"><button class="so" data-so="${i}" title="품절이면 눌러요">품절</button></div>`).join('')}</div>
+      <div class="kv ed" data-ed="addr"><span>배송지</span><b>${ship.addr ? esc(ship.addr) : '<i class="need">눌러서 적기</i>'}</b></div>
+      <div class="kv ed" data-ed="msg"><span>배송 메시지</span><b>${ship.msg ? esc(ship.msg) : '<i class="muted">없음 · 눌러서 적기</i>'}</b></div>
+      <div class="kv"><span>쇼핑몰</span><b>${SHOPS[ship.shop].name}</b></div>
+      <div class="kv"><span>품목</span><b>${items.length}개</b></div>
+      <div class="kv"><span>도착 예정</span><b>${d.getMonth() + 1}월 ${d.getDate()}일쯤</b></div>
+      <div class="kv total"><span>총 금액</span><span class="tot">${totalHtml()}</span></div>
+      <div class="btns"><button class="btn white" data-go="no">다시 고를래요</button><button class="btn berry" data-go="ok">승인하고 주문</button></div>`;
+  };
+  main().appendChild(card); drawOk(); card.classList.remove('card-in'); void card.offsetWidth; card.classList.add('card-in'); scrollDown();
+  if (!await botSays(tok, `결제 직전이라 멈췄어요 ✋ 값을 적으면 총 금액을 계산해요.${items.some(x => x.old != null) ? ' 지난번 값은 미리 넣어 뒀어요.' : ''}`, { think: 500 })) return;
+  // 값 적기 (적으면 기억해 두고, 지난번과 다르면 알려요)
+  card.addEventListener('change', async e => {
+    const i = e.target.dataset.i; if (i == null || !e.target.classList.contains('pr')) return;
+    const x = items[i], v = parseInt(String(e.target.value).replace(/[^\d]/g, ''), 10);
+    x.p = Number.isFinite(v) && v > 0 ? v : null;
+    if (x.p != null) { prices[priceKey(x.n)] = x.p; keep('ddalgi.prices', prices); }
+    drawOk();
+    if (x.old != null && x.p != null && x.p !== x.old) await botSays(token, `⚠️ 「${esc(x.n)}」 값이 지난번 ${won(x.old)}에서 <b>${won(x.p)}</b>${josa(won(x.p), '으로', '로')} ${x.p > x.old ? '올랐어요' : '내렸어요'}. 그래도 살까요? 아니면 대신할 것도 있어요.`, { think: 400 })
+      && actChips([['그대로 살게', null], ...altOf(x.n).map(a => [`🔁 ${a}`, async t => swap(t, x, a)])]);
+  });
+  const input2kv = async key => {
+    const el = card.querySelector(`[data-ed="${key}"] b`); if (!el || el.querySelector('input')) return;
+    el.innerHTML = `<input class="kvin" value="${esc(ship[key] || '')}" placeholder="${key === 'addr' ? '예: 우리학교 3학년 2반 교실' : '예: 교무실 앞에 놓아 주세요'}">`;
+    const inp = el.querySelector('input'); inp.focus();
+    const done = () => { ship[key] = inp.value.trim(); keep('ddalgi.ship', ship); drawOk(); };
+    inp.onblur = done; inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) inp.blur(); };
+  };
+  const swap = async (t, x, a) => { x.n = a; x.p = prices[priceKey(a)] ?? null; x.old = x.p; drawOk(); await botSays(t, `「${esc(a)}」${josa(a, '으로', '로')} 바꿔 담았어요 🔁`, { think: 400 }); };
+  card.addEventListener('click', async e => {
+    const ed = e.target.closest('[data-ed]')?.dataset.ed; if (ed) return input2kv(ed);
+    const so = e.target.closest('[data-so]')?.dataset.so; if (so == null) return;
+    const x = items[so], t = token; buzz();
+    items.splice(+so, 1); drawOk();
+    if (await botSays(t, `「${esc(x.n)}」${josa(x.n, '이', '가')} 품절이라 빼 뒀어요. 대신 이걸 담을까요?`, { think: 400 }))
+      actChips([...altOf(x.n).map(a => [`🔁 ${a}`, async t2 => { items.push({ n: a, on: true, p: prices[priceKey(a)] ?? null, old: prices[priceKey(a)] ?? null }); drawOk(); await botSays(t2, `「${esc(a)}」${josa(a, '을', '를')} 대신 담았어요 🛒`, { think: 400 }); }]), ['빼고 주문할게', null]]);
+  });
+  for (;;) {
+    const r = await pick(card, tok, 'ok'); if (!r) return;
+    if (r === 'no') { card.classList.add('faded'); return shopFlow(tok, { ...L, items: [...new Set([...L.items, ...names()])] }); }
+    if (!items.length) { toast('담은 게 없어요'); continue; }
+    if (!ship.addr && !DEMO) { toast('📦 배송지를 먼저 적어 주세요'); input2kv('addr'); continue; }
+    break;
+  }
+  // ④ 결제는 쇼핑몰에서 내가 (딸기는 돈을 쓰지 않아요)
+  const S = SHOPS[ship.shop], when = arrive(ship.shop); main().appendChild(card);
+  card.innerHTML = `<div class="ord-h">🧾 <b>${S.name}에서 결제해 주세요</b></div>
+    <div class="it-list">${items.map(x => `<a class="it link" href="${S.find(x.n)}" target="_blank" rel="noopener"><span class="pe">${emo(x.n)}</span><span class="pn">${esc(x.n)}</span><span class="go">찾기 ↗</span></a>`).join('')}</div>
+    <div class="kv"><span>배송지</span><b>${esc(ship.addr || '-')}</b></div>${ship.msg ? `<div class="kv"><span>배송 메시지</span><b>${esc(ship.msg)}</b></div>` : ''}
+    <div class="kv total"><span>총 금액</span><span class="tot">${totalHtml()}</span></div>
+    <div class="btns"><button class="btn white" data-go="no">그만둘래요</button><button class="btn berry" data-go="paid">다 주문했어요</button></div>`;
+  scrollDown();
+  if (!await botSays(tok, `딸기는 돈을 쓰지 않아요 🔒 하나씩 눌러 ${S.name}에서 담고 결제한 뒤 「다 주문했어요」를 눌러 주세요.`, { think: 500 })) return;
+  if (await pick(card, tok, 'paid') !== 'paid') { if (tok === token) { card.classList.add('faded'); await botSays(tok, '주문을 그만뒀어요. 목록은 그대로 둘게요 🍓', { think: 400 }); } return; }
+  // ⑤ 주문 완료 카드 + 기록 + AI 비서 할 일(도착 확인)
+  const order = { id: 'o' + Date.now().toString(36), at: new Date().toISOString(), shop: ship.shop, items: items.map(x => ({ n: x.n, p: x.p })), total: total(), unknown: unknown(), arrive: ymd(when), addr: ship.addr, msg: ship.msg, status: 'ordered', todo: '' };
+  if (user && !DEMO) {
+    const id = 't' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 6);
+    const data = { id, title: `📦 ${S.name} 주문 도착 확인 (${items[0].n}${items.length > 1 ? ` 외 ${items.length - 1}개` : ''})`, due: order.arrive, made: ymd(), done: false, shopOrder: order.id };
+    try { const { error } = await sb.from('ai_items').upsert({ id, kind: 'todo', data, deleted: false, user_id: user.id }); if (!error) order.todo = id; } catch (e) {}
+  }
+  const orders = store('ddalgi.orders', []); orders.unshift(order); keep('ddalgi.orders', orders.slice(0, 100));
+  const drawDone = () => card.innerHTML = `<div class="ord-h"><span class="ok">${ic('check', 16, 3)}</span><b>주문 완료!</b></div>${thumbsHtml(names())}
+    <div class="kv"><span>쇼핑몰</span><b>${S.name}</b></div><div class="kv"><span>품목</span><b>${items.length}개</b></div>
+    <div class="kv"><span>도착 예정</span><b>${when.getMonth() + 1}월 ${when.getDate()}일쯤</b></div>
+    <div class="kv total"><span>총 금액</span><span class="tot">${totalHtml()}</span></div>
+    <div class="btns"><button class="btn white" data-act2="cancel">취소하기</button><button class="btn berry" data-act2="track">배송 조회</button></div>`;
+  main().appendChild(card); drawDone(); card.classList.remove('card-in'); void card.offsetWidth; card.classList.add('card-in'); scrollDown();
+  setState('happy'); buzz([10, 40, 10]);
+  card.onclick = async e => {
+    const a = e.target.closest('[data-act2]')?.dataset.act2; if (!a) return; buzz();
+    if (a === 'track') { window.open(S.track, '_blank', 'noopener'); return; }
+    const t = token; card.onclick = null;
+    const os = store('ddalgi.orders', []), o = os.find(y => y.id === order.id); if (o) { o.status = 'canceled'; keep('ddalgi.orders', os); }
+    if (order.todo) { try { await sb.from('ai_items').update({ deleted: true }).eq('id', order.todo); } catch (e) {} }
+    card.querySelector('.ord-h').innerHTML = '<b>🚫 주문 취소로 적어 뒀어요</b>'; card.querySelector('.btns').remove(); card.classList.add('faded');
+    await botSays(t, `쇼핑몰 주문도 꼭 취소해 주세요. 주문 내역을 열어 드릴게요.`, { think: 400 }) && actChips([[`🧾 ${S.name} 주문 내역`, async () => { window.open(S.track, '_blank', 'noopener'); }]]);
+  };
+  await sleep(700); if (tok !== token) return;
+  await botSays(tok, `주문 기록했어요! ${when.getMonth() + 1}월 ${when.getDate()}일쯤 ${ship.addr ? esc(ship.addr) + josa(ship.addr, '으로', '로') + ' ' : ''}와요 📦${order.todo ? '<br><span class="muted">AI 비서 할 일에 「도착 확인」도 넣었어요.</span>' : ''}`, { state: 'happy', think: 600 });
+}
+
 // ───────── 4단계 화면 6개 ─────────
 const SCREENS = {
   // 0. 첫 실행과 가입 (7단계)
@@ -1076,44 +1286,18 @@ const SCREENS = {
     if (DEMO && tok === token) { openLp($('#main .row.bot .bubble')); await sleep(1800); closeLp(); } // 길게 누르기 메뉴 보여 주기
   } },
 
-  // 2. 주문
-  2: { name: '🛒 주문', async run(tok) {
+  // 2. 주문 (11단계) — AI 비서 메모·할 일에서 살 것 찾기, 없으면 예시
+  2: { name: '🛒 주문', async run(tok, opt = {}) {
     frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
-    if (!await botSays(tok, '메일로 온 「겨울방학 준비물 목록」을 봤어요. 교실에 없는 것만 골라서 주문해 드릴까요?', { think: 700 })) return;
-    if (!await meSays(tok, '응, 부탁해', 900)) return;
-    if (!await botSays(tok, '문구 쇼핑몰에서 담을게요. 결제 전에는 꼭 여쭤볼게요.', { state: 'work' })) return;
-    setState('work');
-    const items = [['✏️', '#fff0f3'], ['📒', '#fff8e1'], ['🖍️', '#eef7ff'], ['🧴', '#effaf1']];
-    const card = addCard(`<div class="card"><div class="cart-h"><span class="spin"></span>장바구니에 담는 중 <b id="cartN" style="margin-left:auto;color:var(--berry)">0/7</b></div><div class="thumbs" id="th"></div></div>`);
-    for (let i = 0; i < 7; i++) {
-      await sleep(380); if (tok !== token) return;
-      $('#cartN').textContent = (i + 1) + '/7';
-      if (i < 4) $('#th').insertAdjacentHTML('beforeend', `<div class="thumb pop" style="background:${items[i][1]}">${items[i][0]}</div>`);
-      if (i === 6) $('#th .thumb:last-child').insertAdjacentHTML('beforeend', '<span class="more pop">+3</span>');
+    let L = opt.text ? { from: '💬 내 말', text: opt.text, items: parseList(opt.text) } : null;
+    if (!L) {
+      const think = botSays(tok, '살 것 목록을 찾아볼게요 🔍', { think: 500, state: 'work' });
+      const [ok, ls] = await Promise.all([think, DEMO ? [] : findLists()]); if (!ok || tok !== token) return;
+      if (ls === null) toast('⚠️ AI 비서 메모를 읽지 못했어요');
+      L = ls?.[0] || { from: '예시', text: '', sample: true, items: ['색연필', '스케치북', '물풀', '가위', 'A4 복사지', '크레파스', '지우개'],
+        prices: { '색연필': 6500, '스케치북': 3000, '물풀': 1200, '가위': 2500, 'A4 복사지': 24900, '크레파스': 5800, '지우개': 900 } };
     }
-    await sleep(500); if (tok !== token) return;
-    setState('');
-    const thumbs = $('#th').outerHTML;
-    card.outerHTML; card.innerHTML = `<div class="ord-h">🔒 <b>주문 전에 확인해 주세요</b></div>${thumbs}
-      <div class="kv"><span>배송지</span><b>우리학교 3학년 2반 교실</b></div>
-      <div class="kv"><span>배송 메시지</span><b>교무실 앞에 놓아 주세요</b></div>
-      <div class="kv"><span>쇼핑몰</span><b>문구 도매몰</b></div>
-      <div class="kv"><span>품목</span><b>7개</b></div>
-      <div class="kv"><span>도착 예정</span><b>${plus(2).getMonth() + 1}월 ${plus(2).getDate()}일</b></div>
-      <div class="kv total"><span>총 결제</span><b>48,300원</b></div>
-      <div class="btns"><button class="btn white">다시 고를래요</button><button class="btn berry" id="approve">승인하고 주문</button></div>`;
-    card.classList.remove('card-in'); void card.offsetWidth; card.classList.add('card-in'); scrollDown();
-    if (!await waitPress($('#approve'), tok)) return;
-    card.innerHTML = `<div class="ord-h"><span class="ok">${ic('check', 16, 3)}</span><b>주문 완료!</b></div>${thumbs}
-      <div class="kv"><span>쇼핑몰</span><b>문구 도매몰</b></div><div class="kv"><span>품목</span><b>7개</b></div>
-      <div class="kv"><span>도착 예정</span><b>${plus(2).getMonth() + 1}월 ${plus(2).getDate()}일</b></div>
-      <div class="kv total"><span>총 결제</span><b>48,300원</b></div>
-      <div class="btns"><button class="btn white">취소하기</button><button class="btn berry" id="track">배송 조회</button></div>`;
-    $('#track').onclick = () => toast('🚚 배송 조회는 11단계에서 만들어요');
-    setState('happy');
-    await sleep(900); if (tok !== token) return;
-    await botSays(tok, `주문했어요! ${md(plus(2)).slice(0, -3)}에 교실로 와요 📦`, { state: 'happy', think: 600 });
-    await sleep(1500);
+    await shopFlow(tok, L);
   } },
 
   // 3. 브라우저 예약
