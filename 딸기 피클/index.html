@@ -776,6 +776,97 @@ const SCREENS = {
     setState('wave');
     await sleep(DEMO ? 3500 : 1500);
   } },
+
+  // 6. 딸기 꾸미기 (8단계)
+  6: { name: '🎨 꾸미기', async run(tok, opt = {}) {
+    const L = { ...LOOK }; // 고르는 동안의 모습 (「이 딸기로 할게요」를 눌러야 저장)
+    const OPTS = {
+      face: [['smile', '웃음'], ['wink', '윙크'], ['pout', '새침'], ['sleepy', '졸림']],
+      prop: [['none', '없음'], ['ribbon', '리본'], ['glasses', '안경'], ['hat', '모자'], ['headset', '헤드셋']],
+      mat: [['base', '기본'], ['jelly', '젤리'], ['shine', '반짝']],
+    };
+    phone.className = 'phone';
+    phone.innerHTML = statusBar() + `<header class="head page">${opt.first ? '<span class="round ghost"></span>' : `<button class="round press" data-act="back" aria-label="뒤로">${ic('back')}</button>`}
+      <b>내 딸기 꾸미기</b><button class="round press" id="dice" aria-label="무작위로 섞기" style="font-size:20px">🎲</button></header>
+      <div class="lk-stage"><div class="lk-bot" id="lkBot"></div><div class="pill-name" id="lkName"></div></div>
+      <div class="lk-panel" id="lkPanel">
+        <div class="lk-sec"><div class="lk-t">이름</div><input class="field" id="lkIn" maxlength="8" placeholder="딸기" autocomplete="off"></div>
+        <div class="lk-sec"><div class="lk-t">색 <small id="toneTxt"></small></div>
+          <div class="lk-tone"><input type="range" id="tone" min="0" max="100" aria-label="분홍에서 진한 빨강까지"><button class="lk-white press" id="white">🤍 하얀 딸기</button></div></div>
+        ${Object.entries({ face: '표정', prop: '소품', mat: '재질' }).map(([k, t]) => `<div class="lk-sec"><div class="lk-t">${t}</div><div class="lk-opts" data-k="${k}"></div></div>`).join('')}
+        <div class="lk-sec"><div class="lk-t">목소리 <small>폰·브라우저에 들어 있는 목소리 (무료)</small></div>
+          <div class="lk-voice"><select class="field" id="voice"></select><button class="round press" id="play" aria-label="미리 듣기">▶</button></div></div>
+      </div>
+      <div class="lk-foot"><button class="btn berry big press" id="lkDone">이 딸기로 할게요</button></div><div class="toast" id="toast"></div>`;
+    const panel = $('#lkPanel'), name = () => (L.name || '').trim() || '딸기';
+    const draw = (state, spin) => {
+      $('#lkBot').innerHTML = bot({ size: 170, id: 'headBot', look: L });
+      $('#lkBot').classList.toggle('spin', !!spin);
+      $('#lkName').textContent = name();
+      $('#tone').value = L.tone;
+      $('#toneTxt').textContent = L.white ? '하얀 딸기' : L.tone < 34 ? '분홍' : L.tone > 66 ? '진한 빨강' : '딸기색';
+      $('#white').classList.toggle('on', !!L.white);
+      panel.querySelectorAll('.lk-opts').forEach(box => {
+        const k = box.dataset.k;
+        box.innerHTML = OPTS[k].map(([v, l]) => `<button class="lk-o press ${L[k] === v ? 'on' : ''}" data-v="${v}">${bot({ size: 46, look: { ...L, [k]: v } })}<span>${l}</span></button>`).join('');
+      });
+      if (state) setState(state);
+    };
+    $('#lkIn').value = L.name === '딸기' ? '' : L.name;
+    draw('wave');
+    // 고르기
+    panel.addEventListener('click', e => {
+      const o = e.target.closest('.lk-o'); if (!o) return;
+      const k = o.parentElement.dataset.k; if (L[k] === o.dataset.v) return;
+      buzz(); L[k] = o.dataset.v; draw(k === 'face' ? 'talk' : 'happy');
+      if (k === 'face') later(() => setState(''), 700);
+    });
+    $('#tone').oninput = e => { L.tone = +e.target.value; L.white = false; draw(); };
+    $('#white').onclick = () => { buzz(); L.white = !L.white; draw('happy'); };
+    $('#lkIn').oninput = e => { L.name = e.target.value.trim() || '딸기'; $('#lkName').textContent = name(); };
+    const pick = a => a[Math.floor(Math.random() * a.length)][0];
+    $('#dice').onclick = () => {
+      buzz([8, 30, 8]);
+      Object.assign(L, { tone: Math.round(Math.random() * 100), white: Math.random() < .15, face: pick(OPTS.face), prop: pick(OPTS.prop), mat: pick(OPTS.mat) });
+      draw('happy', true);
+    };
+    // 목소리
+    const vs = $('#voice');
+    const fillVoices = () => {
+      const all = speechSynthesis.getVoices(), ko = all.filter(v => /^ko/i.test(v.lang)), list = ko.length ? ko : all;
+      vs.innerHTML = `<option value="">기본 목소리</option>` + list.map(v => `<option value="${esc(v.name)}">${esc(v.name.replace(/^(Microsoft|Google)\s+/, ''))}${ko.length ? '' : ' · ' + esc(v.lang)}</option>`).join('');
+      vs.value = list.some(v => v.name === L.voice) ? L.voice : '';
+    };
+    const hello = () => { buzz(); if (!sayAloud(`안녕하세요! 저는 ${name()}${iyeyo(name())}. 무엇이든 맡겨 주세요.`, L)) toast('이 브라우저는 읽어 주기가 없어요'); };
+    if ('speechSynthesis' in window) { fillVoices(); speechSynthesis.onvoiceschanged = () => { if (tok === token) fillVoices(); }; }
+    else { vs.innerHTML = '<option>이 브라우저는 읽어 주기가 없어요</option>'; vs.disabled = true; }
+    vs.onchange = () => { L.voice = vs.value; hello(); };
+    $('#play').onclick = hello;
+    // 다 골랐어요 → 딸기가 머리 자리로 날아가요
+    const done = $('#lkDone');
+    done.onclick = async () => {
+      if (done.disabled) return; done.disabled = true;
+      buzz([10, 60, 10]); try { speechSynthesis.cancel(); } catch (e) {}
+      L.name = name();
+      if (!DEMO) { LOOK = { ...L }; saveLook(); }
+      setState('happy'); await sleep(650); if (tok !== token) return;
+      const b = $('#lkBot'), r = b.getBoundingClientRect(), st = $('.status', phone).getBoundingClientRect(), pr = phone.getBoundingClientRect();
+      const tx = pr.left + pr.width / 2 - (r.left + r.width / 2), ty = st.bottom + 32 - (r.top + r.height / 2);
+      phone.classList.add('lk-fly');
+      b.style.transition = 'transform .55s cubic-bezier(.5,0,.3,1)';
+      b.style.transform = `translate(${tx}px,${ty}px) scale(${44 / 170})`;
+      await sleep(560); if (tok !== token || DEMO) return;
+      history.replaceState(null, '', location.pathname + (document.documentElement.dataset.theme ? '?theme=' + document.documentElement.dataset.theme : ''));
+      await show(1, { landed: true });
+    };
+    if (DEMO) {
+      const tap = async sel => { await sleep(850); if (tok !== token) return false; const el = typeof sel === 'string' ? $(sel) : sel(); el.classList.add('pressing'); await sleep(150); el.classList.remove('pressing'); el.click(); return true; };
+      for (const s of [() => $('.lk-opts[data-k=face] [data-v=wink]'), () => $('.lk-opts[data-k=prop] [data-v=ribbon]'), () => $('.lk-opts[data-k=mat] [data-v=shine]'), '#dice', '#dice'])
+        if (!await tap(s)) return;
+      if (!await waitPress(done, tok, 1200)) return;
+      await sleep(1400);
+    }
+  } },
 };
 
 // ───────── 고르기·자동 재생 ─────────
