@@ -124,6 +124,22 @@ body.demo .phone{max-height:none}
 .ok{width:28px;height:28px;border-radius:50%;background:var(--leaf2);color:#fff;display:grid;place-items:center;flex:none;animation:okPop .45s var(--spring) both}
 @keyframes okPop{from{transform:scale(0)}}
 
+/* 12단계 딸기의 브라우저 */
+.mini.shot{position:relative;padding:0;overflow:hidden;cursor:zoom-in}
+.mini.shot img{display:block;width:100%;max-height:230px;object-fit:cover;object-position:top}
+.brw .btn{display:flex;align-items:center;justify-content:center}
+.shot-wait{padding:26px 10px;text-align:center;color:var(--gray);font-size:13px}
+.bf .fl{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:700;color:var(--gray);margin:6px 0;flex:1;min-width:0}
+.bf .fl small{font-weight:500}
+.bf input:not([type=checkbox]){height:36px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:14px;color:var(--text);background:var(--card);min-width:0;width:100%}
+.bf input:focus{outline:none;border-color:var(--berry)}
+.bf .fr{display:flex;gap:6px}
+.bf .ck{display:flex;align-items:center;gap:8px;font-size:13.5px;margin:8px 0 0}
+.bf .ck input{width:18px;height:18px;accent-color:var(--berry)}
+.bf .more-op{margin-top:8px;font-size:13px}.bf .more-op summary{cursor:pointer;color:var(--berry);font-weight:700}
+.big-scrim{position:absolute;inset:0;z-index:60;background:rgba(20,16,32,.94);display:grid;place-items:center;padding:16px}
+.big-box{width:100%;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.big-box img{width:100%;border-radius:12px;background:#fff}
 /* 11단계 쇼핑 */
 .pk-list,.it-list{display:flex;flex-direction:column;gap:2px;margin:2px 0 8px}
 .pk,.it{display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:10px;font-size:14.5px}
@@ -398,7 +414,7 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.7.0</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.8.0</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -666,6 +682,7 @@ function wireInput() {
     const tok = token; inp.value = ''; inp.oninput(); awayFromEnd = false; // 내가 보내면 맨 아래로
     const q = replyTo ? `<div class="quote">↩ ${esc(replyTo)}</div>` : ''; setReply('');
     add('me', q + esc(v));
+    if (/예약|예매/.test(v) && !DEMO && await whoAmI()) { const u = (v.match(/https?:\/\/\S+/) || [''])[0]; await bookForm(tok, { url: u, what: v.replace(u, '').replace(/\s*(예약|예매)\s*(해\s*줘|해\s*주세요|하고\s*싶어|좀)?\s*[.!~?]*$/, '').trim() }); return; } // 📅 12단계
     if (SHOPWORD.test(v) && parseList(v).length) { await shopFlow(tok, { from: '💬 내 말', text: v, items: parseList(v) }); return; } // 🛒 11단계
     await botSays(tok, q ? '그 말에 이어서 답할게요. 지금은 미리 보기라서 정해진 화면만 보여 드려요 🍓' : '지금은 미리 보기라서 정해진 화면만 보여 드려요 🍓');
   };
@@ -1260,6 +1277,192 @@ async function tellDeliveries(tok) {
   }]]);
 }
 
+// ───────── 12단계 딸기의 브라우저 ─────────
+// 예약은 AI 비서의 🖥️ PC 일꾼이 해요(PC에서 따로 연 창). 딸기는 일을 맡기고(ai_tasks), 일꾼이 올리는 화면·상태를 보여 주고, 허락을 받아 넘겨요.
+// 🛡️ 안전 모드 그대로: 코레일·SRT는 안 맡기고, 정각 예약은 확정을 꼭 묻고, 결제·보내기 버튼 앞에선 일꾼이 늘 허락을 받아요.
+const BOOK_BLOCK = /(letskorail|korail)\.com|srail\.(kr|or\.kr)/i;
+const TST = { queued: '⏳ 기다리는 중', running: '▶️ 하는 중', need_ok: '✋ 허락 필요', done: '✅ 끝', failed: '❌ 못 했어요', stopped: '⏹️ 멈춤' };
+const LIVE = ['queued', 'running', 'need_ok'];
+const okDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+const dayLabel = s => { const d = new Date(s + 'T00:00:00'); return `${d.getMonth() + 1}월 ${d.getDate()}일(${'일월화수목금토'[d.getDay()]})`; };
+const hostOf = u => { try { return new URL(u).host.replace(/^www\./, ''); } catch (e) { return ''; } };
+async function whoAmI() { if (sb && !user) { try { user = (await sb.auth.getSession()).data?.session?.user || null; } catch (e) {} } return !!(sb && user); }
+async function workerState() {
+  try { const { data } = await sb.from('ai_workers').select('name,last_seen').order('last_seen', { ascending: false }).limit(1); const w = data?.[0]; return w ? { name: w.name, on: Date.now() - new Date(w.last_seen) < 90000 } : null; }
+  catch (e) { return null; }
+}
+// AI 비서 bookSpec과 같은 모양 (일꾼이 이 목표 글을 읽고 해요)
+function bookSpec(b) {
+  const when = b.from || b.to ? `${b.from || '아무 때'}~${b.to || '끝'} 사이에서 가장 이른 빈 시간` : '가장 이른 빈 시간';
+  const goal = `[예약] ${b.what}
+- 날짜: ${okDay(b.date) ? `${dayLabel(b.date)} (${b.date})` : '정하지 않음 — 가장 빠른 날'}
+- 시간: ${when}
+${b.people ? `- 인원·옵션: ${b.people}\n` : ''}${b.alt ? `- 안 되면 이것도 괜찮음: ${b.alt}` : '- 위 날짜·시간대 말고 다른 건 고르지 마'}
+- 요청사항·메모 칸은 비워 둬`;
+  const spec = { book: true, url: b.url, goal, what: b.what, date: okDay(b.date) ? b.date : '', auto: b.mode === 'auto', cal: !!b.cal, from: 'ddalgi' };
+  const at = b.at ? new Date(b.at) : null;
+  if (at && !isNaN(at) && at > Date.now()) spec.at = at.toISOString();
+  if (spec.at) spec.auto = false; // 🛡️ 정각 예약은 확정을 꼭 물어봐요
+  if (b.retry) { spec.retry = 30; spec.retry_until = new Date((spec.at ? at.getTime() : Date.now()) + 12 * 3600e3).toISOString(); }
+  return spec;
+}
+async function addTaskRow(kind, title, spec) {
+  const { data, error } = await sb.from('ai_tasks').insert({ user_id: user.id, kind, title: String(title).slice(0, 80), spec }).select().single();
+  if (error) throw new Error(error.message); return data;
+}
+
+// 📅 예약 맡기기 카드
+async function bookForm(tok, pre = {}) {
+  const card = addCard(`<div class="card bf">
+    <div class="cart-h">📅 무엇을 예약할까요?</div>
+    <label class="fl">예약 페이지 주소<input name="url" inputmode="url" placeholder="https://booking.naver.com/…" value="${esc(pre.url || '')}"></label>
+    <label class="fl">무엇을<input name="what" placeholder="예: 방탈출 2명, 미용실 커트" value="${esc(pre.what || '')}"></label>
+    <label class="fl">날짜<input name="date" type="date" value="${esc(pre.date || '')}"></label>
+    <div class="fr"><label class="fl">언제부터<input name="from" type="time"></label><label class="fl">언제까지<input name="to" type="time"></label></div>
+    <label class="fl">인원·옵션 <small>(없으면 비워 두기)</small><input name="people" placeholder="예: 2명, 커트+샴푸"></label>
+    <label class="fl">안 되면 이것도 괜찮아요 <small>(없으면 비워 두기)</small><input name="alt" placeholder="예: 다음 날 저녁도 괜찮음"></label>
+    <div class="mall-h">마지막 확정은</div>
+    <div class="mall"><button class="mchip on" data-mode="ask">✋ 확정 전 물어보기</button><button class="mchip" data-mode="auto">🤖 끝까지 자동</button></div>
+    <label class="ck"><input type="checkbox" name="retry"> 자리가 없으면 30분마다 다시 보기 (10번까지)</label>
+    <label class="ck"><input type="checkbox" name="cal" checked> 예약되면 캘린더에 넣기</label>
+    <details class="more-op"><summary>⏰ 정해진 시각에 열리는 예약이에요</summary><label class="fl">예약이 열리는 시각<input name="at" type="datetime-local"></label><small class="muted">그 시각 10분 전에 PC 창을 열어 두고 기다려요. 이때는 확정을 꼭 물어봐요.</small></details>
+    <div class="btns"><button class="btn white" data-go="no">그만두기</button><button class="btn berry" data-go="ok">딸기에게 맡기기</button></div></div>`);
+  let mode = 'ask';
+  card.onclick = e => { const m = e.target.closest('[data-mode]')?.dataset.mode; if (!m) return; mode = m; buzz(); card.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); };
+  const val = n => card.querySelector(`[name="${n}"]`)[card.querySelector(`[name="${n}"]`).type === 'checkbox' ? 'checked' : 'value'];
+  for (;;) {
+    const r = await pick(card, tok, 'ok'); if (!r) return;
+    if (r === 'no') { card.classList.add('faded'); await botSays(tok, '알겠어요. 예약할 게 생기면 말해 주세요 🍓', { think: 400 }); return; }
+    const b = { url: val('url').trim(), what: val('what').trim(), date: val('date'), from: val('from'), to: val('to'), people: val('people').trim(), alt: val('alt').trim(), retry: val('retry'), cal: val('cal'), at: val('at'), mode };
+    if (!/^https?:\/\/\S+$/i.test(b.url)) { toast('예약 페이지 주소(https://…)를 넣어 주세요'); continue; }
+    if (BOOK_BLOCK.test(b.url)) { toast('🚫 코레일·SRT는 자동 예매를 금지해서(계정 정지 위험) 맡길 수 없어요'); continue; }
+    if (!b.what) { toast('무엇을 예약할지 적어 주세요'); continue; }
+    card.onclick = null;
+    let t;
+    try { t = await addTaskRow('do', b.what, bookSpec(b)); } catch (e) { toast('⚠️ 맡기지 못했어요: ' + e.message); continue; }
+    card.remove();
+    add('me', `📅 ${esc(b.what)}${okDay(b.date) ? ' · ' + dayLabel(b.date) : ''}${b.from || b.to ? ` ${b.from || ''}~${b.to || ''}` : ''} 예약해 줘`);
+    const w = await workerState();
+    await botSays(tok, w?.on ? `맡겼어요! ${esc(w.name)} PC에서 창을 열고 시작해요. ${t.spec.auto ? '끝까지 해 볼게요.' : '확정 전에 꼭 물어볼게요.'}` : '맡겨 뒀어요. 지금은 PC 일꾼이 꺼져 있어서, PC에서 일꾼이 켜지면 바로 시작해요 🖥️', { state: 'work' });
+    watchTask(tok, t);
+    return;
+  }
+}
+// 👀 가격·빈자리 지켜보기 (일꾼의 지켜보기: 글자가 나오면 폰 알림)
+async function watchForm(tok) {
+  const card = addCard(`<div class="card bf"><div class="cart-h">👀 가격 지켜보기</div>
+    <label class="fl">지켜볼 페이지 주소<input name="url" inputmode="url" placeholder="https://…"></label>
+    <label class="fl">이 글자가 나오면 알려 주기<input name="text" placeholder="예: 29,000원 · 특가 · 예약가능"></label>
+    <small class="muted">원하는 가격이나 "특가" 같은 글자가 화면에 나오면 폰으로 먼저 알려 줘요. 5분마다 12시간 동안 봐요.</small>
+    <div class="btns"><button class="btn white" data-go="no">그만두기</button><button class="btn berry" data-go="ok">지켜봐 줘</button></div></div>`);
+  for (;;) {
+    const r = await pick(card, tok, 'ok'); if (!r) return;
+    if (r === 'no') { card.classList.add('faded'); return; }
+    const url = card.querySelector('[name=url]').value.trim(), text = card.querySelector('[name=text]').value.trim();
+    if (!/^https?:\/\/\S+$/i.test(url) || !text) { toast('주소(https://…)와 찾을 글자를 넣어 주세요'); continue; }
+    if (BOOK_BLOCK.test(url)) { toast('🚫 코레일·SRT는 자동 프로그램을 금지해서 지켜볼 수 없어요'); continue; }
+    try { const t = await addTaskRow('watch', `${text} 나오면 알림`, { url, text, mode: 'appear', every: 300, hours: 12, from: 'ddalgi' }); card.remove(); add('me', `👀 「${esc(text)}」 나오면 알려 줘`); await botSays(tok, '지켜볼게요! 나오면 폰으로 먼저 알려 드릴게요 🔔', { state: 'happy' }); watchTask(tok, t); }
+    catch (e) { toast('⚠️ ' + e.message); continue; }
+    return;
+  }
+}
+
+// 예약 끝 카드에 쓸 것: 일꾼이 쓴 요약에서 예약 번호·금액 찾기
+const findNo = s => (/(예약|예매|주문|접수)\s*번호\s*[:：]?\s*([A-Za-z0-9-]{4,})/.exec(s || '') || [])[2] || '';
+const findWon = s => (/([\d,]{3,})\s*원/.exec(s || '') || [])[1] || '';
+const elapsed = iso => { const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000)); return s >= 3600 ? `${Math.floor(s / 3600)}:${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}` : `${Math.floor(s / 60)}:${p2(s % 60)}`; };
+function brInner(t) {
+  const s = t.spec || {}, live = LIVE.includes(t.status), need = t.status === 'need_ok';
+  const head = `<div class="br-h">${bot({ size: 22 })}${esc(LOOK.name || '딸기')}의 브라우저<span class="tag ${need ? 'red' : ''}" style="margin-left:auto">${TST[t.status] || t.status}</span></div>`;
+  if (t.status === 'done' && t.kind === 'do') {
+    const r = t.result || {}, sum = r.summary || '', no = findNo(sum), won = findWon(sum), c = r.cal;
+    return `${head}<div class="ord-h" style="margin-top:8px"><span class="ok">${ic('check', 16, 3)}</span><b>예약 끝!</b>${r.verified === false ? '<span class="tag red">확인 필요</span>' : ''}</div>
+      ${t.shot ? `<div class="mini shot" data-big="1"><img src="${t.shot}" alt="예약 끝 화면"></div>` : ''}
+      <div class="kv"><span>무엇</span><b>${esc(s.what || t.title)}</b></div>
+      ${no ? `<div class="kv"><span>예약 번호</span><b>${esc(no)}</b></div>` : ''}
+      <div class="kv"><span>날짜</span><b>${c ? esc(dayLabel(c.date) + (c.time ? ' ' + c.time : '')) : okDay(s.date) ? esc(dayLabel(s.date)) : '요약을 봐 주세요'}</b></div>
+      ${won ? `<div class="kv total"><span>금액</span><span class="tot"><b>${esc(won)}원</b></span></div>` : ''}
+      <div class="kv"><span>취소 규정</span><b>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">예약 페이지에서 보기 ↗</a>` : '예약 사이트에서 확인'}</b></div>
+      ${sum ? `<div class="muted" style="margin-top:6px">📋 ${esc(sum)}</div>` : ''}
+      ${r.verified === false ? '<div class="muted" style="color:var(--berry)">⚠️ 화면에서 확인 글자를 못 찾았어요. 예약 페이지에서 직접 봐 주세요.</div>' : ''}`;
+  }
+  return `${head}
+    <div class="br-s">${live ? '<span class="live"></span>' : ''}<span class="brMsg">${esc((need ? '✋ ' + (t.need?.action || '허락이 필요해요') : t.step) || (t.status === 'queued' ? 'PC 일꾼을 기다리는 중...' : '...'))}</span>${live ? ` · <span class="brT">${elapsed(t.created_at)}</span>` : ''}</div>
+    <div class="mini shot" data-big="1"><div class="mini-url">🔒 ${esc(hostOf(s.url || t.result?.url || '') || (s.bus ? 'kobus.co.kr' : 'PC 일꾼'))}</div>${t.shot ? `<img src="${t.shot}" alt="일꾼이 보는 화면">` : `<div class="shot-wait">${t.status === 'queued' ? '🖥️ PC 일꾼이 창을 열면 여기에 보여요' : '화면을 받는 중...'}</div>`}</div>
+    ${t.result?.summary && t.status !== 'done' ? `<div class="muted">📋 ${esc(t.result.summary)}</div>` : ''}
+    <div class="btns">${need ? `<button class="btn white" data-ans="no">안 함</button><button class="btn berry" data-ans="yes">허락</button>`
+      : live ? `<button class="btn white" data-stop="1">멈추기</button><button class="btn ink" data-big="1">${ic('globe', 18)}&nbsp;브라우저 열기</button>`
+      : `<button class="btn ink" data-big="1">${ic('globe', 18)}&nbsp;화면 크게 보기</button>`}</div>`;
+}
+// 크게 열기: 일꾼 화면을 크게 + 이 기기에서 그 페이지 열기
+function openBig(t) {
+  $('.big-scrim')?.remove();
+  const u = t.result?.url || t.spec?.url || '';
+  phone.insertAdjacentHTML('beforeend', `<div class="big-scrim"><div class="big-box">${t.shot ? `<img src="${t.shot}" alt="일꾼이 보는 화면">` : '<div class="shot-wait">아직 화면이 없어요</div>'}
+    <div class="muted" style="color:#fff">🖥️ PC 일꾼 창에서 직접 이어서 할 수 있어요. 로그인·본인 인증은 거기서 해 주세요.</div>
+    <div class="btns">${u ? `<a class="btn berry" href="${esc(u)}" target="_blank" rel="noopener" style="display:grid;place-items:center;text-decoration:none">이 기기에서 열기 ↗</a>` : ''}<button class="btn white" data-close="1">닫기</button></div></div></div>`);
+  $('.big-scrim').onclick = e => { if (e.target.dataset.close || e.target.classList.contains('big-scrim')) $('.big-scrim').remove(); };
+}
+// 맡긴 일 하나를 카드로 따라가요 (3초마다 새로 받아요)
+function watchTask(tok, t0) {
+  let t = t0, lastShot = t.shot, lastStatus = t.status, saidNeed = '';
+  const card = addCard(`<div class="card brw" data-tid="${t.id}">${brInner(t)}</div>`);
+  const draw = () => { card.innerHTML = brInner(t); };
+  card.onclick = async e => {
+    if (e.target.closest('[data-big]')) return openBig(t);
+    const ans = e.target.closest('[data-ans]')?.dataset.ans, stop = e.target.closest('[data-stop]');
+    if (!ans && !stop) return; buzz();
+    const patch = ans ? { answer: ans, status: 'running', need: null } : { status: 'stopped', step: '딸기에서 멈췄어요' };
+    const { error } = await sb.from('ai_tasks').update(patch).eq('id', t.id);
+    if (error) return toast('⚠️ 보내지 못했어요');
+    Object.assign(t, patch); draw();
+    toast(ans === 'yes' ? '✅ 허락했어요. 일꾼이 이어서 해요' : ans ? '🚫 하지 말라고 했어요' : '⏹️ 멈추라고 했어요');
+  };
+  if (!LIVE.includes(t.status)) return card;
+  setState('work');
+  every(() => { const el = card.querySelector('.brT'); if (el && LIVE.includes(t.status)) el.textContent = elapsed(t.created_at); }, 1000);
+  let busy = false;
+  every(async () => {
+    if (busy || tok !== token) return; busy = true;
+    try {
+      const { data } = await sb.from('ai_tasks').select('*').eq('id', t.id).maybeSingle();
+      if (!data || tok !== token) return;
+      const changed = data.status !== lastStatus || data.shot !== lastShot || data.step !== t.step;
+      t = data; if (!changed) return;
+      draw();
+      if (data.shot !== lastShot) { const m = card.querySelector('.mini.shot'); m?.insertAdjacentHTML('beforeend', '<span class="ripple" style="left:50%;top:50%"></span>'); } // 새 화면이 오면 톡
+      lastShot = data.shot;
+      if (data.status !== lastStatus) {
+        lastStatus = data.status; main().appendChild(card); scrollDown(); // 새 소식이 있으면 카드를 아래로
+        if (data.status === 'need_ok' && saidNeed !== data.need?.action) {
+          saidNeed = data.need?.action; buzz([20, 60, 20]); setState('talk');
+          await botSays(tok, /로그인|인증/.test(data.need?.action || '') ? `🔐 로그인이 필요해요. ${esc(data.need.action)}` : `✋ 여기서 멈췄어요: <b>${esc(data.need?.action || '')}</b><br><span class="muted">${esc(data.need?.why || '')}</span><br>카드에서 [허락] 또는 [안 함]을 눌러 주세요.`, { think: 300 });
+        } else if (data.status === 'done') {
+          setState('happy'); buzz([10, 40, 10]);
+          if (data.kind === 'watch') await botSays(tok, `🔔 ${esc(data.result?.summary || '찾던 게 나왔어요!')}`, { state: 'happy' });
+          else await afterBook(tok, data);
+        } else if (data.status === 'failed') { setState(''); await botSays(tok, `😢 ${esc(data.step || '못 했어요')}`, { think: 300 }); }
+        else if (data.status === 'running') setState('work');
+      }
+    } catch (e) {} finally { busy = false; }
+  }, 3000);
+  return card;
+}
+// 예약 끝: 캘린더에 넣을까요?
+async function afterBook(tok, t) {
+  const r = t.result || {}, s = t.spec || {};
+  if (r.cal) { await botSays(tok, `예약했어요! 📅 ${esc(r.cal.where)}에도 넣어 뒀어요.`, { state: 'happy' }); return; }
+  const date = okDay(r.date) ? r.date : s.date;
+  if (!await botSays(tok, r.verified === false ? '끝났다고 하는데 화면에서 확인을 못 했어요. 예약 페이지에서 한 번 봐 주세요.' : `예약했어요! 🎉${okDay(date) ? ' 캘린더에 넣을까요?' : ''}`, { state: 'happy' })) return;
+  if (!okDay(date) || r.verified === false) return;
+  actChips([['📅 캘린더에 넣어 줘', async t2 => {
+    const id = 'e' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 6);
+    const data = { id, title: (s.what || t.title).slice(0, 60), date, time: '', made: ymd(), from: 'ddalgi-book' };
+    const { error } = await sb.from('ai_items').upsert({ id, kind: 'event', data, deleted: false, user_id: user.id });
+    await botSays(t2, error ? '⚠️ 캘린더에 넣지 못했어요' : `📅 ${dayLabel(date)}에 넣었어요. AI 비서 일정에서도 보여요.`, { think: 400 });
+  }], ['괜찮아', null]]);
+}
+
 // ───────── 4단계 화면 6개 ─────────
 const SCREENS = {
   // 0. 첫 실행과 가입 (7단계)
@@ -1364,6 +1567,20 @@ const SCREENS = {
   // 3. 브라우저 예약
   3: { name: '🌐 브라우저', async run(tok) {
     frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+    // 12단계: 로그인돼 있으면 진짜로 (AI 비서 PC 일꾼에게 맡겨요). 아니면 아래 예시를 보여 줘요
+    if (!DEMO && await whoAmI()) {
+      if (tok !== token) return;
+      const [w, { data: ts }] = await Promise.all([workerState(), sb.from('ai_tasks').select('*').gte('created_at', new Date(Date.now() - 864e5).toISOString()).order('created_at').limit(20)]);
+      if (tok !== token) return;
+      const live = (ts || []).filter(t => LIVE.includes(t.status) || Date.now() - new Date(t.created_at) < 3 * 3600e3);
+      const wTxt = !w ? '🖥️ 아직 PC 일꾼이 연결돼 있지 않아요. AI 비서 ⚙️에서 PC 일꾼을 연결하면 제가 PC 창에서 예약해 드려요.'
+        : w.on ? `🖥️ <b>${esc(w.name)}</b> PC 일꾼이 켜져 있어요.` : `🖥️ <b>${esc(w.name)}</b> PC 일꾼이 지금 꺼져 있어요. 맡겨 두면 일꾼이 켜질 때 시작해요.`;
+      if (!await botSays(tok, `${wTxt}${live.length ? ` 오늘 맡긴 일 ${live.length}개를 보여 드릴게요.` : ''}`, { think: 500 })) return;
+      for (const t of live) watchTask(tok, t);
+      if (!await botSays(tok, '무엇을 예약할까요? 예약 페이지 주소를 알려 주시면 PC 창에서 대신 해 드려요. 결제 앞에서는 꼭 물어볼게요.', { think: 500 })) return;
+      actChips([['📅 예약 맡기기', async t => bookForm(t)], ['👀 가격 지켜보기', async t => watchForm(t)]]);
+      return;
+    }
     const d = plus(10);
     const dd = `${d.getMonth() + 1}.${d.getDate()}(${'일월화수목금토'[d.getDay()]})`;
     if (!await meSays(tok, `${dd} 아침에 대전에서 서울 가는 고속버스 2자리 잡아 줘`)) return;
