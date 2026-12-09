@@ -322,9 +322,54 @@ const ic = (n, s = 22, w = 2) =>
 
 // ───────── 딸기 로봇 (art/ddalgi.svg 와 같은 모양) ─────────
 let RID = 0;
-const BERRY = { c1: '#ff5a6e', c2: '#e0263f', seed: '#ffe08a' };
-function bot({ size = 44, id = '', color = BERRY } = {}) {
-  const g = 'g' + (++RID);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// 이름 뒤에 붙는 말: 딸기예요 / 딸콩이에요
+const iyeyo = n => { const c = n.charCodeAt(n.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '이에요' : '예요'; };
+
+// 내 딸기 모습 (8단계 꾸미기) — 이 기기에 저장해요
+const LOOK0 = { tone: 50, white: false, face: 'smile', prop: 'none', mat: 'base', name: '딸기', voice: '' };
+let LOOK = { ...LOOK0 };
+try { Object.assign(LOOK, JSON.parse(localStorage.getItem('ddalgi.look') || '{}')); } catch (e) {}
+const hasLook = () => { try { return !!localStorage.getItem('ddalgi.look'); } catch (e) { return false; } };
+const saveLook = () => { try { localStorage.setItem('ddalgi.look', JSON.stringify(LOOK)); } catch (e) {} };
+
+// 색: 분홍(0) ↔ 딸기색(50) ↔ 진한 빨강(100), 또는 하얀 딸기
+const PINK = { c1: '#ffc2cf', c2: '#ff7d96' }, BERRY = { c1: '#ff5a6e', c2: '#e0263f' }, DEEP = { c1: '#d61f3c', c2: '#8f0b22' };
+const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
+function colorOf(L) {
+  if (L.white) return { c1: '#fffaf5', c2: '#f2d6cc', seed: '#ff6f8a' };
+  const t = Math.max(0, Math.min(100, +L.tone || 0)) / 50, [a, b, k] = t <= 1 ? [PINK, BERRY, t] : [BERRY, DEEP, t - 1];
+  return { c1: mix(a.c1, b.c1, k), c2: mix(a.c2, b.c2, k), seed: '#ffe08a' };
+}
+const EYE = '#7cf5ff', DOTS = `<circle cx="218" cy="262" r="17" fill="${EYE}"/><circle cx="294" cy="262" r="17" fill="${EYE}"/>`;
+const FACES = {
+  smile: { eyes: DOTS + `<circle cx="223" cy="256" r="6" fill="#fff"/><circle cx="299" cy="256" r="6" fill="#fff"/>`,
+    mouth: `<path class="b-mouth" d="M232 298 q24 18 48 0" fill="none" stroke="${EYE}" stroke-width="8" stroke-linecap="round"/>` },
+  wink: { eyes: `<circle cx="218" cy="262" r="17" fill="${EYE}"/><circle cx="223" cy="256" r="6" fill="#fff"/><path d="M278 266 q16 -18 32 0" fill="none" stroke="${EYE}" stroke-width="9" stroke-linecap="round"/>`,
+    mouth: `<path class="b-mouth" d="M230 294 q28 24 54 -4" fill="none" stroke="${EYE}" stroke-width="8" stroke-linecap="round"/>` },
+  pout: { eyes: DOTS + `<rect x="196" y="240" width="44" height="16" fill="#2b2547"/><rect x="272" y="240" width="44" height="16" fill="#2b2547"/><path d="M200 256 h36 M276 256 h36" stroke="${EYE}" stroke-width="4" stroke-linecap="round"/>`,
+    mouth: `<path class="b-mouth" d="M244 306 q12 -9 24 0" fill="none" stroke="${EYE}" stroke-width="7" stroke-linecap="round"/>` },
+  sleepy: { eyes: `<path d="M202 264 q16 10 32 0 M278 264 q16 10 32 0" fill="none" stroke="${EYE}" stroke-width="8" stroke-linecap="round"/>`,
+    mouth: `<ellipse class="b-mouth" cx="256" cy="306" rx="8" ry="6" fill="${EYE}"/>`,
+    extra: `<text class="b-zz" x="352" y="200" font-size="40" font-weight="800" font-family="sans-serif" fill="#fff">z</text>` },
+};
+// 소품: back = 몸 바로 위(잎 아래), front = 얼굴 위
+const PROPS = {
+  none: {},
+  ribbon: { front: `<g transform="translate(332 172) rotate(16)"><path d="M0 0 L-36 -22 Q-44 0 -36 22 Z M0 0 L36 -22 Q44 0 36 22 Z" fill="#b197fc" stroke="#5b4fd6" stroke-width="5" stroke-linejoin="round"/><circle r="10" fill="#9775fa" stroke="#5b4fd6" stroke-width="5"/></g>` },
+  glasses: { front: `<g fill="rgba(255,255,255,.1)" stroke="#ffd43b" stroke-width="6"><circle cx="218" cy="262" r="30"/><circle cx="294" cy="262" r="30"/></g><path d="M248 256 q8 -7 16 0" fill="none" stroke="#ffd43b" stroke-width="6"/>` },
+  hat: { front: `<g stroke-linejoin="round"><path d="M148 180 L232 156 L172 82 Z" fill="#ffd43b" stroke="#e8590c" stroke-width="5"/><path d="M160 150 L210 136 M168 118 L196 110" stroke="#ff5a6e" stroke-width="7" stroke-linecap="round"/><circle cx="172" cy="80" r="13" fill="#7cf5ff" stroke="#5b4fd6" stroke-width="4"/></g>` },
+  headset: { back: `<path d="M126 248 C118 118 394 118 386 248" fill="none" stroke="#2b2547" stroke-width="14" stroke-linecap="round"/><rect x="100" y="224" width="38" height="68" rx="17" fill="#2b2547"/><rect x="374" y="224" width="38" height="68" rx="17" fill="#2b2547"/><path d="M118 290 q6 58 68 60" fill="none" stroke="#2b2547" stroke-width="8" stroke-linecap="round"/><circle cx="190" cy="350" r="10" fill="${EYE}"/>` },
+};
+// 재질: 젤리(살짝 비침) · 반짝(빛 반사)
+const MATS = {
+  base: {},
+  jelly: { body: ` fill-opacity=".74" stroke="#fff" stroke-opacity=".55" stroke-width="6"`, shine: `<ellipse cx="186" cy="204" rx="42" ry="18" fill="#fff" opacity=".4" transform="rotate(-32 186 204)"/>` },
+  shine: { shine: `<path d="M146 246 q8 -54 64 -72" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" opacity=".75"/><circle cx="226" cy="168" r="6" fill="#fff" opacity=".8"/><path class="b-spark" d="M372 180 l7 17 17 7 -17 7 -7 17 -7 -17 -17 -7 17 -7z" fill="#fff"/>` },
+};
+function bot({ size = 44, id = '', look = LOOK } = {}) {
+  const g = 'g' + (++RID), color = colorOf(look);
+  const face = FACES[look.face] || FACES.smile, prop = PROPS[look.prop] || {}, mat = MATS[look.mat] || {};
   const d = (Math.random() * 3).toFixed(2); // 딸기마다 깜빡이는 때를 다르게
   return `<svg class="rb" ${id ? `id="${id}"` : ''} viewBox="60 66 392 376" width="${size}" height="${size}" aria-hidden="true">
   <defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color.c1}"/><stop offset="1" stop-color="${color.c2}"/></linearGradient></defs>
@@ -333,19 +378,30 @@ function bot({ size = 44, id = '', color = BERRY } = {}) {
       <circle class="b-ball" cx="256" cy="88" r="15" fill="#ffd43b" stroke="#5b4fd6" stroke-width="6"/></g>
     <g class="b-arm-l"><path d="M120 300 q-38 10 -40 52" fill="none" stroke="#9aa3b5" stroke-width="16" stroke-linecap="round"/><circle cx="80" cy="358" r="16" fill="#c7cdd9"/></g>
     <g class="b-arm-r"><path d="M392 300 q38 10 40 52" fill="none" stroke="#9aa3b5" stroke-width="16" stroke-linecap="round"/><circle cx="432" cy="358" r="16" fill="#c7cdd9"/></g>
-    <path d="M256 430 C175 420 112 352 112 262 C112 190 172 150 256 150 C340 150 400 190 400 262 C400 352 337 420 256 430 Z" fill="url(#${g})"/>
+    <path d="M256 430 C175 420 112 352 112 262 C112 190 172 150 256 150 C340 150 400 190 400 262 C400 352 337 420 256 430 Z" fill="url(#${g})"${mat.body || ''}/>
+    ${mat.shine || ''}${prop.back || ''}
     <g class="b-leaf"><path d="M256 168 L214 128 L240 150 L222 112 L256 146 L290 112 L272 150 L298 128 Z" fill="#2f9e44"/>
       <path d="M180 160 q76 -34 152 0 q-30 22 -76 22 q-46 0 -76 -22 Z" fill="#40c057"/></g>
     <g fill="${color.seed}"><ellipse cx="160" cy="250" rx="6" ry="9"/><ellipse cx="352" cy="250" rx="6" ry="9"/><ellipse cx="150" cy="320" rx="6" ry="9"/><ellipse cx="362" cy="320" rx="6" ry="9"/><ellipse cx="200" cy="380" rx="6" ry="9"/><ellipse cx="312" cy="380" rx="6" ry="9"/><ellipse cx="256" cy="404" rx="6" ry="9"/></g>
     <rect x="166" y="212" width="180" height="120" rx="34" fill="#2b2547"/>
     <g class="b-eyes">
-      <g class="b-open" style="animation-delay:-${d}s"><circle cx="218" cy="262" r="17" fill="#7cf5ff"/><circle cx="294" cy="262" r="17" fill="#7cf5ff"/><circle cx="223" cy="256" r="6" fill="#fff"/><circle cx="299" cy="256" r="6" fill="#fff"/></g>
-      <g class="b-happy" fill="none" stroke="#7cf5ff" stroke-width="9" stroke-linecap="round"><path d="M202 268 q16 -20 32 0"/><path d="M278 268 q16 -20 32 0"/></g>
+      <g class="b-open" style="animation-delay:-${d}s">${face.eyes}</g>
+      <g class="b-happy" fill="none" stroke="${EYE}" stroke-width="9" stroke-linecap="round"><path d="M202 268 q16 -20 32 0"/><path d="M278 268 q16 -20 32 0"/></g>
     </g>
-    <path class="b-mouth" d="M232 298 q24 18 48 0" fill="none" stroke="#7cf5ff" stroke-width="8" stroke-linecap="round"/>
-    <ellipse class="b-talk" cx="256" cy="304" rx="14" ry="9" fill="#7cf5ff"/>
+    ${face.mouth}
+    <ellipse class="b-talk" cx="256" cy="304" rx="14" ry="9" fill="${EYE}"/>
     <g fill="#ff8fa3" opacity=".8"><circle cx="186" cy="304" r="10"/><circle cx="326" cy="304" r="10"/></g>
+    ${face.extra || ''}${prop.front || ''}
   </g></svg>`;
+}
+// 딸기 목소리 (휴대폰·브라우저에 들어 있는 무료 읽어 주기)
+function sayAloud(text, look = LOOK, el) {
+  if (!('speechSynthesis' in window)) return false;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.pitch = 1.25; u.rate = 1.02;
+  const v = speechSynthesis.getVoices().find(x => x.name === look.voice); if (v) { u.voice = v; u.lang = v.lang; }
+  u.onstart = () => setState('talk', el); u.onend = u.onerror = () => setState('', el);
+  speechSynthesis.speak(u); return true;
 }
 const STATES = ['think', 'work', 'talk', 'happy', 'wave'];
 function setState(s, el = $('#headBot')) {
