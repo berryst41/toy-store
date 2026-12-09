@@ -194,6 +194,43 @@ body.demo .phone{max-height:none}
 .toast{position:absolute;left:50%;bottom:150px;transform:translate(-50%,10px);background:var(--btnDark);color:var(--btnDarkText);font-size:13px;padding:9px 14px;border-radius:999px;opacity:0;transition:.3s;z-index:7;white-space:nowrap;pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* ── 7단계 첫 실행·가입 ── */
+.splash{position:absolute;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .35s}
+.splash .rb{animation:popIn .5s var(--spring) both}
+@keyframes popIn{from{transform:scale(.5);opacity:0}}
+.splash .brand{position:absolute;bottom:42px;display:flex;align-items:center;gap:6px;font-weight:800;font-size:17px;color:var(--berry)}
+.splash.out{opacity:0;pointer-events:none}
+.start{flex:1;display:flex;flex-direction:column;align-items:center;padding:0 24px 26px;min-height:0}
+.st-top{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.st-top .rb{animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.st-text{text-align:center;margin-bottom:34px}
+.st-text h1{margin:0 0 10px;font-size:23px;font-weight:800;letter-spacing:-.3px}
+.roll{position:relative;height:26px;overflow:hidden;color:var(--gray);font-size:16.5px;font-weight:600}
+.roll span{position:absolute;left:0;right:0;transition:transform .35s ease,opacity .35s ease}
+.roll .enter{transform:translateY(14px);opacity:0}
+.roll .leave{transform:translateY(-14px);opacity:0}
+.st-btns{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px}
+.btn.big{width:100%;flex:none;height:56px;border-radius:28px;font-size:16.5px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 16px rgba(224,38,63,.28)}
+.link{color:var(--gray);font-size:14.5px;font-weight:600;padding:4px 8px}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-radius:28px 28px 0 0;padding:10px 22px 26px;
+  transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 30px rgba(43,37,71,.15)}
+.open .sheet{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.sheet h2{margin:0;font-size:19px}.sheet .sub{color:var(--gray);font-size:13px;margin:4px 0 14px}
+.field{width:100%;height:52px;border-radius:16px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px;padding:0 16px;margin-bottom:10px;outline:none;transition:border-color .2s}
+.field:focus{border-color:var(--berry2)}
+.err{min-height:20px;color:var(--berry);font-size:13.5px;font-weight:600;margin:-2px 2px 8px}
+.err.info{color:var(--leaf)}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.sheet .btns{flex-direction:column;margin-top:4px}
+.sheet .btn{flex:none}
+.btn[disabled]{opacity:.55}
+.acct{position:absolute;left:18px;right:18px;bottom:22px;border-top:1px solid var(--line);padding-top:14px;font-size:13px;color:var(--gray)}
+.acct b{display:block;color:var(--text);font-size:14px;margin-bottom:8px;word-break:break-all}
+.acct button{color:var(--berry);font-weight:700}
+
 /* ── 5단계 딸기 로봇 움직임 ── */
 .rb{display:block;overflow:visible}
 .rb .b-all{transform-box:view-box;transform-origin:256px 430px;animation:breathe 3.2s ease-in-out infinite}
@@ -247,16 +284,22 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.1.2</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.2.0</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
+<script src="../AI-비서/lib/supabase.js"></script>
 <script>
 // ───────── 도구 ─────────
 const $ = (s, el = document) => el.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.get('demo') === 'all';
+const SB_URL = 'https://aaiplfmwljguzsvgdxit.supabase.co';
+const SB_KEY = 'sb_publishable_CJMXrbPYqKs8a1cxvYyQbw_iJtzslLD'; // 공개용 키(안전). AI 비서와 같은 서버예요.
+let sb = null, user = null;
+try { if (window.supabase) sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { storageKey: 'ai.auth', persistSession: true, autoRefreshToken: true } }); } catch (e) { sb = null; }
+const buzz = (ms = 12) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 if (['dark', 'light'].includes(Q.get('theme'))) document.documentElement.dataset.theme = Q.get('theme');
 if (DEMO) document.body.classList.add('demo');
 
@@ -330,12 +373,18 @@ const inputBar = () => `<div class="inp"><button class="plus" aria-label="더하
   <input id="msg" placeholder="딸기에게 부탁하기" autocomplete="off"><button class="go" id="go" aria-label="말하기">${ic('mic', 20)}</button></div>`;
 const drawer = () => `<div class="scrim" data-act="close"></div><aside class="drawer"><h3>🍓 지난 대화</h3>
   ${[['오늘', '아침 브리핑'], ['오늘', '겨울방학 준비물 주문'], ['어제', '고속버스 자리 찾기'], ['12월 6일', '동학년 회식 약속'], ['12월 5일', '결석 서류 챙기기']]
-    .map(([d, t]) => `<div class="past press" data-act="close">${t}<small>${d}</small></div>`).join('')}</aside><div class="toast" id="toast"></div>`;
+    .map(([d, t]) => `<div class="past press" data-act="close">${t}<small>${d}</small></div>`).join('')}<div class="acct" id="acct"></div></aside><div class="toast" id="toast"></div>`;
 
 function frame({ head, foot = '', between = '' }) {
   phone.className = 'phone';
   phone.innerHTML = statusBar() + head + between + `<div class="body"><div class="main" id="main"></div></div>` + foot + drawer();
-  wireInput();
+  wireInput(); renderAcct();
+}
+function renderAcct() {
+  const el = $('#acct'); if (!el) return;
+  el.innerHTML = user ? `<b>${user.email}</b><button id="logout">로그아웃</button>` : `<b>로그인 안 함 (둘러보기)</b><button id="loginGo">로그인하기</button>`;
+  if ($('#logout')) $('#logout').onclick = async () => { try { await sb.auth.signOut(); } catch (e) {} user = null; phone.classList.remove('open'); show(0); };
+  if ($('#loginGo')) $('#loginGo').onclick = () => { phone.classList.remove('open'); show(0, { skipSplash: true }); };
 }
 const main = () => $('#main');
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1800); }
@@ -417,6 +466,71 @@ const plus = n => { const d = new Date(today); d.setDate(d.getDate() + n); retur
 
 // ───────── 4단계 화면 6개 ─────────
 const SCREENS = {
+  // 0. 첫 실행과 가입 (7단계)
+  0: { name: '🌱 시작', async run(tok, opt = {}) {
+    phone.className = 'phone';
+    phone.innerHTML = statusBar() + `<div class="start">
+      <div class="st-top">${bot({ size: 150, id: 'headBot' })}</div>
+      <div class="st-text"><h1>나만의 AI 에이전트, 딸기</h1><div class="roll" id="roll"></div></div>
+      <div class="st-btns"><button class="btn berry big press" id="emailGo">✉️ 이메일로 시작하기</button><button class="link press" id="guest">로그인 없이 둘러보기</button></div></div>
+      <div class="scrim" data-act="close"></div>
+      <form class="sheet" id="sheet" onsubmit="return false"><div class="grab"></div><h2>이메일로 시작하기</h2>
+        <div class="sub">AI 비서 계정이 있으면 그대로 로그인하면 돼요</div>
+        <input class="field" id="aEmail" type="email" placeholder="이메일" autocomplete="email">
+        <input class="field" id="aPw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password">
+        <div class="err" id="err"></div>
+        <div class="btns"><button class="btn berry big press" id="aLogin">로그인</button><button class="btn white press" id="aSignup" style="height:50px">처음이에요, 가입하기</button></div>
+      </form><div class="toast" id="toast"></div>` +
+      (opt.skipSplash ? '' : `<div class="splash" id="splash">${bot({ size: 120 })}<div class="brand">${bot({ size: 22 })}딸기</div></div>`);
+    // 3초마다 바뀌는 한 줄
+    const lines = ['메일을 정리해 줘요 ✉️', '필요한 걸 사 와요 🛒', '빈자리를 지켜봐요 🚌', '아침마다 오늘을 알려 줘요 ☀️'];
+    let i = 0; const roll = $('#roll');
+    const put = t => { const sp = document.createElement('span'); sp.textContent = t; sp.className = 'enter'; roll.appendChild(sp); requestAnimationFrame(() => requestAnimationFrame(() => sp.className = '')); return sp; };
+    let cur = put(lines[0]);
+    every(() => { i = (i + 1) % lines.length; const old = cur; old.className = 'leave'; setTimeout(() => old.remove(), 400); cur = put(lines[i]); }, 3000);
+    // 첫 화면(1초): 손 흔들며 그동안 로그인 상태를 불러와요
+    if (!opt.skipSplash) {
+      const sp = $('#splash'); setState('wave', sp.querySelector('.rb'));
+      const check = sb ? sb.auth.getSession().then(r => r.data?.session?.user || null).catch(() => null) : Promise.resolve(null);
+      const [u] = await Promise.all([check, sleep(1100)]); if (tok !== token) return;
+      user = u;
+      if (user && !DEMO) { sp.classList.add('out'); await sleep(300); if (tok === token) goApp(true); return; }
+      sp.classList.add('out'); setTimeout(() => sp.remove(), 400);
+    }
+    setState('wave'); later(() => setState(''), 1800);
+    // 단추
+    const sheet = $('#sheet'), err = $('#err'), em = $('#aEmail'), pw = $('#aPw');
+    const say = (t, info) => { err.textContent = t; err.classList.toggle('info', !!info); };
+    const bad = (t, el) => { buzz([20, 40, 20]); say(t); const x = el || sheet; x.classList.remove('shake'); void x.offsetWidth; x.classList.add('shake'); };
+    $('#emailGo').onclick = () => { buzz(); phone.classList.add('open'); setTimeout(() => em.focus(), 320); };
+    $('#guest').onclick = () => { buzz(); goApp(false); };
+    const auth = async signup => {
+      buzz();
+      if (!sb) return bad('지금은 서버에 연결할 수 없어요. 인터넷을 확인해 주세요');
+      const email = em.value.trim(), password = pw.value;
+      if (!/^\S+@\S+\.\S+$/.test(email)) return bad('이메일을 다시 확인해 주세요', em);
+      if (password.length < 6) return bad('비밀번호는 6자 이상이에요', pw);
+      $('#aLogin').disabled = $('#aSignup').disabled = true; say(signup ? '가입하는 중...' : '로그인하는 중...', true);
+      let r; try { r = signup ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }) : await sb.auth.signInWithPassword({ email, password }); }
+      catch (e) { r = { error: { message: '인터넷 연결을 확인해 주세요' } }; }
+      $('#aLogin').disabled = $('#aSignup').disabled = false;
+      if (r.error) {
+        const m = r.error.message || '';
+        return bad(/already registered/i.test(m) ? '이미 가입한 이메일이에요. [로그인]을 눌러 주세요'
+          : /not confirmed/i.test(m) ? '아직 메일 확인 전이에요. 메일함(스팸함도)의 확인 링크를 누른 뒤 로그인해 주세요'
+          : /rate limit/i.test(m) ? '메일을 너무 자주 보냈어요. 1시간쯤 뒤에 다시 해 주세요'
+          : /Invalid login/i.test(m) ? '이메일이나 비밀번호가 틀렸어요. 다시 넣어 주세요' : '잘 안 됐어요: ' + m);
+      }
+      if (signup && !r.data?.session) return say('가입 신청했어요! 📧 메일함(스팸함도)에서 확인 링크를 누른 뒤 [로그인]을 눌러 주세요', true);
+      user = r.data.user; pw.value = ''; buzz([10, 60, 10]);
+      setState('happy'); say('반가워요! 🍓', true); await sleep(900); if (tok === token) goApp(true);
+    };
+    $('#aLogin').onclick = () => auth(false);
+    $('#aSignup').onclick = () => auth(true);
+    pw.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) auth(false); };
+    if (DEMO) { await sleep(2600); if (tok !== token) return; $('#emailGo').classList.add('pressing'); await sleep(160); $('#emailGo').classList.remove('pressing'); phone.classList.add('open'); await sleep(2400); }
+  } },
+
   // 1. 아침 브리핑
   1: { name: '☀️ 브리핑', async run(tok) {
     frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
@@ -582,15 +696,21 @@ ctl.insertAdjacentHTML('beforeend', `<button data-n="theme">🌙 다크</button>
 ctl.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.n === 'theme') { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; b.textContent = dark ? '🌙 다크' : '☀️ 밝게'; return; }
   if (b.dataset.n === 'all') location.search = '?demo=all'; else { history.replaceState(null, '', '?s=' + b.dataset.n); show(+b.dataset.n); } };
 
-async function show(n) {
-  token++; const tok = token; clearTimers(); lastWho = '';
+// 가입·로그인이 끝나면: (8단계 딸기 꾸미기는 아직 없어서) 대화 화면으로
+function goApp(loggedIn) {
+  history.replaceState(null, '', location.pathname + (document.documentElement.dataset.theme ? '?theme=' + document.documentElement.dataset.theme : ''));
+  show(1); setTimeout(() => toast(loggedIn ? '로그인했어요 · 딸기 꾸미기는 8단계에서 만들어요' : '둘러보기 중이에요 · ☰ 메뉴에서 로그인할 수 있어요'), 400);
+}
+async function show(n, opt) {
+  token++; const tok = token; clearTimers(); lastWho = ''; phone.classList.remove('open');
   ctl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.n == n));
-  await SCREENS[n].run(tok);
+  await SCREENS[n].run(tok, opt);
   return tok === token;
 }
 (async () => {
-  if (DEMO) { for (;;) for (const n of [1, 2, 3, 4, 5]) { if (!await show(n)) return; await sleep(2200); } }
-  else show(SCREENS[Q.get('s')] ? +Q.get('s') : 1);
+  if (sb) sb.auth.getSession().then(r => { user = r.data?.session?.user || null; renderAcct(); }).catch(() => {});
+  if (DEMO) { for (;;) for (const n of [0, 1, 2, 3, 4, 5]) { if (!await show(n)) return; await sleep(2200); } }
+  else show(SCREENS[Q.get('s')] ? +Q.get('s') : 0); // 주소에 ?s= 가 없으면 첫 실행부터
 })();
 </script>
 </body>
