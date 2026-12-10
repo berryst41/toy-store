@@ -423,7 +423,7 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.10.0</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.10.1</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -1624,12 +1624,20 @@ async function findSuggestions() {
   if (rep.length) S.push({ k: 'reply:' + t, emo: '✍️', title: `답장할 메일이 ${B.mail.cnt?.reply || rep.length}통 있어요`, desc: rep.slice(0, 2).map(m => `· ${m.s} (${m.f})`).join('\n'),
     run: async tok => { if (!await botSays(tok, rep.map(m => `✍️ <b>${esc(m.s)}</b><br><span class="muted">${esc(m.f)}${m.due ? ' · ' + dueTxt(m.due) + '까지' : ''}</span>`).join('<br>') + '<br>답장은 AI 비서 메일 탭에서 쓸 수 있어요.')) return;
       actChips([['📬 AI 비서 메일 열기', async () => { window.open(AI_URL, '_blank'); }]]); } });
-  const [up, lists, tasks, conn, orderTodos] = await Promise.all([
+  const [up, lists, tasks, conn, orderTodos, att] = await Promise.all([
     upcoming().catch(() => []), findLists().catch(() => []),
     sb.from('ai_tasks').select('id,kind,title,status,spec,step,created_at').in('status', ['queued', 'running', 'need_ok']).then(r => r.data || [], () => []),
     loadConn().catch(() => null),
     sb.from('ai_items').select('id,data').eq('kind', 'todo').eq('deleted', false).then(r => (r.data || []).filter(x => x.data?.shopOrder && !x.data.done), () => []),
+    attMissing().catch(() => []),
   ]);
+  // ③-2 결석 서류가 아직인 학생 (AI 비서 학급 출결)
+  if (att.length) S.push({ k: 'att:' + att.map(a => a.no + a.days[0]).join(','), emo: '🧾', title: `결석 서류 ${att.length}명이 아직이에요`, desc: att.slice(0, 3).map(a => `· ${a.name} ${a.days[0].slice(5).replace('-', '/')}${a.days.length > 1 ? ` 외 ${a.days.length - 1}일` : ''} ${a.trip ? '체험학습(계획서·보고서)' : a.k}`).join('\n'),
+    run: async tok => {
+      if (!await botSays(tok, `서류가 아직인 학생이에요.<br>${att.map(a => `· <b>${esc(a.name)}</b> ${a.days.map(d => d.slice(5).replace('-', '/')).join(', ')} ${esc(a.trip ? '교외체험학습 — 계획서·보고서' : a.k + (a.why ? ' · ' + a.why : ''))}`).join('<br>')}<br><span class="muted">받았으면 아래에서 눌러 주세요. AI 비서 출결에도 바로 체크돼요.</span>`)) return;
+      actChips([...att.filter(a => !a.trip).slice(0, 4).map(a => [`✔️ ${a.name} 서류 받음`, async t2 => { const f = await attMarkDoc(a); await botSays(t2, f ? '⚠️ 저장하지 못했어요' : `${esc(a.name)} 서류 받음으로 체크했어요 ✔️`, { think: 400 }); }]),
+        ['🏫 AI 비서 출결 열기', async () => { window.open(AI_URL, '_blank'); }]]);
+    } });
   // ④ 다가오는 생일·모임 → 식당 예약
   for (const e of up.filter(e => PARTY.test(e.title)).slice(0, 2))
     S.push({ k: 'party:' + e.date + e.title, emo: /생일|생신/.test(e.title) ? '🎂' : '🍽️', title: `「${e.title}」${josa(e.title, '이', '가')} ${dDiff(e.date)}일 남았어요`, desc: `${dayLabel(e.date)}${e.time ? ' ' + e.time : ''}${e.cal ? ' · ' + e.cal : ''}\n식당이나 자리를 예약해 둘까요?`,
@@ -1655,6 +1663,38 @@ async function findSuggestions() {
   if (nx) S.push({ k: 'next:' + nx.key, emo: '🗓️', title: `${nx.time} 「${nx.title}」`, desc: `${leftTxt(hm2m(nx.time) - nowM())} 남았어요${nx.loc ? ' · 📍 ' + nx.loc : ''}\n챙길 것이 있으면 할 일로 적어 둘까요?`,
     run: async tok => { await botSays(tok, `📅 <b>${esc(nx.title)}</b> ${esc(nx.time)}${nx.end ? '~' + esc(nx.end) : ''}${nx.loc ? '<br>📍 ' + esc(nx.loc) : ''}<br>챙길 것은 대화창에 「~ 사야 해」나 AI 비서 할 일로 적어 주세요.`); } });
   return S.filter(s => nopeOk(s.k));
+}
+// 🧾 결석 서류 챙기기 (v0.10.1): AI 비서 학급 출결(ai_items kind=class, id att_날짜, marks{번호:{k,why,memo,doc,plan,report,neis}})을 읽어요.
+// 서류가 필요한 것: 사유가 '미인정'이 아닌 것. 체험학습은 계획서+보고서, 나머지는 서류 하나. (AI 비서 attDocOK와 같은 규칙)
+const schoolYearFrom = () => { const d = ymd(); return (+d.slice(5, 7) >= 3 ? d.slice(0, 4) : String(+d.slice(0, 4) - 1)) + '-03-01'; };
+const attTripV = v => /체험/.test(`${v.memo || ''} ${v.why || ''}`);
+const attDocDone = v => v.why === '미인정' || (attTripV(v) ? !!(v.plan && v.report) : !!v.doc);
+async function attMissing() {
+  const { data, error } = await sb.from('ai_items').select('id,data').eq('kind', 'class').eq('deleted', false);
+  if (error || !data) return [];
+  const from = schoolYearFrom(), roster = data.find(r => r.id === 'cls_roster')?.data?.list || [];
+  const nameOf = no => roster.find(s => String(s.no) === String(no))?.name || `${no}번`;
+  const by = new Map(); // 학생마다 모아요
+  for (const r of data) {
+    const x = r.data || {}; if (x.t !== 'att' || !x.date || x.date < from) continue;
+    for (const [no, v] of Object.entries(x.marks || {})) {
+      if (!v?.k || attDocDone(v)) continue;
+      const it = by.get(no) || { no, name: nameOf(no), days: [], trip: false, row: [] };
+      it.days.push(x.date); it.trip = it.trip || attTripV(v); it.k = v.k; it.why = v.why || ''; it.row.push(r); by.set(no, it);
+    }
+  }
+  return [...by.values()].map(s => ({ ...s, days: s.days.sort() })).sort((a, b) => a.days[0].localeCompare(b.days[0]));
+}
+// 받았다고 체크: 그 학생의 서류가 빠진 날 모두 doc=true (체험학습은 AI 비서에서 계획서·보고서 따로)
+async function attMarkDoc(s) {
+  let fail = 0;
+  for (const r of s.row) {
+    const x = r.data, v = x.marks?.[s.no]; if (!v) continue;
+    const data = { ...x, marks: { ...x.marks, [s.no]: { ...v, doc: true } } };
+    const { error } = await sb.from('ai_items').upsert({ id: r.id, kind: 'class', data, deleted: false, user_id: user.id });
+    if (error) fail++; else r.data = data;
+  }
+  return fail;
 }
 // 제안을 누르면: 대화 화면으로 넘어가 바로 시작
 async function startSug(s) {
