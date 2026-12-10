@@ -115,6 +115,7 @@ body.demo .phone{max-height:none}
 .kv.total b{font-size:20px;font-weight:800}
 .btns{display:flex;gap:8px;margin-top:12px}
 .btn{flex:1;height:44px;border-radius:22px;font-weight:800;font-size:14.5px;transition:transform .25s var(--spring)}
+a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}a.btn.white{color:var(--text)}
 .btn.white{background:var(--card);border:1.5px solid var(--line)}
 .btn.berry{background:var(--berry);color:#fff}
 .btn.ink{background:var(--btnDark);color:var(--btnDarkText)}
@@ -217,6 +218,29 @@ body.demo .phone{max-height:none}
 .sug p{margin:0;color:var(--gray);font-size:13px;line-height:1.5}
 .watch{display:inline-block;margin-top:6px;font-size:11.5px;font-weight:800;background:#fff3bf;color:#8a6100;padding:3px 8px;border-radius:999px}
 .sug.gone{transform:translateX(-110%);opacity:0}
+/* 16단계 보관함 */
+.vfil{display:flex;gap:6px;overflow-x:auto;padding:2px 14px 8px;scrollbar-width:none;flex:none}.vfil::-webkit-scrollbar{display:none}
+.vfil .chip{flex:none;white-space:nowrap}.vfil .chip.on{background:var(--berry);color:#fff;border-color:var(--berry)}
+.vday{font-size:12.5px;font-weight:700;color:var(--gray);margin:12px 4px 6px}
+.vit{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:11px 12px;margin-bottom:8px;box-shadow:0 1px 6px rgba(224,38,63,.07);cursor:pointer}
+.vit .emo{width:42px;height:42px;border-radius:13px;background:var(--pink50);display:grid;place-items:center;font-size:21px;flex:none;overflow:hidden}
+.vit .emo img{width:100%;height:100%;object-fit:cover}
+.vit>div{flex:1;min-width:0}.vit b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vit p{margin:2px 0 0;color:var(--gray);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vit small{color:var(--gray);font-size:11.5px;flex:none}
+.vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.vph{aspect-ratio:1;border:0;border-radius:14px;background:var(--pink50);overflow:hidden;padding:0;display:grid;place-items:center;font-size:34px;cursor:pointer;animation:popIn .35s both}
+.vph img{width:100%;height:100%;object-fit:cover}
+.vempty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:34px 16px;gap:8px}
+.vempty b{font-size:18px;margin-top:6px}.vempty small{color:var(--gray);font-size:13px;line-height:1.5;max-width:250px}.vempty .btn{flex:none;margin-top:14px;padding:0 22px;height:46px;display:inline-flex;align-items:center}
+.vb-art{position:relative;width:170px;height:150px}
+.vb-bot{position:absolute;left:50%;top:0;transform:translateX(-50%);animation:peek 3.2s ease-in-out infinite;transform-origin:50% 100%}
+.vb-basket{position:absolute;left:5px;bottom:0;filter:drop-shadow(0 4px 6px rgba(0,0,0,.12))}
+@keyframes peek{0%,100%{transform:translateX(-50%) translateY(14px) rotate(0)}30%{transform:translateX(-50%) translateY(2px) rotate(-8deg)}60%{transform:translateX(-50%) translateY(10px) rotate(6deg)}}
+.rp-note{text-align:center;font-size:12px;color:var(--gray);background:var(--pink50);border-radius:12px;padding:7px 10px;margin:4px 10px 10px}
+.replay button,.replay input,.replay a.btn{pointer-events:none}.replay .btns,.replay .chip{opacity:.55}
+.vbrief b{font-size:16px}.vbrief .vb-h{font-weight:700;font-size:13px;margin:12px 0 4px;color:var(--berry)}
+.csheet .shot{width:100%;border-radius:12px;margin:6px 0}
 
 /* 아래 입력창과 탭 */
 .foot{flex:none;padding:6px 12px 14px;display:flex;flex-direction:column;gap:8px}
@@ -423,7 +447,7 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.10.1</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.11.0</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -562,7 +586,7 @@ function statusBar() {
 }
 const headChat = () => `<header class="head"><button class="round" data-act="menu" aria-label="지난 대화">${ic('menu')}</button>
   <div class="who"><div class="av" data-act="look" title="딸기 꾸미기">${bot({ size: 44, id: 'headBot' })}</div><div class="pill-name">${esc(LOOK.name || '딸기')}</div></div><span class="round ghost"></span></header>`;
-const tabs = on => `<nav class="tabs">${[['chat', '대화', 1], ['compass', '둘러보기', 5], ['box', '보관함', 0], ['user', '나', 0]]
+const tabs = on => `<nav class="tabs">${[['chat', '대화', 1], ['compass', '둘러보기', 5], ['box', '보관함', 7], ['user', '나', 0]]
   .map(([i, l, s], k) => `<button class="tab ${on === k ? 'on' : ''}" data-go="${s}">${ic(i, 21)}${l}</button>`).join('')}</nav>`;
 const inputBar = () => `<div class="reply-bar" id="replyBar"><span></span><button id="replyX" aria-label="답장 그만두기">✕</button></div>
   <div class="pm" id="pm">${[['🖼️', '사진', 'photo'], ['📄', '파일', 'file'], ['📸', '카메라', 'camera'], ['📍', '위치', 'where']].map(([e, l, k]) => `<button data-pm="${k}"><span>${e}</span>${l}</button>`).join('')}</div>
@@ -570,13 +594,14 @@ const inputBar = () => `<div class="reply-bar" id="replyBar"><span></span><butto
   <div class="inp"><button class="plus" aria-label="더하기">${ic('plus')}</button>
   <input id="msg" placeholder="딸기에게 부탁하기" autocomplete="off"><button class="go" id="go" aria-label="말하기">${ic('mic', 20)}</button></div>`;
 const drawer = () => `<div class="scrim" data-act="close"></div><aside class="drawer"><h3>🍓 지난 대화</h3>
-  ${[['오늘', '아침 브리핑'], ['오늘', '겨울방학 준비물 주문'], ['어제', '고속버스 자리 찾기'], ['12월 6일', '동학년 회식 약속'], ['12월 5일', '결석 서류 챙기기']]
-    .map(([d, t]) => `<div class="past press" data-act="close">${t}<small>${d}</small></div>`).join('')}<div class="acct" id="acct"></div></aside><div class="toast" id="toast"></div>`;
+  <div id="pastList">${[['오늘', '아침 브리핑'], ['오늘', '겨울방학 준비물 주문'], ['어제', '고속버스 자리 찾기'], ['12월 6일', '동학년 회식 약속'], ['12월 5일', '결석 서류 챙기기']]
+    .map(([d, t]) => `<div class="past press" data-act="close">${t}<small>${d}</small></div>`).join('')}</div><div class="acct" id="acct"></div></aside><div class="toast" id="toast"></div>`;
 
-function frame({ head, foot = '', between = '' }) {
+function frame({ head, foot = '', between = '', rec = true }) {
   phone.className = 'phone';
   phone.innerHTML = statusBar() + head + between + `<div class="body"><div class="main" id="main"></div><button class="newmsg" id="newmsg">새 메시지 ↓</button></div>` + foot + drawer();
-  wireInput(); renderAcct(); wireScroll(); idleBot();
+  wireInput(); renderAcct(); wireScroll(); idleBot(); fillPast();
+  if (rec) startConvo(curScreen); // 💬 이 화면 대화를 보관함에 (16단계)
 }
 // 위로 올려 보는 중엔 끌어내리지 않고 「새 메시지 ↓」만 보여 줘요
 let awayFromEnd = false, userScrollAt = 0;
@@ -626,7 +651,9 @@ function add(who, html, { avatar = '', raw = false } = {}) {
   row.innerHTML = (who !== 'me' && avatar ? `<span class="mini-av">${avatar}</span>` : '') +
     (raw ? html : `<div class="bubble">${html}</div>`) +
     (who === 'me' && avatar ? `<span class="mini-av">${avatar}</span>` : '');
-  main().appendChild(row); lastWho = who; scrollDown(); return row;
+  main().appendChild(row); lastWho = who; scrollDown();
+  if (who === 'me') keepConvo(); // 내가 말하면 이 대화는 보관해요
+  return row;
 }
 function addCard(html) {
   const wrap = document.createElement('div');
@@ -723,9 +750,10 @@ function wireInput() {
   // ＋ 메뉴: 사진 · 파일 · 카메라 · 위치
   $('.inp .plus').onclick = () => { buzz(); phone.classList.toggle('pm-open'); if (!awayFromEnd) setTimeout(() => scrollDown(false), 30); };
   const fromMe = async (html, answer) => { const tok = token; phone.classList.remove('pm-open'); awayFromEnd = false; add('me', html); await botSays(tok, answer); };
-  const pickImg = f => { const el = $(f); el.onchange = () => { const x = el.files[0]; if (!x) return; fromMe(`<img class="shot" src="${URL.createObjectURL(x)}" alt="보낸 사진">`, '사진 잘 받았어요! 사진을 읽고 정리하는 건 뒤 단계에서 할 수 있게 만들게요 🍓'); el.value = ''; }; };
+  const pickImg = f => { const el = $(f); el.onchange = async () => { const x = el.files[0]; if (!x) return; el.value = ''; const id = await saveFile(x); fromMe(`<img class="shot" src="${URL.createObjectURL(x)}" ${id ? `data-file="${id}" ` : ''}alt="보낸 사진">`, id ? '사진 잘 받았어요! 📦 보관함 📷 사진에 넣어 뒀어요.' : '사진 잘 받았어요! 로그인하면 보관함에 모아 둘게요 🍓'); }; };
   pickImg('#fPhoto'); pickImg('#fCam');
-  $('#fFile').onchange = e => { const x = e.target.files[0]; if (!x) return; const kb = x.size / 1024; fromMe(`📄 ${esc(x.name)} <small style="opacity:.7">(${kb > 1024 ? (kb / 1024).toFixed(1) + 'MB' : Math.ceil(kb) + 'KB'})</small>`, '파일을 받았어요. 보관함에 넣어 둘게요 (16단계) 📦'); e.target.value = ''; };
+  $('#fFile').onchange = async e => { const x = e.target.files[0]; if (!x) return; e.target.value = ''; const id = await saveFile(x);
+    fromMe(`📄 ${esc(x.name)} <small style="opacity:.7">(${kb(x.size)})</small>`, id ? '파일을 받았어요. 📦 보관함 📄 문서에 넣어 뒀어요.' : x.size > 20 * 1024 * 1024 ? '파일이 20MB보다 커서 보관함엔 못 넣었어요.' : '파일을 받았어요. 로그인하면 보관함에 모아 둘게요 📦'); };
   $('#pm').onclick = e => {
     const k = e.target.closest('[data-pm]')?.dataset.pm; if (!k) return; buzz();
     if (k === 'photo') $('#fPhoto').click();
@@ -792,7 +820,9 @@ phone.addEventListener('click', e => {
   if (a?.dataset.act === 'close') phone.classList.remove('open');
   if (a?.dataset.act === 'back') show(1);
   if (a?.dataset.act === 'look') { buzz(); show(6); }
-  if (g) { const n = +g.dataset.go; n ? show(n) : toast('이 탭은 16·17단계에서 만들어요'); }
+  if (g && g.matches('.tab,.past')) { phone.classList.remove('open'); const n = +g.dataset.go; n ? show(n) : toast('나 탭은 17단계에서 만들어요'); } // 카드 단추(data-go="ok" 등)는 여기서 안 받아요
+  const pp = e.target.closest('[data-past]'); if (pp) { phone.classList.remove('open'); openConvo(pp.dataset.past); }
+  const vg = e.target.closest('[data-vgo]'); if (vg) { buzz(); show(1); }
 });
 
 const today = new Date();
@@ -1198,7 +1228,7 @@ async function shopFlow(tok, L) {
   if (!await botSays(tok, `딸기는 돈을 쓰지 않아요 🔒 하나씩 눌러 ${S.name}에서 담고 결제한 뒤 「다 주문했어요」를 눌러 주세요.`, { think: 500 })) return;
   if (await pick(card, tok, 'paid') !== 'paid') { if (tok === token) { card.classList.add('faded'); await botSays(tok, '주문을 그만뒀어요. 목록은 그대로 둘게요 🍓', { think: 400 }); } return; }
   // ⑤ 주문 완료 카드 + 기록 + AI 비서 할 일(도착 확인)
-  const order = { id: 'o' + Date.now().toString(36), at: new Date().toISOString(), shop: ship.shop, items: items.map(x => ({ n: x.n, p: x.p })), total: total(), unknown: unknown(), arrive: ymd(when), addr: ship.addr, msg: ship.msg, status: 'ordered', todo: '' };
+  const order = { id: 'o' + Date.now().toString(36), at: new Date().toISOString(), shop: ship.shop, items: items.map(x => ({ n: x.n, p: x.p })), total: total(), unknown: unknown(), arrive: ymd(when), addr: ship.addr, msg: ship.msg, status: 'ordered', todo: '', convo: convoId() };
   if (user && !DEMO) {
     const id = 't' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 6);
     const data = { id, title: `📦 ${S.name} 주문 도착 확인 (${items[0].n}${items.length > 1 ? ` 외 ${items.length - 1}개` : ''})`, due: order.arrive, made: ymd(), done: false, shopOrder: order.id, shop: ship.shop, items: items.map(x => x.n), orderedAt: order.at };
@@ -1317,7 +1347,7 @@ ${b.people ? `- 인원·옵션: ${b.people}\n` : ''}${b.alt ? `- 안 되면 이�
 }
 async function addTaskRow(kind, title, spec) {
   const { data, error } = await sb.from('ai_tasks').insert({ user_id: user.id, kind, title: String(title).slice(0, 80), spec }).select().single();
-  if (error) throw new Error(error.message); return data;
+  if (error) throw new Error(error.message); linkTask(data.id); return data;
 }
 
 // 📅 예약 맡기기 카드
@@ -1698,10 +1728,198 @@ async function attMarkDoc(s) {
 }
 // 제안을 누르면: 대화 화면으로 넘어가 바로 시작
 async function startSug(s) {
-  token++; const tok = token; clearTimers(); lastWho = '';
+  token++; const tok = token; clearTimers(); lastWho = ''; curScreen = 5;
   frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
   add('me', `${s.emo} ${esc(s.title)}`);
   await s.run(tok);
+}
+
+// ───────── 16단계 보관함 — 딸기가 만든 것 모음 ─────────
+// 이 기기 안(IndexedDB, 무료·서버 안 씀)에 대화록·사진·파일을 두고, 브리핑(ddalgi.briefs)·주문(ddalgi.orders)·예약(ai_tasks)을 함께 모아 보여 줘요.
+const IDB = (() => {
+  let p;
+  const db = () => p ||= new Promise((res, rej) => {
+    const r = indexedDB.open('ddalgi', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('convos', { keyPath: 'id' }); r.result.createObjectStore('files', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const run = async (st, mode, fn) => { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction(st, mode), q = fn(tx.objectStore(st)); tx.oncomplete = () => res(q?.result); tx.onerror = () => rej(tx.error); }); };
+  return { put: (st, v) => run(st, 'readwrite', s => s.put(v)), get: (st, k) => run(st, 'readonly', s => s.get(k)), all: st => run(st, 'readonly', s => s.getAll()), del: (st, k) => run(st, 'readwrite', s => s.delete(k)) };
+})();
+const saving = () => !!(user && !DEMO); // 로그인했을 때만 보관해요 (둘러보기·자동 재생은 안 남겨요)
+
+// 💬 대화록: 화면이 바뀔 때마다 새 대화. 내가 한 말이 하나라도 있으면 저절로 저장 (말이 바뀌면 1.2초 뒤)
+let CONVO = null, convoObs = null, convoT = 0;
+function startConvo(screen, old) {
+  flushConvo(); convoObs?.disconnect(); convoObs = null;
+  CONVO = old || { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(), screen, title: '', keep: false };
+  const m = main(); if (!m) return;
+  convoObs = new MutationObserver(() => { clearTimeout(convoT); convoT = setTimeout(saveConvo, 1200); });
+  convoObs.observe(m, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+}
+function flushConvo() { if (convoT) { clearTimeout(convoT); convoT = 0; saveConvo(); } }
+function convoHtml() {
+  const m = main(); if (!m) return '';
+  const c = m.cloneNode(true);
+  c.querySelectorAll('.typing').forEach(el => (el.closest('.row') || el).remove()); // 생각 중 점점점
+  c.querySelectorAll('.chips,.shot-wait,.rp-note').forEach(el => el.remove()); // 누를 단추 줄·기다림 글은 빼요
+  c.querySelectorAll('.hint').forEach(el => el.classList.remove('hint'));
+  c.querySelectorAll('.replay').forEach(r => r.replaceWith(...r.childNodes)); // 다시 연 대화는 껍데기를 벗겨 이어 붙여요
+  c.querySelectorAll('img[src^="blob:"]').forEach(i => i.removeAttribute('src')); // 사진은 data-file로 다시 찾아요
+  let h = c.innerHTML;
+  if (h.length > 1.5e6) h = h.replace(/src="data:image\/[^"]+"/g, ''); // 너무 크면 일꾼 화면 사진은 빼요
+  return h;
+}
+async function saveConvo() {
+  convoT = 0;
+  if (!CONVO || !saving() || !CONVO.keep) return;
+  const first = main()?.querySelector('.row.me .bubble');
+  if (!CONVO.title && first) { const q = first.cloneNode(true); q.querySelector('.quote')?.remove(); CONVO.title = q.textContent.trim().slice(0, 40) || '대화'; }
+  const meN = main()?.querySelectorAll('.row.me').length || 0;
+  try { await IDB.put('convos', { id: CONVO.id, uid: user.id, at: CONVO.at, up: Date.now(), title: CONVO.title || '대화', screen: CONVO.screen, n: meN, html: convoHtml() }); } catch (e) {}
+}
+const keepConvo = () => { if (CONVO) CONVO.keep = true; };
+const convoId = () => { keepConvo(); return CONVO?.id || ''; };
+
+// 📷 사진·📄 파일을 보관함에 (20MB까지, 이 기기 안에만)
+async function saveFile(f) {
+  if (!saving() || f.size > 20 * 1024 * 1024) return '';
+  const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  try { await IDB.put('files', { id, uid: user.id, at: Date.now(), name: f.name || (f.type.startsWith('image/') ? '사진' : '파일'), type: f.type || '', size: f.size, blob: f, convo: convoId() }); return id; } catch (e) { return ''; }
+}
+const blobUrls = {};
+async function fileUrl(id) { if (blobUrls[id]) return blobUrls[id]; const r = await IDB.get('files', id).catch(() => null); return r ? (blobUrls[id] = URL.createObjectURL(r.blob)) : ''; }
+async function fillImgs(root) { for (const i of root.querySelectorAll('img[data-file]')) { const u = await fileUrl(i.dataset.file); if (u) i.src = u; else i.alt = '(지운 사진)'; } }
+
+// 예약 일과 대화 잇기 (일꾼은 안 고치고 이 기기에 적어 둬요)
+const TCKEY = 'ddalgi.taskConvo';
+function linkTask(id) { if (!id || !saving()) return; const m = store(TCKEY, {}); m[id] = convoId(); const ks = Object.keys(m); ks.slice(0, -200).forEach(k => delete m[k]); keep(TCKEY, m); }
+
+// 모으기
+const VKIND = { all: '전체', chat: '💬 대화', brief: '☀️ 브리핑', book: '📅 예약', receipt: '🧾 영수증', photo: '📷 사진', doc: '📄 문서' };
+const wonOr = n => n ? n.toLocaleString('ko-KR') + '원' : '';
+const kb = s => s > 1048576 ? (s / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.ceil(s / 1024)) + 'KB';
+async function vaultItems() {
+  const uid = user.id, out = [];
+  const [cs, fs, ts] = await Promise.all([
+    IDB.all('convos').catch(() => []), IDB.all('files').catch(() => []),
+    sb.from('ai_tasks').select('id,kind,title,status,spec,result,shot,created_at').eq('status', 'done').order('created_at', { ascending: false }).limit(60).then(r => r.data || [], () => []),
+  ]);
+  const convos = new Set();
+  (cs || []).filter(c => c.uid === uid).forEach(c => { convos.add(c.id); out.push({ k: 'chat', emo: '💬', title: c.title, sub: `내가 한 말 ${c.n}번`, at: c.up || c.at, convo: c.id }); });
+  const bs = briefStore();
+  Object.entries(bs).forEach(([d, b]) => out.push({ k: 'brief', emo: '☀️', title: `${md(new Date(d + 'T00:00:00'))} 브리핑`, sub: b.sum || '', at: b.at || new Date(d + 'T07:00:00').getTime(), day: d, b }));
+  store('ddalgi.orders', []).forEach(o => {
+    const S = SHOPS[o.shop] || { name: o.shop };
+    out.push({ k: 'receipt', emo: '🧾', title: `${S.name} · ${o.items[0]?.n || '주문'}${o.items.length > 1 ? ` 외 ${o.items.length - 1}개` : ''}`,
+      sub: [wonOr(o.total) || '값 모름', o.status === 'canceled' ? '취소' : o.status === 'delivered' ? '도착 ✅' : '주문함'].join(' · '), at: new Date(o.at).getTime(), o, convo: convos.has(o.convo) ? o.convo : '' });
+  });
+  const tc = store(TCKEY, {});
+  (ts || []).filter(t => t.spec?.from === 'ddalgi').forEach(t => out.push({ k: 'book', emo: t.kind === 'watch' ? '👀' : '📅', title: t.spec?.what || t.title, sub: t.result?.summary ? String(t.result.summary).slice(0, 60) : t.kind === 'watch' ? '지켜보기 끝' : '예약 끝', at: new Date(t.created_at).getTime(), t, convo: convos.has(tc[t.id]) ? tc[t.id] : '' }));
+  (fs || []).filter(f => f.uid === uid).forEach(f => out.push({ k: f.type.startsWith('image/') ? 'photo' : 'doc', emo: f.type.startsWith('image/') ? '📷' : '📄', title: f.name, sub: kb(f.size), at: f.at, f, convo: convos.has(f.convo) ? f.convo : '' }));
+  return out.sort((a, b) => b.at - a.at);
+}
+function VSAMPLE() {
+  const h = n => Date.now() - n * 3600e3;
+  return [
+    { k: 'brief', emo: '☀️', title: `${md()} 브리핑`, sub: '오늘은 일정 2개, 할 일 3개(오늘까지 1개)가 있어요.', at: h(2) },
+    { k: 'chat', emo: '💬', title: '겨울방학 준비물 사 줘', sub: '내가 한 말 3번', at: h(3) },
+    { k: 'receipt', emo: '🧾', title: '쿠팡 · 색종이 외 2개', sub: '18,400원 · 주문함', at: h(3.1) },
+    { k: 'photo', emo: '📷', title: '교실 게시판.jpg', sub: '1.2MB', at: h(5), art: '🖼️' },
+    { k: 'book', emo: '📅', title: '동학년 회식 한식당 4명', sub: '예약 번호 2381 · 12월 12일 18:30', at: h(27) },
+    { k: 'doc', emo: '📄', title: '체험학습 계획서.hwp', sub: '84KB', at: h(30) },
+    { k: 'chat', emo: '💬', title: '고속버스 빈자리 찾아 줘', sub: '내가 한 말 2번', at: h(52) },
+    { k: 'photo', emo: '📷', title: '영수증.jpg', sub: '640KB', at: h(53), art: '🧾' },
+  ].map(x => ({ ...x, sample: true }));
+}
+function dayHead(t) {
+  const d = new Date(t), g = dDiff(ymd(d));
+  return g === 0 ? '오늘' : g === -1 ? '어제' : md(d);
+}
+// 빈 바구니를 들여다보는 딸기
+const emptyBasket = () => `<div class="vempty pop"><div class="vb-art"><div class="vb-bot">${bot({ size: 96 })}</div>
+  <svg class="vb-basket" viewBox="0 0 160 92" width="160" height="92" aria-hidden="true">
+    <path d="M30 22 Q80 -14 130 22" fill="none" stroke="#c98a5a" stroke-width="7" stroke-linecap="round"/>
+    <path d="M10 30 h140 l-14 56 a8 8 0 0 1-8 6 H32 a8 8 0 0 1-8-6z" fill="#e3a874"/>
+    <path d="M10 30 h140" stroke="#c98a5a" stroke-width="9" stroke-linecap="round"/>
+    <g stroke="#c98a5a" stroke-width="3" opacity=".8"><path d="M22 50 h116M27 68 h106"/><path d="M50 36 l4 52M80 36 v52M110 36 l-4 52"/></g></svg></div>
+  <b>아직 맡긴 일이 없어요</b><small>딸기에게 일을 맡기면 브리핑·대화·예약·영수증·사진이 여기 모여요</small>
+  <button class="btn berry press" data-vgo="chat">💬 딸기에게 부탁하러 가기</button></div>`;
+
+function drawVault(all, f, sample) {
+  const list = f === 'all' ? all : all.filter(x => x.k === f);
+  const m = main();
+  const head = `<div class="ex-h pop"><b>보관함</b><small>${sample ? '로그인하면 딸기가 한 일이 모여요 · 지금은 예시예요' : '딸기가 만든 것 모음 · 누르면 그 일을 했던 대화로 가요'}</small></div>`;
+  if (!all.length) { m.innerHTML = head + emptyBasket(); setState('think'); return; }
+  if (!list.length) { m.innerHTML = head + `<div class="shot-wait">${VKIND[f]}${josa(VKIND[f], '은', '는')} 아직 없어요</div>`; return; }
+  let html = head, last = '';
+  if (f === 'photo') { // 사진은 바둑판으로
+    html += '<div class="vgrid">' + list.map((x, i) => `<button class="vph press" data-i="${all.indexOf(x)}" style="animation-delay:${i * 40}ms">${x.sample ? `<span>${x.art}</span>` : `<img data-file="${x.f.id}" alt="${esc(x.title)}">`}</button>`).join('') + '</div>';
+  } else list.forEach((x, i) => {
+    const dh = dayHead(x.at); if (dh !== last) { html += `<div class="vday">${dh}</div>`; last = dh; }
+    const t = new Date(x.at), hm = `${t.getHours()}:${p2(t.getMinutes())}`;
+    html += `<div class="vit pop" data-i="${all.indexOf(x)}" style="animation-delay:${Math.min(i, 10) * 40}ms"><span class="emo">${x.k === 'photo' && !x.sample ? `<img data-file="${x.f.id}" alt="">` : x.emo}</span><div><b>${esc(x.title)}</b><p>${esc(x.sub)}</p></div><small>${hm}</small></div>`;
+  });
+  m.innerHTML = html; fillImgs(m);
+}
+// 하나를 눌렀을 때
+async function openVaultItem(x) {
+  buzz();
+  if (x.sample) return toast('로그인하면 누르자마자 그 대화로 가요');
+  if (x.convo && (x.k === 'chat' || x.k === 'receipt' || x.k === 'book')) return openConvo(x.convo);
+  if (x.k === 'brief') { if (x.day === ymd()) return show(1); return openBriefDay(x); }
+  if (x.k === 'receipt') {
+    const o = x.o, S = SHOPS[o.shop] || { name: o.shop };
+    return sheet(`<div class="sh-h">🧾 <b>${esc(S.name)} 주문</b></div><div class="kv"><span>주문한 날</span><b>${md(new Date(o.at))}</b></div>
+      ${o.items.map(i => `<div class="kv"><span>${esc(i.n)}</span><b>${wonOr(i.p) || '-'}</b></div>`).join('')}<div class="kv total"><span>총 금액</span><b>${wonOr(o.total) || '모름'}</b></div>
+      <div class="btns"><button class="btn white" data-close="1">닫기</button>${S.track ? `<a class="btn berry" href="${S.track}" target="_blank" rel="noopener">주문 내역</a>` : ''}</div>`);
+  }
+  if (x.k === 'book') {
+    const r = x.t.result || {};
+    return sheet(`<div class="sh-h">${x.emo} <b>${esc(x.title)}</b></div>${x.t.shot ? `<img class="shot" src="${x.t.shot}" alt="일꾼 화면">` : ''}
+      <p>${esc(r.summary || '끝났어요')}</p><div class="btns"><button class="btn white" data-close="1">닫기</button>${r.url ? `<a class="btn berry" href="${esc(r.url)}" target="_blank" rel="noopener">예약 페이지</a>` : ''}</div>`);
+  }
+  if (x.k === 'photo' || x.k === 'doc') {
+    const u = await fileUrl(x.f.id);
+    const el = sheet(`<div class="sh-h">${x.emo} <b>${esc(x.title)}</b><span class="tag" style="margin-left:auto">${x.sub}</span></div>
+      ${x.k === 'photo' && u ? `<img class="shot" src="${u}" alt="">` : ''}<p class="muted">이 기기 안에만 있어요 · ${md(new Date(x.at))}</p>
+      <div class="btns"><button class="btn white" data-vdel="1">🗑️ 지우기</button>${u ? `<a class="btn white" href="${u}" download="${esc(x.title)}">⬇️ 저장</a>` : ''}${x.convo ? `<button class="btn berry" data-vconvo="1">💬 그 대화로</button>` : ''}</div>`);
+    el.onclick = async e => {
+      if (e.target.closest('[data-vconvo]')) { $('.sh-scrim')?.remove(); openConvo(x.convo); }
+      const d = e.target.closest('[data-vdel]'); if (!d) return;
+      if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = '한 번 더 누르면 지워요'; return; }
+      await IDB.del('files', x.f.id).catch(() => {}); $('.sh-scrim')?.remove(); toast('지웠어요'); show(7);
+    };
+  }
+}
+// 지난 대화 다시 열기 (그 아래로 이어서 말할 수 있어요)
+async function openConvo(id) {
+  const c = await IDB.get('convos', id).catch(() => null);
+  if (!c) return toast('그 대화를 찾지 못했어요');
+  token++; const tok = token; clearTimers(); lastWho = ''; ctl.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+  frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>`, rec: false });
+  main().innerHTML = `<div class="rp-note">📦 보관함에서 연 지난 대화 · ${md(new Date(c.at))}</div><div class="replay">${c.html}</div>`;
+  await fillImgs(main());
+  main().scrollTop = main().scrollHeight;
+  startConvo(c.screen, { id: c.id, at: c.at, screen: c.screen, title: c.title, keep: true });
+  return tok;
+}
+// 지난 날 브리핑 (그날 적어 둔 것)
+function openBriefDay(x) {
+  token++; clearTimers(); lastWho = '';
+  frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+  const b = x.b;
+  main().innerHTML = `<div class="rp-note">📦 보관함 · ${md(new Date(x.day + 'T00:00:00'))} 브리핑</div>`;
+  addCard(`<div class="card vbrief"><b>☀️ ${md(new Date(x.day + 'T00:00:00'))}</b><p>${esc(b.sum || '')}</p>
+    ${(b.events || []).length ? `<div class="vb-h">📅 일정</div>${b.events.map(([t, n]) => `<div class="kv"><span>${esc(t || '하루 종일')}</span><b>${esc(n)}</b></div>`).join('')}` : ''}
+    ${(b.todos || []).length ? `<div class="vb-h">✅ 할 일</div>${b.todos.map(([n, d, done]) => `<div class="kv"><span>${done ? '✔️' : '○'} ${esc(n)}</span><b>${d ? `${+d.slice(5, 7)}/${+d.slice(8)} 마감` : ''}</b></div>`).join('')}` : ''}</div>`);
+}
+// ☰ 지난 대화 목록 (로그인하면 진짜 대화)
+async function fillPast() {
+  const el = $('#pastList'); if (!el || !saving()) return;
+  const cs = (await IDB.all('convos').catch(() => [])).filter(c => c.uid === user.id).sort((a, b) => (b.up || b.at) - (a.up || a.at)).slice(0, 8);
+  el.innerHTML = cs.length ? cs.map(c => `<div class="past press" data-past="${c.id}">${esc(c.title)}<small>${dayHead(c.up || c.at)}</small></div>`).join('') + '<div class="past press" data-go="7">📦 보관함에서 모두 보기</div>'
+    : '<div class="past muted">아직 지난 대화가 없어요</div>';
 }
 
 // ───────── 4단계 화면 6개 ─────────
@@ -2029,6 +2247,22 @@ const SCREENS = {
       await sleep(1400);
     }
   } },
+  // 7. 보관함 (16단계)
+  7: { name: '📦 보관함', async run(tok) {
+    frame({ head: headChat(), foot: `<div class="foot">${tabs(2)}</div>`, rec: false,
+      between: `<div class="vfil" id="vfil">${Object.entries(VKIND).map(([k, l], i) => `<button class="chip ${i ? '' : 'on'}" data-f="${k}">${l}</button>`).join('')}</div>` });
+    main().innerHTML = '<div class="shot-wait">📦 보관함을 여는 중...</div>';
+    setState('work');
+    const real = !DEMO && await whoAmI();
+    let all = real ? await vaultItems().catch(() => []) : VSAMPLE();
+    if (tok !== token) return;
+    let f = 'all';
+    drawVault(all, f, !real); if (all.length) setState('wave');
+    $('#vfil').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; buzz(); f = b.dataset.f; $('#vfil').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); drawVault(all, f, !real); };
+    main().onclick = e => { const el = e.target.closest('[data-i]'); if (el) openVaultItem(all[+el.dataset.i]); };
+    if (DEMO) { for (const k of ['photo', 'receipt', 'all']) { await sleep(1300); if (tok !== token) return; $(`#vfil [data-f=${k}]`).click(); } }
+    await sleep(1500);
+  } },
 };
 
 // ───────── 고르기·자동 재생 ─────────
@@ -2045,7 +2279,9 @@ function goApp(loggedIn, auto) {
   if (loggedIn && !(auto && hasLook())) { show(6, { first: true }); return; }
   show(1); setTimeout(() => toast(loggedIn ? `다시 만나서 반가워요 🍓` : '둘러보기 중이에요 · ☰ 메뉴에서 로그인, 딸기를 누르면 꾸미기'), 400);
 }
+let curScreen = 0;
 async function show(n, opt) {
+  flushConvo(); convoObs?.disconnect(); convoObs = null; CONVO = null; curScreen = n;
   token++; const tok = token; clearTimers(); lastWho = ''; phone.classList.remove('open');
   ctl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.n == n));
   await SCREENS[n].run(tok, opt);
@@ -2053,7 +2289,7 @@ async function show(n, opt) {
 }
 (async () => {
   if (sb) sb.auth.getSession().then(r => { user = r.data?.session?.user || null; renderAcct(); }).catch(() => {});
-  if (DEMO) { for (;;) for (const n of [0, 6, 1, 2, 3, 4, 5]) { if (!await show(n)) return; await sleep(2200); } }
+  if (DEMO) { for (;;) for (const n of [0, 6, 1, 2, 3, 4, 5, 7]) { if (!await show(n)) return; await sleep(2200); } }
   else show(SCREENS[Q.get('s')] ? +Q.get('s') : 0); // 주소에 ?s= 가 없으면 첫 실행부터
 })();
 </script>
