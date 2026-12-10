@@ -423,7 +423,7 @@ body.demo .phone{max-height:none}
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.9.0</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.10.0</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -1585,6 +1585,85 @@ function openSvc(s, st) {
   };
 }
 
+// ───────── 15단계 둘러보기: 딸기가 먼저 찾은 「맡겨 볼 만한 일」 ─────────
+// AI 비서 자료(할 일·쿨메신저·메일·일정·폰 캘린더)·딸기 주문·PC 일꾼 일·연결 상태를 보고 규칙으로 찾아요. AI는 안 써요(돈·한도 0).
+// 옆으로 밀면 「관심 없어요」 → 그 제안은 7일 동안 안 보여요(ddalgi.nope).
+const NOPE = 'ddalgi.nope';
+const nopeOk = k => { const n = store(NOPE, {}); return !(n[k] && Date.now() - n[k] < 7 * 864e5); };
+const DOCWORD = /보고서|계획서|안내문|가정통신문|공문|기안|결과서|협조문|통지|평가|의견|발표|자료/;
+const PARTY = /생일|생신|기념일|결혼|돌잔치|환갑|칠순|모임|회식|송년|신년/;
+async function upcoming(days = 14) { // 앞으로 며칠 일정 (AI 비서 + 폰 캘린더)
+  const t = ymd(), end = addD(t, days), out = [];
+  const [it, ph] = await Promise.allSettled([sb.from('ai_items').select('data').eq('kind', 'event').eq('deleted', false), sb.from('ai_phone_cal').select('calendars,events')]);
+  for (const r of (it.value?.data || [])) { const x = r.data || {}; if (x.title && x.date > t && x.date <= end) out.push({ title: x.title, date: x.date, time: x.time || '' }); }
+  for (const row of (ph.value?.data || [])) {
+    const cals = new Map((row.calendars || []).map(c => [String(c.id), c]));
+    for (const e of row.events || []) { const c = cals.get(String(e.cal)) || {}; if (c.visible !== false && e.title && e.date > t && e.date <= end) out.push({ title: e.title, date: e.date, time: e.all_day ? '' : e.time || '', cal: c.name }); }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+// 제안 만들기: { k(가리는 열쇠), emo, title, desc, watch, run(tok) }
+async function findSuggestions() {
+  const B = await loadBrief(), S = [];
+  if (!B.real) return null;
+  const t = ymd(), open = openTodos(B);
+  const redraw = () => {};
+  // ① 마감 지난 할 일
+  const over = open.filter(x => x.due && dDiff(x.due) < 0 && !x.raw?.shopOrder); // 주문 도착 확인은 ⑥에서 따로
+  if (over.length) S.push({ k: 'over:' + t, emo: '⏰', title: `마감이 지난 할 일이 ${over.length}개 있어요`, desc: over.slice(0, 3).map(x => `· ${x.title}`).join('\n') + '\n내일로 미뤄 둘까요?',
+    run: async tok => { if (!await botSays(tok, `마감이 지난 할 일이에요.<br>${over.map(x => `· ${esc(x.title)} <span class="muted">(${dueTxt(x.due)})</span>`).join('<br>')}`)) return;
+      actChips([['📆 모두 내일로', async t2 => { const f = await postpone(B, over, redraw); await botSays(t2, f ? `⚠️ ${f}개는 못 미뤘어요` : '내일로 미뤘어요 ✔️ AI 비서에도 바뀌었어요.'); }], ['괜찮아', null]]); } });
+  // ② 곧 마감인 글쓰기 일 (보고서·계획서·안내문…)
+  for (const x of open.filter(x => x.due && dDiff(x.due) >= 0 && dDiff(x.due) <= 3 && DOCWORD.test(x.title)).slice(0, 2))
+    S.push({ k: 'doc:' + x.key, emo: '📝', title: `「${x.title}」 ${dDiff(x.due) === 0 ? '마감이 오늘이에요' : dDiff(x.due) === 1 ? '마감이 내일이에요' : `마감까지 ${dDiff(x.due)}일 남았어요`}`, desc: `${x.src === 'cool' ? '쿨메신저에서 온 일이에요. ' : ''}초안을 써 둘까요?\nAI 비서에게 부탁할 말을 준비해 드릴게요.`,
+      run: async tok => { const ask = `「${x.title}」 초안을 써 줘. 마감은 ${x.due}이야.`;
+        if (!await botSays(tok, `AI 비서에게 이렇게 부탁하면 돼요.<br><b>${esc(ask)}</b><br><span class="muted">딸기는 AI를 쓰지 않아서 글은 AI 비서가 써요. 복사해서 붙여 넣어 주세요.</span>`)) return;
+        actChips([['📋 복사하고 AI 비서 열기', async () => { try { await navigator.clipboard.writeText(ask); toast('📋 복사했어요'); } catch (e) {} window.open(AI_URL, '_blank'); }], ['✔️ 이미 했어', async t2 => { if (await toggleTodo(B, x, redraw)) await botSays(t2, '수고했어요! 🎉', { state: 'happy', think: 400 }); }]]); } });
+  // ③ 답장할 메일
+  const rep = B.mail?.reply || [];
+  if (rep.length) S.push({ k: 'reply:' + t, emo: '✍️', title: `답장할 메일이 ${B.mail.cnt?.reply || rep.length}통 있어요`, desc: rep.slice(0, 2).map(m => `· ${m.s} (${m.f})`).join('\n'),
+    run: async tok => { if (!await botSays(tok, rep.map(m => `✍️ <b>${esc(m.s)}</b><br><span class="muted">${esc(m.f)}${m.due ? ' · ' + dueTxt(m.due) + '까지' : ''}</span>`).join('<br>') + '<br>답장은 AI 비서 메일 탭에서 쓸 수 있어요.')) return;
+      actChips([['📬 AI 비서 메일 열기', async () => { window.open(AI_URL, '_blank'); }]]); } });
+  const [up, lists, tasks, conn, orderTodos] = await Promise.all([
+    upcoming().catch(() => []), findLists().catch(() => []),
+    sb.from('ai_tasks').select('id,kind,title,status,spec,step,created_at').in('status', ['queued', 'running', 'need_ok']).then(r => r.data || [], () => []),
+    loadConn().catch(() => null),
+    sb.from('ai_items').select('id,data').eq('kind', 'todo').eq('deleted', false).then(r => (r.data || []).filter(x => x.data?.shopOrder && !x.data.done), () => []),
+  ]);
+  // ④ 다가오는 생일·모임 → 식당 예약
+  for (const e of up.filter(e => PARTY.test(e.title)).slice(0, 2))
+    S.push({ k: 'party:' + e.date + e.title, emo: /생일|생신/.test(e.title) ? '🎂' : '🍽️', title: `「${e.title}」${josa(e.title, '이', '가')} ${dDiff(e.date)}일 남았어요`, desc: `${dayLabel(e.date)}${e.time ? ' ' + e.time : ''}${e.cal ? ' · ' + e.cal : ''}\n식당이나 자리를 예약해 둘까요?`,
+      run: async tok => { if (!await botSays(tok, '예약 페이지 주소를 넣어 주시면 PC 일꾼이 대신 예약해요. 확정 전에 꼭 물어볼게요.')) return; await bookForm(tok, { what: `${e.title} 식당 예약`, date: e.date }); } });
+  // ⑤ 살 것 목록
+  if (lists?.length) { const L = lists[0]; S.push({ k: 'shop:' + L.text, emo: '🛒', title: `살 것 ${L.items.length}개가 적혀 있어요`, desc: `${L.from}: ${L.items.slice(0, 4).join(', ')}${L.items.length > 4 ? ' …' : ''}\n모자란 것만 골라서 주문할까요?`, run: async tok => shopFlow(tok, L) }); }
+  // ⑥ 도착 확인이 늦은 주문
+  for (const r of orderTodos.filter(r => r.data.due && dDiff(r.data.due) < 0).slice(0, 2)) {
+    const x = { key: 'i' + r.id, id: r.id, src: 'todo', title: r.data.title, due: r.data.due, raw: r.data, done: false };
+    S.push({ k: 'late:' + r.id, emo: '📦', title: '도착 예정일이 지났어요', desc: `${r.data.title.replace(/^📦\s*/, '')}\n왔으면 체크하고, 아니면 배송을 확인해 봐요.`,
+      run: async tok => { if (!await botSays(tok, `📦 ${esc(r.data.title.replace(/^📦\s*/, ''))}<br>도착 예정일(${dueTxt(r.data.due)})이 지났어요.`)) return;
+        actChips([['✔️ 왔어', async t2 => { if (await toggleTodo({ real: true, todos: [x] }, x, redraw)) await botSays(t2, '도착 확인했어요 📦', { think: 400 }); }], ['🚚 배송 조회', async () => { window.open((SHOPS[r.data.shop] || SHOPS.coupang).track, '_blank'); }]]); } });
+  }
+  // ⑦ 지켜보는 중인 일 (노랑 태그)
+  for (const w of tasks.slice(0, 3))
+    S.push({ k: 'task:' + w.id, emo: w.spec?.bus ? '🚌' : w.kind === 'watch' ? '👀' : '📅', title: w.title || '맡긴 일', desc: `${w.status === 'need_ok' ? '✋ 허락을 기다려요' : w.step || 'PC 일꾼이 하고 있어요'}`, watch: true,
+      run: async tok => { history.replaceState(null, '', '?s=3'); show(3); } });
+  // ⑧ 끊긴 연결
+  const pb = connProblems(conn);
+  if (pb.length) S.push({ k: 'conn:' + t, emo: '🔌', title: `${pb.map(x => x[0]).join('·')} 연결을 확인해 주세요`, desc: pb.map(x => x[1]).join('\n'), run: async () => { history.replaceState(null, '', '?s=4'); show(4); } });
+  // ⑨ 오늘 다음 일정 준비물
+  const nx = nextEvent(B);
+  if (nx) S.push({ k: 'next:' + nx.key, emo: '🗓️', title: `${nx.time} 「${nx.title}」`, desc: `${leftTxt(hm2m(nx.time) - nowM())} 남았어요${nx.loc ? ' · 📍 ' + nx.loc : ''}\n챙길 것이 있으면 할 일로 적어 둘까요?`,
+    run: async tok => { await botSays(tok, `📅 <b>${esc(nx.title)}</b> ${esc(nx.time)}${nx.end ? '~' + esc(nx.end) : ''}${nx.loc ? '<br>📍 ' + esc(nx.loc) : ''}<br>챙길 것은 대화창에 「~ 사야 해」나 AI 비서 할 일로 적어 주세요.`); } });
+  return S.filter(s => nopeOk(s.k));
+}
+// 제안을 누르면: 대화 화면으로 넘어가 바로 시작
+async function startSug(s) {
+  token++; const tok = token; clearTimers(); lastWho = '';
+  frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+  add('me', `${s.emo} ${esc(s.title)}`);
+  await s.run(tok);
+}
+
 // ───────── 4단계 화면 6개 ─────────
 const SCREENS = {
   // 0. 첫 실행과 가입 (7단계)
@@ -1779,30 +1858,42 @@ const SCREENS = {
     await sleep(1800);
   } },
 
-  // 5. 둘러보기
+  // 5. 둘러보기 (15단계) — 로그인돼 있으면 진짜로 찾은 제안, 아니면 예시
   5: { name: '🧭 둘러보기', async run(tok) {
     frame({ head: headChat(), foot: `<div class="foot">${tabs(1)}</div>` });
-    const sug = [
+    const SAMPLE_SUG = [
       ['📝', '체험학습 보고서 초안 써 둘까요?', '마감이 이틀 남았어요. 계획서와 사진을 보고 초안을 만들어 둘게요.'],
       ['🧾', '결석 서류 2명이 아직이에요', '지난주 결석한 학생 둘의 서류가 안 들어왔어요. 보호자께 보낼 안내 글을 써 둘까요?'],
       ['🎂', '어머니 생신이 다가와요', '12월 21일이에요. 지난번 저장해 둔 한식당에 4명 자리를 알아봐 드릴까요?'],
       ['🚌', '설 연휴 고속버스 빈자리', '대전 → 부산 2월 7일 표를 지켜보는 중이에요. 자리가 나면 바로 알려 드릴게요.', 1],
       ['📦', '교실 준비물이 떨어져 가요', '지난 주문에서 두 달이 지났어요. 색종이·풀을 다시 담아 둘까요?'],
       ['💌', '학부모 상담 안내문', '다음 주 상담 주간이에요. 시간 고르기 안내문을 만들어 둘까요?'],
-    ];
-    main().innerHTML = `<div class="ex-h pop"><b>맡겨 볼 만한 일</b><small>딸기가 메일·캘린더·할 일을 보고 찾았어요 · 옆으로 밀면 치워요</small></div>` +
-      sug.map((s, i) => `<div class="sug pop" style="animation-delay:${80 + i * 70}ms"><span class="emo">${s[0]}</span><div><b>${s[1]}</b><p>${s[2]}</p>${s[3] ? '<span class="watch">👀 지켜보는 중</span>' : ''}</div></div>`).join('');
+    ].map(([emo, title, desc, watch], i) => ({ k: 'ex' + i, emo, title, desc, watch, sample: true }));
+    main().innerHTML = '<div class="shot-wait">🔍 맡겨 볼 만한 일을 찾는 중...</div>';
+    setState('work');
+    const real = !DEMO && await whoAmI();
+    let list = real ? await findSuggestions().catch(() => null) : null;
+    if (tok !== token) return;
+    const sample = !list;
+    if (sample) list = SAMPLE_SUG;
+    main().innerHTML = `<div class="ex-h pop"><b>맡겨 볼 만한 일</b><small>${sample ? '로그인하면 내 자료로 찾아요 · 지금은 예시예요' : '딸기가 메일·캘린더·할 일을 보고 찾았어요'} · 옆으로 밀면 치워요</small></div>`
+      + (list.length ? list.map((s, i) => `<div class="sug pop" data-i="${i}" style="animation-delay:${80 + i * 70}ms"><span class="emo">${s.emo}</span><div><b>${esc(s.title)}</b><p>${esc(s.desc).replace(/\n/g, '<br>')}</p>${s.watch ? '<span class="watch">👀 지켜보는 중</span>' : ''}</div></div>`).join('')
+        : '<div class="shot-wait">지금은 맡길 만한 일이 없어요. 할 일을 잘 챙기고 있어요 🎉</div>');
+    setState(list.length ? 'wave' : 'happy');
     main().querySelectorAll('.sug').forEach(el => {
+      const s = list[+el.dataset.i];
       let x0 = null, dx = 0;
       el.onpointerdown = e => { x0 = e.clientX; dx = 0; el.style.transition = 'none'; el.setPointerCapture(e.pointerId); };
       el.onpointermove = e => { if (x0 === null) return; dx = Math.min(0, e.clientX - x0); el.style.transform = `translateX(${dx}px)`; el.style.opacity = 1 + dx / 300; };
       el.onpointerup = () => {
         el.style.transition = ''; x0 = null;
-        if (dx < -90) { el.classList.add('gone'); setTimeout(() => { el.style.maxHeight = el.offsetHeight + 'px'; requestAnimationFrame(() => { el.style.maxHeight = '0'; el.style.padding = '0 14px'; el.style.margin = '0'; }); }, 250); setTimeout(() => el.remove(), 600); toast('관심 없어요 — 비슷한 건 덜 보여 드릴게요'); }
-        else { el.style.transform = ''; el.style.opacity = ''; if (Math.abs(dx) < 5) toast('누르면 대화로 넘어가 바로 시작해요 (15단계)'); }
+        if (dx < -90) {
+          el.classList.add('gone'); setTimeout(() => { el.style.maxHeight = el.offsetHeight + 'px'; requestAnimationFrame(() => { el.style.maxHeight = '0'; el.style.padding = '0 14px'; el.style.margin = '0'; }); }, 250); setTimeout(() => el.remove(), 600);
+          if (!s.sample) { const n = store(NOPE, {}); n[s.k] = Date.now(); for (const k in n) if (Date.now() - n[k] > 7 * 864e5) delete n[k]; keep(NOPE, n); }
+          toast('관심 없어요 — 일주일 동안 안 보여 드릴게요');
+        } else { el.style.transform = ''; el.style.opacity = ''; if (Math.abs(dx) < 5) { buzz(); if (s.sample) toast('로그인하면 누르자마자 대화로 넘어가 시작해요'); else startSug(s); } }
       };
     });
-    setState('wave');
     await sleep(DEMO ? 3500 : 1500);
   } },
 
