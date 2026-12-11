@@ -63,10 +63,10 @@
 .rb.tod-night .b-all{animation-duration:5s}
 
 /* ── 23단계 화면 전환 (0.3초) ── */
-.phone.scr-in > :not(.status):not(.tabs):not(.ctl){animation:scrIn var(--t-screen) cubic-bezier(.2,.8,.3,1) both}
+.phone.scr-in > :not(.status):not(.tabs):not(.foot):not(.scrim):not(.drawer):not(.toast):not(.newmsg){animation:scrIn var(--t-screen) cubic-bezier(.2,.8,.3,1) both}
 .phone.scr-in > .head{animation-duration:calc(var(--t-screen) * .8)}
 @keyframes scrIn{from{opacity:0;transform:translateY(10px)}}
-.phone.scr-back > :not(.status):not(.tabs):not(.ctl){animation-name:scrBack}
+.phone.scr-back > :not(.status):not(.tabs):not(.foot):not(.scrim):not(.drawer):not(.toast):not(.newmsg){animation-name:scrBack}
 @keyframes scrBack{from{opacity:0;transform:translateX(-14px)}}
 
 /* ── 23단계 누르면 쏙, 떼면 통 ── (:where라서 따로 정한 모양이 있으면 그게 이겨요) */
