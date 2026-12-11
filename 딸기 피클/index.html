@@ -505,7 +505,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.13.0</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.13.1</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -840,7 +840,12 @@ function vListen() {
     const t = Array.from(e.results).map(r => r[0].transcript).join('');
     $('#vText').textContent = t; if (e.results[e.results.length - 1].isFinal) final = t;
   };
-  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('마이크를 쓰려면 허락해 주세요'); closeVoice(); } };
+  rec.onerror = e => {
+    if (e.error !== 'not-allowed' && e.error !== 'service-not-allowed') return;
+    v.rec = null; v.busy = true; // 마이크가 막히면 닫지 않고 방법을 알려 줘요
+    vMode('think', '마이크가 꺼져 있어요'); setState('', $('#vBot'));
+    $('#vText').innerHTML = '<small style="font-size:14px;font-weight:500;color:var(--gray)">주소창 왼쪽 자물쇠(🔒) → 마이크 「허용」을 고른 뒤<br>끝내기를 누르고 🎤를 다시 눌러 주세요</small>';
+  };
   rec.onend = () => {
     if (VO !== v || v.rec !== rec) return; v.rec = null;
     const t = (final || $('#vText')?.textContent || '').trim();
