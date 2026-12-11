@@ -1,0 +1,87 @@
+/* 딸기 움직임 한 곳 모음 (23단계)
+   - 딸기 로봇 상태는 JS에서 setState('think'|'work'|'talk'|'happy'|'wave'|'listen', 요소)로 붙여요. 모든 화면이 이 파일 하나를 같이 써요.
+   - 화면 전환·누르기·카드 나타나기도 여기서 정해요. 숫자를 바꾸면 앱 전체가 함께 바뀌어요. */
+:root{--t-screen:.3s;--t-press:.25s;--t-card:.42s;--press-scale:.94}
+
+/* ── 5단계 딸기 로봇 움직임 ── */
+.rb{display:block;overflow:visible}
+.rb .b-all{transform-box:view-box;transform-origin:256px 430px;animation:breathe 3.2s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.03,1.02)}}
+.rb .b-eyes{transition:transform .3s}
+.rb .b-open{transform-box:fill-box;transform-origin:center;animation:blink 3.8s infinite}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.rb .b-happy,.rb .b-talk{display:none}
+.rb .b-leaf{transform-box:view-box;transform-origin:256px 165px;animation:sway 4.2s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.rb .b-ball{animation:glow 5s infinite}
+@keyframes glow{0%,85%,100%{fill:#ffd43b}90%{fill:#fff7c2}}
+.rb .b-arm-l{transform-box:view-box;transform-origin:120px 300px}
+.rb .b-arm-r{transform-box:view-box;transform-origin:392px 300px}
+/* 생각 중: 갸웃 + 안테나 깜빡 + 위를 봄 */
+.is-think .b-all{animation:tilt 1.4s ease-in-out infinite}
+@keyframes tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(-9deg)}}
+.is-think .b-ball{animation:blinkFast .5s steps(2) infinite}
+@keyframes blinkFast{50%{fill:#7cf5ff}}
+.is-think .b-eyes{transform:translate(6px,-8px)}
+/* 일하는 중: 두 팔로 타자 */
+.is-work .b-arm-l{animation:typeL .32s ease-in-out infinite alternate}
+.is-work .b-arm-r{animation:typeR .32s ease-in-out infinite alternate .16s}
+@keyframes typeL{from{transform:rotate(-30deg)}to{transform:rotate(8deg)}}
+@keyframes typeR{from{transform:rotate(30deg)}to{transform:rotate(-8deg)}}
+.is-work .b-eyes{transform:translateY(6px)}
+/* 말하는 중: 입 뻥긋 */
+.is-talk .b-mouth{display:none}
+.is-talk .b-talk{display:block;transform-box:fill-box;transform-origin:center;animation:talk .16s ease-in-out infinite alternate}
+@keyframes talk{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+/* 기쁨: 통 튀고 눈이 ^^ */
+.is-happy .b-all{animation:hop .55s cubic-bezier(.3,1.5,.5,1) 2}
+@keyframes hop{40%{transform:translateY(-34px) scale(1.04,.96)}70%{transform:translateY(0) scale(1.05,.95)}}
+.is-happy .b-open{display:none}.is-happy .b-happy{display:block}
+/* 손 흔들기 */
+.is-wave .b-arm-r{animation:wave .4s ease-in-out 4 alternate}
+@keyframes wave{from{transform:rotate(0)}to{transform:rotate(-110deg)}}
+/* 둘레 보기 · 끄덕 */
+.rb.look-l .b-eyes{transform:translate(-9px,0)}
+.rb.look-r .b-eyes{transform:translate(9px,0)}
+.rb.nod .b-all{animation:nod 1.1s ease-in-out}
+@keyframes nod{40%{transform:rotate(-7deg)}75%{transform:rotate(3deg)}}
+.rb .b-zz{animation:zz 2.6s ease-in-out infinite}
+@keyframes zz{0%{opacity:0;transform:translate(0,12px)}40%{opacity:1}100%{opacity:0;transform:translate(16px,-28px)}}
+.rb .b-spark{transform-box:fill-box;transform-origin:center;animation:spark 2.2s ease-in-out infinite}
+@keyframes spark{0%,100%{transform:scale(.3);opacity:.25}50%{transform:scale(1.1);opacity:1}}
+/* 18단계 귀 기울이기 */
+.rb.is-listen .b-all{animation:vListen 2.6s ease-in-out infinite}
+.rb.is-listen .b-eyes{transform-box:fill-box;transform-origin:center;transform:scale(1.16)}
+.rb.is-listen .b-ball{animation:blinkFast 1s steps(2) infinite}
+@keyframes vListen{0%,100%{transform:rotate(-3deg) scale(1.02)}50%{transform:rotate(6deg) scale(1.04)}}
+/* 19단계 아침 기지개 · 밤 졸기 */
+.rb.tod-am .b-arm-l{animation:stretchL 1.5s ease-in-out .4s 2 both}
+.rb.tod-am .b-arm-r{animation:stretchR 1.5s ease-in-out .4s 2 both}
+@keyframes stretchL{0%,100%{transform:rotate(0)}40%,60%{transform:rotate(100deg)}}
+@keyframes stretchR{0%,100%{transform:rotate(0)}40%,60%{transform:rotate(-100deg)}}
+.rb.tod-night .b-open{animation:none;transform:scaleY(.3)}
+.rb.tod-night .b-all{animation-duration:5s}
+
+/* ── 23단계 화면 전환 (0.3초) ── */
+.phone.scr-in > :not(.status):not(.tabs):not(.ctl){animation:scrIn var(--t-screen) cubic-bezier(.2,.8,.3,1) both}
+.phone.scr-in > .head{animation-duration:calc(var(--t-screen) * .8)}
+@keyframes scrIn{from{opacity:0;transform:translateY(10px)}}
+.phone.scr-back > :not(.status):not(.tabs):not(.ctl){animation-name:scrBack}
+@keyframes scrBack{from{opacity:0;transform:translateX(-14px)}}
+
+/* ── 23단계 누르면 쏙, 떼면 통 ── (:where라서 따로 정한 모양이 있으면 그게 이겨요) */
+:where(button,.set,.chip,.pill,.tab,.mchip,.it.link,[data-go],[data-sug]){transition:transform var(--t-press) var(--spring)}
+:where(button,.set,.chip,.pill,.tab,.mchip,.it.link,[data-go],[data-sug]):active{transform:scale(var(--press-scale))}
+.tab:active .ic{transform:scale(.85)}
+.tab .ic{transition:transform var(--t-press) var(--spring)}
+
+/* ── 23단계 카드는 아래에서 올라오며 흐림이 걷히듯 ── */
+.card-in{animation:riseBlur var(--t-card) cubic-bezier(.2,.8,.3,1) both}
+.main > .card:not(.card-in),.main > .sec{animation:riseBlur var(--t-card) cubic-bezier(.2,.8,.3,1) both}
+.main > .card:nth-of-type(2),.main > .sec:nth-of-type(2){animation-delay:.05s}
+.main > .card:nth-of-type(3),.main > .sec:nth-of-type(3){animation-delay:.1s}
+.main > .card:nth-of-type(n+4),.main > .sec:nth-of-type(n+4){animation-delay:.14s}
+@keyframes riseBlur{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
+
+/* 움직임 줄이기를 켠 기기는 움직임을 거의 없애요 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
