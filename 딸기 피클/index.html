@@ -530,7 +530,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.14.0</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.15.0</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -790,10 +790,11 @@ function waitPress(el, tok, ms = 1600) {
 }
 
 // 대화창으로 간 말 처리: 예약·살 것은 카드로, 나머지는 미리 보기 답
+const replyQuote = q => q.replace(/<[^>]+>/g, '').replace(/^↩\s*/, '').trim().slice(0, 200);
 async function chatRoute(v, tok, q = '') {
   if (/예약|예매/.test(v) && !DEMO && await whoAmI()) { const u = (v.match(/https?:\/\/\S+/) || [''])[0]; await bookForm(tok, { url: u, what: v.replace(u, '').replace(/\s*(예약|예매)\s*(해\s*줘|해\s*주세요|하고\s*싶어|좀)?\s*[.!~?]*$/, '').trim() }); return; } // 📅 12단계
   if (SHOPWORD.test(v) && parseList(v).length) { await shopFlow(tok, { from: '💬 내 말', text: v, items: parseList(v) }); return; } // 🛒 11단계
-  await botSays(tok, q ? '그 말에 이어서 답할게요. 지금은 미리 보기라서 정해진 화면만 보여 드려요 🍓' : '지금은 미리 보기라서 정해진 화면만 보여 드려요 🍓');
+  await aiReply(tok, q ? `(이 말에 대한 답장: "${replyQuote(q)}")\n${v}` : v); // 💰 21단계: 무료 AI로 대답
 }
 // ───────── 말로 이야기하기 화면 (18단계) ─────────
 // 말 알아듣기·읽어 주기는 브라우저에 들어 있는 무료 기능만 써요. 한 말은 대화창에 글로 남아요.
@@ -805,7 +806,7 @@ function voiceAnswer(t) {
   if (/몇\s*시|시각/.test(t)) return `지금은 ${d.getHours() < 12 ? '오전' : '오후'} ${d.getHours() % 12 || 12}시 ${d.getMinutes()}분이에요.`;
   if (/며칠|무슨\s*요일|날짜/.test(t)) return `오늘은 ${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일이에요.`;
   if (/고마|감사/.test(t)) return '천만에요! 또 불러 주세요.';
-  return '잘 들었어요. 지금은 미리 보기라서 정해진 대답만 해요. 예약이나 살 것을 말해 주시면 대화창에 카드로 띄워 드릴게요.';
+  return null; // 나머지는 무료 AI가 대답해요 (21단계)
 }
 function openVoice() {
   if (VO || !$('#main')) return;
@@ -901,7 +902,9 @@ async function vHear(t) {
     await vSay('대화창에 카드로 띄워 드릴게요.'); if (!vAlive()) return;
     closeVoice(); chatRoute(t, tok); return;
   }
-  await vSay(voiceAnswer(t)); if (!vAlive()) return;
+  let a = voiceAnswer(t);
+  if (!a) { const r = await aiAsk(t); if (!vAlive()) return; a = r.text ? aiPlain(r.text) : r.stop === 'ask' ? '오늘 무료 AI 한도에 거의 다 와서 멈췄어요. 대화창에 글로 물어보시면 더 쓸지 골라 드릴게요.' : aiStopMsg(r).replace(/[🍓💰]/g, ''); }
+  await vSay(a); if (!vAlive()) return;
   v.busy = false; vListen();
 }
 function closeVoice(manual) {
@@ -2225,6 +2228,7 @@ function meHtml(D) {
     <div class="set" data-set="voice"><span>🗣️ 목소리</span><small>${esc((LOOK.voice || '기본 목소리').replace(/^(Microsoft|Google)\s+/, ''))}</small></div>
     <div class="set" data-set="fz"><span>🔤 글자 크기</span><small>${(FZ.find(f => f[1] === p.fz) || FZ[1])[0]}</small></div>
     <div class="set" data-set="theme"><span>🌗 다크 모드</span><small>${THEMES.find(t => t[0] === p.theme)[1]}</small></div>
+    <div class="set" data-set="cost"><span>💰 비용</span><small>모두 무료 · 구독·결제 없음</small></div>
     <div class="set" data-set="dev"><span>📱 연결된 기기</span><small>PC ${D.workers.length}대 · 폰 ${D.phone.length}대</small></div>
     <div class="set" data-set="priv"><span>🔒 개인정보</span><small>무엇을 어디에 두나요</small></div>
     <div class="set danger" data-set="del"><span>🗑️ 계정 삭제</span><small></small></div>`)}
@@ -2240,6 +2244,7 @@ function lvCelebrate(L) {
 }
 async function openSet(k, D, redraw) {
   buzz(); const p = prefs();
+  if (k === 'cost') return costSheet();
   if (k === 'fz') {
     const el = sheet(`<div class="sh-h">🔤 <b>글자 크기</b></div><div class="seg">${FZ.map(([l, v]) => `<button class="${v === p.fz ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>
       <div class="fz-prev" style="--fz:${p.fz}"><div class="main-like"><div class="row bot"><div class="bubble">오늘은 일정 2개, 할 일 3개가 있어요. 10시 40분에 동학년 협의회가 있어요.</div></div><div class="row me"><div class="bubble">고마워!</div></div></div></div>
@@ -2827,6 +2832,101 @@ async function pushOn() { try { const reg = await navigator.serviceWorker.getReg
 let pushChecked = false;
 function pushCheck() { if (pushChecked || DEMO) return; pushChecked = true; if (localStorage.getItem('ddalgi.push') && pushReady()) pushHere(true); }
 if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.js').catch(() => {});
+// ───────── 21단계: 비용 — 모두 무료 ─────────
+// 딸기 대답은 AI 비서와 같은 무료 Gemini 키(ai_profile.settings.gkey)로, 한도가 넉넉한 Flash-Lite부터 써요.
+// 오늘 쓴 횟수는 AI 비서와 같은 칸(ai_usage, ai_bump_usage)에 함께 세요. 한도 90%가 넘으면 먼저 물어보고, 한도에 걸리면 멈춰요(돈 드는 길로 넘어가지 않아요).
+const AI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+let AI_CFG = null, AI_HIST = [];
+async function aiCfg() {
+  if (AI_CFG) return AI_CFG;
+  if (DEMO || !await whoAmI()) return null;
+  try { const { data } = await sb.from('ai_profile').select('settings').maybeSingle(); const st = data?.settings || {}; AI_CFG = { key: st.gkey || '', limit: +st.limit || 1000 }; } catch (e) { return null; }
+  return AI_CFG;
+}
+async function aiUsage() {
+  try { const { data } = await sb.from('ai_usage').select('count,limited_at').eq('day', ymd()).maybeSingle(); return { count: data?.count || 0, limited: data?.limited_at != null }; }
+  catch (e) { return { count: 0, limited: false }; }
+}
+const aiRl = m => { try { return Date.now() - (+localStorage.getItem('ai.rl.' + m) || 0) < 600000; } catch (e) { return false; } }; // AI 비서와 같은 열쇠: 한도 걸린 모델은 10분 쉬기
+function aiSys() {
+  const nm = LOOK.name || '딸기', d = new Date();
+  return `너는 '${nm}'야. 딸기 모양 로봇 캐릭터로, 사용자의 AI 에이전트 앱(미리 보기)에서 대화해.
+- 한국어 존댓말(~요), 쉬운 말로 2~4문장 짧게. 마크다운 표·제목은 쓰지 마.
+- 오늘은 ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일이야.
+- 너는 대화로 직접 예약·결제·삭제·메일 보내기·일정 넣기를 못 해. 일을 시키면 이렇게 안내해:
+  · 예약/예매 → "○○ 예약해 줘"라고 말하면 PC 일꾼에게 맡기는 카드가 떠요.
+  · 살 것 → "○○ 사야 해"라고 말하면 주문 카드가 떠요(결제는 사용자가 직접).
+  · 일정·할 일 넣기 → AI 비서 앱에서 해요.
+- 모르는 건 지어내지 말고 모른다고 해.`;
+}
+async function aiAsk(text, { force } = {}) {
+  const c = await aiCfg();
+  if (!c) return { stop: 'login' };
+  if (!c.key) return { stop: 'nokey' };
+  const u = await aiUsage();
+  if (u.limited) return { stop: 'limit', u, c };
+  if (!force && u.count >= Math.floor(c.limit * 0.9)) return { stop: 'ask', u, c };
+  const models = AI_MODELS.filter(m => !aiRl(m));
+  if (!models.length) return { stop: 'limit', u, c };
+  const body = JSON.stringify({ system_instruction: { parts: [{ text: aiSys() }] }, contents: [...AI_HIST.slice(-8), { role: 'user', parts: [{ text }] }], generationConfig: { temperature: 0.6, maxOutputTokens: 500 } });
+  let hit = false;
+  for (const m of models) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': c.key }, body, signal: AbortSignal.timeout(20000) });
+      if (res.status === 429) { try { localStorage.setItem('ai.rl.' + m, String(Date.now())); } catch (e) {} hit = true; continue; }
+      if (res.status === 400) { const er = await res.json().catch(() => ({})); if (/API key/i.test(er.error?.message || '')) return { stop: 'badkey' }; continue; }
+      if (!res.ok) continue;
+      const d = await res.json(), out = (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+      if (!out) continue;
+      sb.rpc('ai_bump_usage', { p_day: ymd(), p_limited: false }).then(() => {}, () => {});
+      AI_HIST.push({ role: 'user', parts: [{ text }] }, { role: 'model', parts: [{ text: out }] });
+      return { text: out };
+    } catch (e) { /* 다음 무료 모델로 */ }
+  }
+  if (hit) { sb.rpc('ai_bump_usage', { p_day: ymd(), p_limited: true }).then(() => {}, () => {}); return { stop: 'limit', u, c }; }
+  return { stop: 'error' };
+}
+const aiHtml = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^\s*[-*]\s+/gm, '· ').replace(/\n/g, '<br>');
+const aiPlain = t => t.replace(/\*\*/g, '').replace(/^\s*[-*]\s+/gm, '');
+function aiStopMsg(r) {
+  return {
+    login: '로그인하면 무료 AI로 대답할게요 🍓 지금은 미리 보기 대답만 해요.',
+    nokey: 'AI 비서 ⚙️ 설정에 무료 Gemini 키를 넣으면 저도 대답할 수 있어요.',
+    badkey: 'AI 비서에 넣어 둔 Gemini 키가 맞지 않아요. AI 비서 ⚙️에서 확인해 주세요.',
+    limit: '오늘 무료 AI 한도를 다 썼어요. 1분쯤 뒤나 내일 오후 5시쯤 다시 돼요. 돈이 드는 방법으로는 넘어가지 않아요 💰',
+    error: 'AI가 지금 바빠요. 잠시 뒤에 다시 말해 주세요.',
+  }[r.stop] || '지금은 미리 보기라서 정해진 화면만 보여 드려요 🍓';
+}
+// 대화창 대답: 무료 AI → 한도 가까우면 먼저 묻기
+async function aiReply(tok, v) {
+  setState('think');
+  const typing = add('bot', `<div class="bubble typing"><i></i><i></i><i></i></div>`, { raw: true });
+  let r = await aiAsk(v);
+  typing.remove(); lastWho = '';
+  if (tok !== token) return;
+  if (r.stop === 'ask') {
+    await botSays(tok, `오늘 무료 AI를 <b>${r.u.count}/${r.c.limit}번</b> 썼어요. 한도에 거의 다 왔어요. 그래도 물어볼까요? (무료 한도 안에서만 써요)`, { think: 200 });
+    const c = addEl(`<div class="chips pop"><button class="chip" data-ai="go">물어보기</button><button class="chip" data-ai="no">그만할게요</button></div>`);
+    const go = await new Promise(res => c.onclick = e => { const b = e.target.closest('[data-ai]'); if (b) res(b.dataset.ai === 'go'); });
+    c.remove(); if (tok !== token) return;
+    if (!go) return botSays(tok, '알겠어요. 내일 다시 넉넉해지면 물어봐 주세요 🍓', { think: 200 });
+    setState('think'); r = await aiAsk(v, { force: true }); if (tok !== token) return;
+  }
+  if (r.text) return botSays(tok, aiHtml(r.text), { think: 150 });
+  return botSays(tok, aiStopMsg(r), { think: 200 });
+}
+// 💰 비용 쪽지 (나 탭 설정)
+async function costSheet() {
+  const c = await aiCfg(), u = c ? await aiUsage() : null;
+  sheet(`<div class="sh-h">💰 <b>비용 — 모두 무료</b></div>
+    <div class="kv"><span>🤖 AI 대답</span><b>${!c ? '로그인하면 써요' : !c.key ? 'Gemini 키 없음' : u.limited ? `⛔ 오늘 한도 (${u.count}번)` : `오늘 ${u.count}/${c.limit}번`}</b></div>
+    <div class="kv"><span>🗄️ 서버</span><b>Supabase 무료</b></div>
+    <div class="kv"><span>🌐 앱 집</span><b>GitHub Pages 무료</b></div>
+    <div class="kv"><span>🗣️ 말하기·듣기</span><b>브라우저 기본 (무료)</b></div>
+    <div class="kv"><span>🔔 알림</span><b>웹 푸시 (무료)</b></div>
+    <div class="kv"><span>💳 구독·결제</span><b>없어요</b></div>
+    <p class="muted">AI는 AI 비서와 같은 무료 Gemini 키로, 한도가 넉넉한 Flash-Lite부터 써요. 횟수는 AI 비서와 합쳐서 세요. 한도의 90%가 넘으면 먼저 물어보고, 한도에 걸리면 멈춰요. 전화 걸기처럼 돈이 드는 기능은 넣지 않아요.</p>`);
+}
 let curScreen = 0;
 async function show(n, opt) {
   flushConvo(); convoObs?.disconnect(); convoObs = null; CONVO = null; curScreen = n;
