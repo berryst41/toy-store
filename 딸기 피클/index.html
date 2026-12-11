@@ -2984,7 +2984,7 @@ async function doCmd(v) {
   if (!memo && !alarm) return null;
   if (DEMO || !await whoAmI()) return { say: memo ? '로그인하면 AI 비서 🧠 기억에 넣어 둘게요.' : '로그인하면 그 시각에 알림으로 말해 드릴게요.' };
   if (memo) {
-    const text = cmdTitle(v).replace(/(을|를)\s*$/, '').replace(/\s*(거|것)$/, '').replace(/다는$/, '다').trim();
+    const text = cmdTitle(v).replace(/(을|를)\s*$/, '').replace(/\s*(거|것)$/, '').replace(/다는$/, '다').replace(/(이)?라는$/, '').trim();
     if (!text) return { say: '무엇을 기억할까요? "○○ 기억해줘"처럼 말해 주세요.' };
     const id = cmdUid('m'), data = { text, created: ymd(), from: 'ddalgi' };
     const { error } = await sb.from('ai_items').upsert({ id, kind: 'memo', data, deleted: false, user_id: user.id });
