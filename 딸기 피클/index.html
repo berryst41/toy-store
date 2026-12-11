@@ -6,6 +6,8 @@
 <title>딸기 미리 보기</title>
 <meta name="theme-color" content="#fff4f6">
 <link rel="icon" href="art/ddalgi.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
 /* ── 2단계 색 (핑크레드) ── */
@@ -501,11 +503,34 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .rb.is-listen .b-eyes{transform-box:fill-box;transform-origin:center;transform:scale(1.16)}
 .rb.is-listen .b-ball{animation:blinkFast 1s steps(2) infinite}
 @keyframes vListen{0%,100%{transform:rotate(-3deg) scale(1.02)}50%{transform:rotate(6deg) scale(1.04)}}
+/* 19단계 진행 막대 · 시간대 딸기 */
+.tstrip{flex:none;display:flex;flex-direction:column;gap:6px;padding:0 14px 6px;animation:popIn .25s var(--spring) both}
+.ts{position:relative;display:flex;align-items:center;gap:6px;padding:8px 8px 10px 12px;border-radius:16px;background:var(--card);box-shadow:0 2px 10px rgba(224,38,63,.1);overflow:hidden}
+.ts-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ts-t b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.ts-t small{font-size:11.5px;color:var(--gray);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ts-b{flex:none;height:30px;padding:0 11px;border-radius:15px;background:var(--pink50);color:var(--berry);font-size:12.5px;font-weight:700}
+.ts-b.ok{background:var(--berry);color:#fff}
+.ts.need{background:#fff7d6;box-shadow:0 0 0 2px #ffd43b}
+:root[data-theme=dark] .ts.need{background:#4a3d12}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ts.need{background:#4a3d12}}
+.ts.done{justify-content:center;padding:9px 12px;background:var(--berry);color:#fff}
+.ts.done b{font-size:13.5px}
+.ts-bar{position:absolute;left:12px;right:12px;bottom:4px;height:3px;border-radius:2px;background:var(--pink50);overflow:hidden}
+.ts-bar i{position:absolute;top:0;bottom:0;width:40%;border-radius:2px;background:linear-gradient(90deg,var(--berry2),var(--berry));animation:tsRun 1.4s ease-in-out infinite}
+.ts-bar.wait i{animation-duration:3s;opacity:.5}
+@keyframes tsRun{from{left:-40%}to{left:100%}}
+.rb.tod-am .b-arm-l{animation:stretchL 1.5s ease-in-out .4s 2 both}
+.rb.tod-am .b-arm-r{animation:stretchR 1.5s ease-in-out .4s 2 both}
+@keyframes stretchL{0%,100%{transform:rotate(0)}40%,60%{transform:rotate(100deg)}}
+@keyframes stretchR{0%,100%{transform:rotate(0)}40%,60%{transform:rotate(-100deg)}}
+.rb.tod-night .b-open{animation:none;transform:scaleY(.3)}
+.rb.tod-night .b-all{animation-duration:5s}
 </style>
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.13.2</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.14.0</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -2243,9 +2268,12 @@ async function openSet(k, D, redraw) {
       <div class="kv"><span>☀️ 아침 브리핑 알림</span><button class="tg ${br.on ? 'on' : ''}" id="bOn" aria-label="켜기·끄기"><i></i></button></div>
       <div class="kv"><span>보내는 시각</span><input type="time" id="bTime" value="${esc(br.time)}" class="field" style="width:120px;height:38px;margin:0"></div>
       <div class="kv"><span>알림 받는 기기</span><b>${D.subs.length}대</b></div>
-      <p class="muted">알림은 AI 비서가 보내요(같은 계정이라 딸기 일도 함께). 새 기기에서 받으려면 그 기기에서 AI 비서 ⚙️ → 「🔔 알림 켜기」를 눌러요.</p>
+      <div class="kv"><span>📱 이 기기에서 딸기로 받기</span><button class="tg" id="pHere" aria-label="이 기기 알림 켜기·끄기"><i></i></button></div>
+      <p class="muted">알림은 AI 비서와 같은 곳에서 와요(아침 브리핑·반복 알림·PC 일꾼 소식). 「✋ 허락이 필요해요」 알림은 알림에서 바로 [허락]/[안 함]을 눌러요. 한 기기에서 AI 비서와 딸기 둘 다 켜면 알림이 두 번 와요.</p>
       <div class="btns"><a class="btn white" href="${AI_URL}" target="_blank" rel="noopener">🍓 AI 비서 열기</a><button class="btn berry" id="bSave">저장</button></div>`);
     el.querySelector('#bOn').onclick = e => { buzz(); e.currentTarget.classList.toggle('on'); };
+    const ph = el.querySelector('#pHere'); pushOn().then(on => ph.classList.toggle('on', on));
+    ph.onclick = async () => { buzz(); if (D.sample) return toast('로그인하면 켤 수 있어요'); const on = ph.classList.contains('on'); const ok = on ? await pushOff() : await pushHere(); if (ok) ph.classList.toggle('on', !on); };
     el.querySelector('#bSave').onclick = async () => {
       if (D.sample) { $('.sh-scrim')?.remove(); return toast('로그인하면 진짜로 바뀌어요'); }
       const nb = { ...br, on: el.querySelector('#bOn').classList.contains('on'), time: el.querySelector('#bTime').value || '07:30' };
@@ -2684,18 +2712,141 @@ function goApp(loggedIn, auto) {
   if (loggedIn && !(auto && hasLook())) { show(6, { first: true }); return; }
   show(1); setTimeout(() => toast(loggedIn ? `다시 만나서 반가워요 🍓` : '둘러보기 중이에요 · ☰ 메뉴에서 로그인, 딸기를 누르면 꾸미기'), 400);
 }
+// ───────── 19단계: 알림 · 진행 막대 · 시간대 딸기 ─────────
+// 화면을 연 뒤 공통으로: 시간대 모습 + (대화 화면이면) 맡긴 일 진행 막대
+function afterShow(n, tok) {
+  todLook();
+  if (![0, 3, 6].includes(n)) taskStrip(tok);
+  pushCheck();
+}
+// 아침엔 기지개, 밤엔 졸기 (머리의 딸기만)
+function todLook() {
+  const el = $('#headBot'); if (!el || el.dataset.tod) return;
+  const h = new Date().getHours(), k = h >= 5 && h < 10 ? 'am' : (h >= 22 || h < 5) ? 'night' : '';
+  if (!k) return;
+  el.dataset.tod = k; el.classList.add('tod-' + k);
+  if (k === 'night') el.querySelector('.b-all')?.insertAdjacentHTML('beforeend', '<text class="b-zz" x="352" y="200" font-size="40" font-weight="800" font-family="sans-serif" fill="#7950f2">z</text>');
+}
+// 맡긴 일(ai_tasks)이 돌고 있으면 머리 아래에 진행 막대, 끝나면 한 줄
+const TS_SEEN = new Map(); let TS_DONE = [];
+function taskStrip(tok) {
+  if (!sb || DEMO) return;
+  let busy = false;
+  const run = async () => {
+    if (busy || tok !== token || !await whoAmI()) return; busy = true;
+    try {
+      const { data: live } = await sb.from('ai_tasks').select('id,kind,title,status,step,created_at').in('status', LIVE).order('created_at', { ascending: false }).limit(5);
+      if (tok !== token || !live) return;
+      const gone = [...TS_SEEN.keys()].filter(id => !live.some(t => t.id === id));
+      if (gone.length) {
+        const { data: fin } = await sb.from('ai_tasks').select('id,title,status,result').in('id', gone);
+        (fin || []).forEach(t => { TS_SEEN.delete(t.id); TS_DONE.push({ ...t, at: Date.now() }); buzz([10, 40, 10]); });
+      }
+      live.forEach(t => TS_SEEN.set(t.id, t.title));
+      drawStrip(live);
+    } catch (e) { /* 진행 막대는 못 그려도 괜찮아요 */ } finally { busy = false; }
+  };
+  run(); every(run, 8000); every(() => drawStrip(null), 1000);
+}
+let TS_LIVE = [];
+function doneText(t) {
+  const sum = String(t.result?.summary || '');
+  if (t.status === 'done') return /예약|예매/.test(sum + t.title) ? `🎉 예약했어요 · ${t.title}` : `✅ 다 했어요 · ${t.title}`;
+  if (t.status === 'failed') return `😢 못 했어요 · ${t.title}`;
+  return `⏹️ 멈췄어요 · ${t.title}`;
+}
+function drawStrip(live) {
+  if (live) TS_LIVE = live;
+  TS_DONE = TS_DONE.filter(d => Date.now() - d.at < 6000);
+  const head = $('.head'); if (!head) return;
+  let el = $('#tstrip');
+  if (!TS_LIVE.length && !TS_DONE.length) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'tstrip'; el.className = 'tstrip'; head.after(el); el.onclick = stripClick; }
+  const rows = TS_LIVE.slice(0, 2).map(t => {
+    const need = t.status === 'need_ok', watch = t.kind === 'watch';
+    return `<div class="ts ${need ? 'need' : ''}" data-tsid="${esc(t.id)}">
+      <div class="ts-t"><b>${need ? '✋' : watch ? '👀' : t.status === 'queued' ? '⏳' : '🖥️'} ${esc(t.title || '맡긴 일')}</b><small>${esc(need ? '허락이 필요해요' : watch ? '지켜보는 중' : t.step || (t.status === 'queued' ? '일꾼을 기다려요' : '하는 중'))} · <span class="ts-e" data-c="${esc(t.created_at)}"></span></small></div>
+      ${need ? '<button class="ts-b" data-ts="no">안 함</button><button class="ts-b ok" data-ts="yes">허락</button>' : '<button class="ts-b" data-ts="see">보기</button>'}
+      ${watch || need ? '' : `<div class="ts-bar ${t.status === 'queued' ? 'wait' : ''}"><i></i></div>`}</div>`;
+  }).join('') + TS_DONE.slice(-1).map(d => `<div class="ts done"><b>${esc(doneText(d))}</b></div>`).join('');
+  if (el.dataset.sig !== rows) { el.dataset.sig = rows; el.innerHTML = rows; } // 바뀐 게 있을 때만 다시 그려요
+  el.querySelectorAll('.ts-e').forEach(s => s.textContent = elapsed(s.dataset.c));
+}
+async function stripClick(e) {
+  const b = e.target.closest('[data-ts]'); if (!b) return; buzz();
+  const id = b.closest('[data-tsid]')?.dataset.tsid, k = b.dataset.ts;
+  if (k === 'see') return show(3);
+  const { error } = await sb.from('ai_tasks').update({ answer: k, status: 'running', need: null }).eq('id', id);
+  if (error) return toast('⚠️ 보내지 못했어요');
+  toast(k === 'yes' ? '✅ 허락했어요. 일꾼이 이어서 해요' : '🚫 하지 말라고 했어요');
+  const t = TS_LIVE.find(x => x.id === id); if (t) { t.status = 'running'; t.step = k === 'yes' ? '허락 받고 이어서 해요' : '안 하기로 했어요'; } drawStrip(null);
+}
+// 알림의 [허락]/[안 함]을 누르고 열렸을 때: 가장 최근 허락 기다리는 일에 답해요
+async function answerFromPush(ans) {
+  if (!await whoAmI()) return toast('로그인하면 알림에서 바로 허락할 수 있어요');
+  const { data } = await sb.from('ai_tasks').select('id,title').eq('status', 'need_ok').order('created_at', { ascending: false }).limit(1);
+  const t = data?.[0]; if (!t) return toast('기다리는 허락이 없어요 (이미 처리됐을 수 있어요)');
+  const { error } = await sb.from('ai_tasks').update({ answer: ans, status: 'running', need: null }).eq('id', t.id);
+  toast(error ? '⚠️ 보내지 못했어요' : ans === 'yes' ? `✅ 「${t.title}」 허락했어요` : `🚫 「${t.title}」 안 하기로 했어요`);
+}
+// 🔔 이 기기에서 딸기로 알림 받기 (AI 비서와 같은 알림 서버 · 무료)
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+const pushReady = () => 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined';
+async function pushHere(quiet) {
+  if (!await whoAmI()) { if (!quiet) toast('먼저 로그인해 주세요'); return false; }
+  if (!pushReady()) { if (!quiet) toast('이 브라우저는 알림을 못 받아요 (아이폰은 홈 화면에 추가한 뒤에 돼요)'); return false; }
+  if (!quiet && await Notification.requestPermission() !== 'granted') { toast('알림을 허락해 주셔야 받을 수 있어요 (주소창 🔒에서 바꿀 수 있어요)'); return false; }
+  if (Notification.permission !== 'granted') return false;
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready);
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) { // 서버에서 지워진(만료된) 자리면 새로 받아요
+      const { data } = await sb.from('ai_push_subs').select('id').eq('user_id', user.id).eq('endpoint', sub.endpoint).maybeSingle();
+      if (data) { keep('ddalgi.push', 1); if (!quiet) toast('🔔 이 기기는 이미 딸기로 알림을 받고 있어요'); return true; }
+      try { await sub.unsubscribe(); } catch (e) {} sub = null;
+    }
+    const { data: k, error } = await sb.functions.invoke('ai-google', { body: { action: 'push_key' } });
+    if (error || !k?.key) throw new Error('알림 열쇠를 못 받았어요');
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.key) });
+    const j = sub.toJSON();
+    const { error: e2 } = await sb.from('ai_push_subs').upsert({ user_id: user.id, endpoint: j.endpoint, sub: j }, { onConflict: 'endpoint' });
+    if (e2) throw new Error(e2.message);
+    keep('ddalgi.push', 1); toast(quiet ? '🔔 끊겨 있던 딸기 알림을 다시 연결했어요' : '🔔 이 기기에서 딸기로 알림을 받아요');
+    return true;
+  } catch (e) { if (!quiet) toast('⚠️ 알림 켜기 실패: ' + (e.message || e)); return false; }
+}
+async function pushOff() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('sw.js'), sub = await reg?.pushManager.getSubscription();
+    if (sub) { await sb.from('ai_push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+    localStorage.removeItem('ddalgi.push'); toast('이 기기 딸기 알림을 껐어요'); return true;
+  } catch (e) { toast('⚠️ 끄지 못했어요'); return false; }
+}
+async function pushOn() { try { const reg = await navigator.serviceWorker.getRegistration('sw.js'); return !!(await reg?.pushManager.getSubscription()); } catch (e) { return false; } }
+// 알림을 켠 기기면 열 때마다 몰래 자리 확인 (묻는 창은 안 띄워요)
+let pushChecked = false;
+function pushCheck() { if (pushChecked || DEMO) return; pushChecked = true; if (localStorage.getItem('ddalgi.push') && pushReady()) pushHere(true); }
+if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.js').catch(() => {});
 let curScreen = 0;
 async function show(n, opt) {
   flushConvo(); convoObs?.disconnect(); convoObs = null; CONVO = null; curScreen = n;
   token++; const tok = token; clearTimers(); lastWho = ''; phone.classList.remove('open');
   ctl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.n == n));
+  later(() => { if (tok === token) afterShow(n, tok); }, 700); // 19단계: 시간대 딸기 · 진행 막대
   await SCREENS[n].run(tok, opt);
   return tok === token;
 }
 (async () => {
   if (sb) sb.auth.getSession().then(r => { user = r.data?.session?.user || null; renderAcct(); }).catch(() => {});
   if (DEMO) { for (;;) for (const n of [0, 6, 1, 2, 3, 4, 5, 7, 8]) { if (!await show(n)) return; await sleep(2200); } }
-  else show(SCREENS[Q.get('s')] ? +Q.get('s') : 0); // 주소에 ?s= 가 없으면 첫 실행부터
+  else {
+    const start = SCREENS[Q.get('s')] ? +Q.get('s') : 0; // 주소에 ?s= 가 없으면 첫 실행부터
+    const ans = Q.get('ans'), voice = Q.get('voice');
+    if (ans || voice || Q.get('brief')) history.replaceState(null, '', location.pathname + '?s=' + start); // 새로 고침해도 또 하지 않게
+    show(start).then(() => {});
+    if (ans === 'yes' || ans === 'no') setTimeout(() => answerFromPush(ans), 900); // 알림의 [허락]/[안 함]
+    if (voice) setTimeout(() => openVoice(), 900); // 홈 화면 「🎤 딸기와 말하기」
+  }
 })();
 </script>
 </body>
