@@ -2098,6 +2098,11 @@ const SCREENS = {
 
 // ───────── 고르기·자동 재생 ─────────
 const ctl = $('#ctl');
+// 만드는 사람용 단추 줄은 기본으로 숨겨요. 주소 뒤 ?dev=1 이면 이 기기에서 켜지고, ?dev=0 이면 다시 꺼져요 (v0.23.2)
+{ const dv = new URLSearchParams(location.search).get('dev');
+  try { if (dv === '1') localStorage.setItem('ddalgi.dev', '1'); else if (dv === '0') localStorage.removeItem('ddalgi.dev'); } catch {}
+  let on = dv === '1'; try { on = on || localStorage.getItem('ddalgi.dev') === '1'; } catch {}
+  document.body.classList.toggle('dev', on); }
 Object.entries(SCREENS).forEach(([n, s]) => ctl.insertAdjacentHTML('beforeend', `<button data-n="${n}">${n}. ${s.name}</button>`));
 ctl.insertAdjacentHTML('beforeend', `<button data-n="all">▶ 모두 자동</button>`);
 ctl.insertAdjacentHTML('beforeend', `<button data-n="theme">🌙 다크</button>`);

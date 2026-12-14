@@ -33,7 +33,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .ctl button{background:var(--card);border-radius:999px;padding:7px 12px;font-size:var(--fs-cap);font-weight:700;box-shadow:0 1px 3px rgba(224,38,63,.12);transition:transform .2s var(--spring)}
 .ctl button.on{background:var(--berry);color:#fff}
 .ctl button:active{transform:scale(.92)}
-body.demo .ctl{display:none}
+body.demo .ctl,body:not(.dev) .ctl{display:none}
 
 /* ── 3단계 공통 껍데기 ── */
 .phone{position:relative;width:390px;height:844px;max-height:calc(100dvh - 120px);min-height:640px;background:var(--bg);
