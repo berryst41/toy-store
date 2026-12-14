@@ -137,7 +137,8 @@ function statusBar() {
 }
 const headChat = () => `<header class="head"><button class="round" data-act="menu" aria-label="지난 대화">${ic('menu')}</button>
   <div class="who"><div class="av" data-act="look" title="딸기 꾸미기">${bot({ size: 44, id: 'headBot' })}</div><div class="pill-name">${esc(LOOK.name || '딸기')}</div></div><span class="round ghost"></span></header>`;
-const tabs = on => `<nav class="tabs">${[['chat', '대화', 1], ['compass', '둘러보기', 5], ['box', '보관함', 7], ['user', '나', 8]]
+// H4: 아래 탭 5칸 — 0 대화 · 1 오늘(today.js 9) · 2 학교(10) · 3 보관함 · 4 나. 🧭 둘러보기는 대화 화면 위 한 줄 카드(#sugbar)로
+const tabs = on => `<nav class="tabs">${[['chat', '대화', 1], ['today', '오늘', 9], ['school', '학교', 10], ['box', '보관함', 7], ['user', '나', 8]]
   .map(([i, l, s], k) => `<button class="tab ${on === k ? 'on' : ''}" data-go="${s}">${ic(i, 21)}${l}</button>`).join('')}</nav>`;
 const inputBar = () => `<div class="reply-bar" id="replyBar"><span></span><button id="replyX" aria-label="답장 그만두기">✕</button></div>
   <div class="pm" id="pm">${[['🖼️', '사진', 'photo'], ['📄', '파일', 'file'], ['📸', '카메라', 'camera'], ['📍', '위치', 'where']].map(([e, l, k]) => `<button data-pm="${k}"><span>${e}</span>${l}</button>`).join('')}</div>
@@ -1917,7 +1918,7 @@ const SCREENS = {
 
   // 5. 둘러보기 (15단계) — 로그인돼 있으면 진짜로 찾은 제안, 아니면 예시
   5: { name: '🧭 둘러보기', async run(tok) {
-    frame({ head: headChat(), foot: `<div class="foot">${tabs(1)}</div>` });
+    frame({ head: `<header class="head page"><button class="round" data-act="back" aria-label="뒤로">${ic('back')}</button><b>🧭 맡겨 볼 만한 일</b><span class="round ghost"></span></header>`, foot: `<div class="foot">${tabs(0)}</div>` }); // H4: 탭에서 빠지고 대화 화면 위 카드로 들어와요
     const SAMPLE_SUG = [
       ['📝', '체험학습 보고서 초안 써 둘까요?', '마감이 이틀 남았어요. 계획서와 사진을 보고 초안을 만들어 둘게요.'],
       ['🧾', '결석 서류 2명이 아직이에요', '지난주 결석한 학생 둘의 서류가 안 들어왔어요. 보호자께 보낼 안내 글을 써 둘까요?'],
