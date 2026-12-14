@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), readline =
 
 const SB_URL = 'https://aaiplfmwljguzsvgdxit.supabase.co';
 const SB_KEY = 'sb_publishable_CJMXrbPYqKs8a1cxvYyQbw_iJtzslLD'; // 공개용 키(안전)
-const VERSION = '0.10.4';
+const VERSION = '0.10.5';
 const TEST = process.env.AIW_TEST ? JSON.parse(fs.readFileSync(process.env.AIW_TEST, 'utf8')) : null; // 시험용(가짜 서버·가짜 AI)
 const HOME = TEST?.home || (TEST ? fs.mkdtempSync(path.join(os.tmpdir(), 'aiw-')) : path.join(process.env.LOCALAPPDATA || os.homedir(), 'AI비서일꾼'));
 fs.mkdirSync(HOME, { recursive: true });
@@ -327,20 +327,38 @@ function mustAsk(s, a, el, txt) {
   return !BOOK_WORDS.test(label); // 예약 쪽 말이 아닌 위험 버튼은 물어봐요
 }
 
+// (v0.10.5) 네이버 지도(map.naver.com·naver.me)는 가게 화면이 iframe 안에 있어서 일꾼이 「예약」 버튼을 못 봐요 → 가게 화면 주소로 바로 가요
+async function unwrapMap(page) {
+  await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+  if (!/(^|\.)map\.naver\.com$/.test(new URL(page.url()).hostname)) return;
+  const src = await page.waitForSelector('iframe#entryIframe', { timeout: 8000 }).then(f => f.getAttribute('src')).catch(() => '');
+  if (src) await page.goto(new URL(src, page.url()).href, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+}
+// (v0.10.5) 버튼이 새 창(예: 네이버 예약)을 열면 일꾼 창에서 그 주소로 이어 가요 (일꾼은 한 창만 봐요)
+function followPopups(page) {
+  page.on('popup', async pop => {
+    try {
+      await pop.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => {});
+      const u = pop.url(); await pop.close().catch(() => {});
+      if (/^https?:\/\//.test(u) && !blocked(u)) await page.goto(u, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    } catch (e) {}
+  });
+}
 async function runDo(t) {
   const s = t.spec || {};
   if (blocked(s.url)) { await B.update(t.id, { status: 'failed', step: '🚫 코레일·SRT는 자동 프로그램 예매를 금지해서(계정 정지 위험) 일꾼이 하지 않아요. 직접 예매해 주세요' }); return; }
   if (s.at) s.auto = false; // 🛡️ 정각 예약은 언제나 마지막 확정을 사람에게 물어봐요
   await B.update(t.id, { status: 'running' });
   const page = await (await browser()).newPage();
-  const hist = [], tips = tipsFor(s.url);
+  const hist = []; let tips = tipsFor(s.url);
+  followPopups(page);
   try {
-    if (s.url) await page.goto(s.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    if (s.url) { await page.goto(s.url, { waitUntil: 'domcontentloaded', timeout: 30000 }); await unwrapMap(page); tips = tipsFor(s.url + ' ' + page.url()); } // (v0.10.5) naver.me 같은 짧은 주소도 간 곳으로
     // 🔐 네이버 로그인 확인 (정각 예약이면 미리 해 둬야 해요)
-    if (!TEST && await needLogin(page, s.url)) {
+    if (!TEST && await needLogin(page, s.url + ' ' + page.url())) {
       const ok = await permission(t, '네이버 로그인', '👤 PC 일꾼 창에서 네이버에 로그인해 주세요 (한 번만 하면 계속 남아요). 다 하면 [허락]', await shot(page));
       if (!ok) { await log(t, '🚫 멈췄어요', { status: 'stopped' }); await page.close().catch(() => {}); return; }
-      if (s.url) await page.goto(s.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      if (s.url) { await page.goto(s.url, { waitUntil: 'domcontentloaded', timeout: 30000 }); await unwrapMap(page); }
     }
     // ⏰ 정각 예약: 창을 미리 열어 두고, 사이트 시계로 정각이 되면 새로고침하고 바로 시작
     const at = s.at ? Date.parse(s.at) : 0;
@@ -419,7 +437,7 @@ async function runDo(t) {
         else if (a.action === 'select') await loc.selectOption({ label: String(a.text || '') }, { timeout: 8000 }).catch(() => loc.selectOption(String(a.text || '')));
         else if (a.action === 'press_enter') await (loc || page.keyboard).press('Enter');
         else if (a.action === 'scroll') await page.mouse.wheel(0, 700);
-        else if (a.action === 'goto' && /^https?:\/\//.test(a.url || '')) await page.goto(a.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        else if (a.action === 'goto' && /^https?:\/\//.test(a.url || '')) { await page.goto(a.url, { waitUntil: 'domcontentloaded', timeout: 30000 }); await unwrapMap(page); }
         else if (a.action === 'back') await page.goBack().catch(() => {});
         else await sleep(3000);
         hist.push(`${step}. ${a.action}${el ? ` [${el.text}]` : ''}${a.text ? ` "${a.text}"` : ''}`);

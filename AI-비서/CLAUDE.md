@@ -198,3 +198,4 @@
 - 2026-12-09 · 클라우드 Claude: AI 비서 v0.40.2 — roughTime이 window.MAUTO를 봐서(school.js const라 window에 없음) 늘 기본 08:30 → typeof MAUTO. AI가 add_routine title·text를 비우면 sayTitle()로 사용자 말에서. "실제로는 아무것도…" 검사에 rtAsk.length.
 - 2026-12-09 15:10 · 캘린더 다리 v0.5.0: 📦 Delivery.java 알림 읽기 — "배송 완료" 알림만 ai_items kind=delivery로 (딸기 피클 0.7.0 도착 확인용)
 - 2026-12-14 · 학교 PC Claude Code: AI 비서 v0.40.3 — 주소에 `?tab=att`가 있으면 🏫 학급 ✅ 출결로 바로 열기(school.js, goAtt). 딸기 둘러보기 「🏫 AI 비서 출결 열기」가 씀.
+- 2026-12-14 · 학교 PC Claude Code: PC 일꾼 v0.10.5 — 딸기 12단계 실제 시험(naver.me 짧은 주소)에서 일꾼이 지도 바깥만 보고 「예약」(지도 entryIframe 안)을 못 찾아 30단계 실패. unwrapMap(map.naver.com이면 iframe#entryIframe src=pcmap.place.naver.com으로 goto), followPopups(새 창이면 같은 창에서 그 주소로), 짧은 주소도 간 곳(page.url)으로 네이버 요령·로그인 확인. 학교 PC 일꾼(C:\Users\user\Downloads\pc-일꾼)에 바로 넣고 다시 켬, zip 다시 만듦. 집 PC 일꾼도 worker.js 바꿔 넣어야 함.

@@ -183,6 +183,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .br-h{display:flex;align-items:center;gap:6px;font-weight:800;font-size:var(--fs-body)}
 .br-s{color:var(--go);font-weight:700;font-size:var(--fs-cap);margin:3px 0 10px;display:flex;align-items:center;gap:6px}
 .br-s .live{width:7px;height:7px;border-radius:50%;background:var(--go);animation:live 1s infinite}
+.br-s .live,.br-s .brT,.br-s #brT{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums} /* 25단계: 할 일 글이 길어도 시간이 두 줄로 안 갈라지게 */
 @keyframes live{50%{opacity:.25}}
 .mini{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--mini)}
 .mini-url{font-size:var(--fs-xs);color:var(--gray);padding:6px 10px;background:var(--mini2);border-bottom:1px solid var(--line)}
@@ -501,7 +502,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.19.3</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.19.4</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
