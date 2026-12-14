@@ -1341,8 +1341,9 @@ neisRefresh().then(pushSdays);
 setInterval(() => { neisRefresh(); if ($('pClass').classList.contains('on') && clsTab === 'today' && document.visibilityState === 'visible' && !document.activeElement?.closest?.('#pClass')) cRender(); }, 5 * 60 * 1000);
 (() => {
   const q = new URLSearchParams(location.search);
-  if (q.get('shared') || q.get('rec') || q.get('note')) history.replaceState(null, '', location.pathname);
+  if (q.get('shared') || q.get('rec') || q.get('note') || q.get('tab') === 'att') history.replaceState(null, '', location.pathname);
   if (q.get('shared')) takeShare();
   else if (q.get('rec')) setTimeout(scMeeting, 600);
   else if (q.get('note')) { newNote('note'); goPage('pNote'); }
+  else if (q.get('tab') === 'att') setTimeout(goAtt, 600); // (v0.40.3) 딸기 「🏫 AI 비서 출결 열기」 → 🏫 학급 ✅ 출결로 바로
 })();
