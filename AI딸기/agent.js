@@ -326,7 +326,11 @@
       try { const t = await applyNow(a, v); if (t) done.push(t); } catch (e) { done.push('⚠️ ' + d + ' — ' + (e.message || e)); }
     }
     if (done.length) { addEl(`<div class="muted ag-done pop">${done.map(esc).join('<br>')}</div>`); buzz(done.some(t => t.startsWith('⚠️')) ? 'fail' : 'ok'); X_AT = 0; }
-    if (wait.length) okCard(tok, wait);
+    if (wait.length) {
+      // 무료 모델이 허락 전인데 "넣어 뒀어요"라고 말할 때가 있어서, 허락이 필요한 일은 따로 한 줄로 분명히 (v0.23.1)
+      if (!/허락/.test(o.reply || '')) addEl(`<div class="muted ag-done pop">✋ 아래 ${wait.length}개는 아직 안 했어요. 확인하고 [허락]을 눌러 주세요.</div>`);
+      okCard(tok, wait);
+    }
     const next = (o.next || []).filter(Boolean).slice(0, 3);
     if (next.length) {
       const c = addEl(`<div class="chips pop">${next.map((t, i) => `<button class="chip" data-n="${i}">${esc(t)}</button>`).join('')}</div>`);
