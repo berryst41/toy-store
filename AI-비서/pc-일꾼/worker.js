@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), readline =
 
 const SB_URL = 'https://aaiplfmwljguzsvgdxit.supabase.co';
 const SB_KEY = 'sb_publishable_CJMXrbPYqKs8a1cxvYyQbw_iJtzslLD'; // 공개용 키(안전)
-const VERSION = '0.10.5';
+const VERSION = '0.10.6';
 const TEST = process.env.AIW_TEST ? JSON.parse(fs.readFileSync(process.env.AIW_TEST, 'utf8')) : null; // 시험용(가짜 서버·가짜 AI)
 const HOME = TEST?.home || (TEST ? fs.mkdtempSync(path.join(os.tmpdir(), 'aiw-')) : path.join(process.env.LOCALAPPDATA || os.homedir(), 'AI비서일꾼'));
 fs.mkdirSync(HOME, { recursive: true });
@@ -217,6 +217,8 @@ function browser() {
     opening = null;
     if (!ctx) throw new Error('크롬이나 엣지를 열 수 없어요. 크롬을 설치해 주세요');
     ctx.on('close', () => { ctx = null; });
+    // (v0.10.6) 처음 빈 탭에 안내를 띄워요 — 빈 창인 줄 알고 닫으면 「로그인 상태 유지」를 안 한 네이버 로그인이 풀려요
+    if (!TEST) ctx.pages()[0]?.setContent('<meta charset="utf-8"><title>🖥️ AI 비서 PC 일꾼 창</title><body style="font-family:sans-serif;padding:40px;line-height:1.7;color:#2b2547"><h2>🖥️ AI 비서 PC 일꾼 창이에요</h2><p>딸기·AI 비서가 맡긴 예약·지켜보기를 이 창에서 해요. <b>닫지 말고 그대로 두세요.</b></p><p>네이버 같은 곳에 로그인할 때는 꼭 <b>「로그인 상태 유지」</b>를 켜 주세요. 그래야 PC를 껐다 켜도 로그인이 남아요.</p></body>').catch(() => {});
     return ctx;
   })();
 }
@@ -356,7 +358,7 @@ async function runDo(t) {
     if (s.url) { await page.goto(s.url, { waitUntil: 'domcontentloaded', timeout: 30000 }); await unwrapMap(page); tips = tipsFor(s.url + ' ' + page.url()); } // (v0.10.5) naver.me 같은 짧은 주소도 간 곳으로
     // 🔐 네이버 로그인 확인 (정각 예약이면 미리 해 둬야 해요)
     if (!TEST && await needLogin(page, s.url + ' ' + page.url())) {
-      const ok = await permission(t, '네이버 로그인', '👤 PC 일꾼 창에서 네이버에 로그인해 주세요 (한 번만 하면 계속 남아요). 다 하면 [허락]', await shot(page));
+      const ok = await permission(t, '네이버 로그인', '👤 PC 일꾼 창에서 네이버에 로그인해 주세요. 꼭 「로그인 상태 유지」를 켜야 일꾼 창이 닫혀도 로그인이 남아요(v0.10.6). 다 하면 [허락]', await shot(page));
       if (!ok) { await log(t, '🚫 멈췄어요', { status: 'stopped' }); await page.close().catch(() => {}); return; }
       if (s.url) { await page.goto(s.url, { waitUntil: 'domcontentloaded', timeout: 30000 }); await unwrapMap(page); }
     }
