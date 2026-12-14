@@ -1606,7 +1606,7 @@ function rtWhen(r) {
 }
 function SAMPLE_ME() {
   return { sample: true, items: VSAMPLE(), mem: [{ id: 'm1', text: '3학년 2반 담임이에요' }, { id: 'm2', text: '목요일 6교시는 동아리' }, { id: 'm3', text: '커피는 아이스 아메리카노' }],
-    tasks: [{ id: 'k1', kind: 'watch', title: '대전→부산 2/7 빈자리', status: 'running', step: '5분마다 보는 중' }],
+    tasks: [{ id: 'k1', kind: 'watch', title: '운동화 29,000원 나오면 알림', status: 'running', step: '5분마다 보는 중' }],
     prof: { brief: { on: true, time: '07:30' }, routines: [{ id: 'r1', title: '아침 약', time: '07:00', days: [0, 1, 2, 3, 4, 5, 6], on: true, remind: true }, { id: 'r2', title: '다음 주 일정 정리', time: '16:00', days: [5], on: true }] },
     workers: [{ name: '학교 PC', last_seen: new Date().toISOString() }], phone: [{ synced_at: new Date().toISOString(), app_version: '0.5.0' }], subs: [{}, {}] };
 }
@@ -1625,11 +1625,11 @@ function meHtml(D) {
     <b class="me-name">${esc(LOOK.name || '딸기')}</b><span class="me-lv">Lv.${L.lv} · ${lvName(L.lv)}</span>
     <div class="xpbar"><i style="width:${pct}%"></i></div><small class="muted">다음 레벨까지 ${L.need - L.cur}점 · 일을 맡길수록 차올라요</small></div>
   ${sec('🧠 딸기가 기억하는 것', D.mem.length ? D.mem.slice(0, 30).map(m => `<div class="me-row" data-mem="${esc(m.id)}"><span>${esc(m.text)}</span><button class="x" aria-label="지우기">✕</button></div>`).join('') : '<p class="muted">아직 기억하는 게 없어요. 대화하다 「기억해 줘」라고 하면 여기 쌓여요.</p>', D.mem.length ? `<small>${D.mem.length}개</small>` : '')}
-  ${sec('⏰ 예약해 둔 일', (rts.length || at.length ? '' : '<p class="muted">예약해 둔 일이 없어요.</p>')
+  ${sec('⏰ 정해 둔 알림·일', (rts.length || at.length ? '' : '<p class="muted">정해 둔 알림·반복 일이 없어요.</p>')
     + at.map(t => `<div class="me-row"><span>📅 ${esc(t.spec?.what || t.title)}</span><small>${new Date(t.spec.at).getMonth() + 1}/${new Date(t.spec.at).getDate()} ${new Date(t.spec.at).getHours()}:${p2(new Date(t.spec.at).getMinutes())}</small></div>`).join('')
     + rts.map(r => `<div class="me-row"><span>${r.remind ? '🔔' : '🔁'} ${esc(r.title || r.text || '')}</span><small>${rtWhen(r)} ${esc(r.time || '')}</small></div>`).join(''), rts.length ? `<a class="more" href="${AI_URL}" target="_blank" rel="noopener">AI 비서에서 고치기</a>` : '')}
   ${sec('⚙️ 진행 중인 일', run.length ? run.map(t => `<div class="me-row press" data-go3="1"><span>${t.kind === 'watch' ? '👀' : '🖥️'} ${esc(t.spec?.what || t.title)}</span><small class="${t.status === 'need_ok' ? 'warn' : ''}">${t.status === 'need_ok' ? '허락 기다림' : esc(t.step || (t.status === 'queued' ? '기다리는 중' : '하는 중'))}</small></div>`).join('') : '<p class="muted">지금 하는 일이 없어요.</p>')}
-  ${sec('🛠️ 설정', `
+  ${sec('🛠️ 설정', `${window.h2Rows ? h2Rows(D) : ''}
     <div class="set" data-set="noti"><span>🔔 알림</span><small>아침 브리핑 ${br.on ? br.time || '07:30' : '꺼짐'} · 알림 받는 기기 ${D.subs.length}대</small></div>
     <div class="set" data-set="voice"><span>🗣️ 목소리</span><small>${esc((LOOK.voice || '기본 목소리').replace(/^(Microsoft|Google)\s+/, ''))}</small></div>
     <div class="set" data-set="fz"><span>🔤 글자 크기</span><small>${(FZ.find(f => f[1] === p.fz) || FZ[1])[0]}</small></div>
@@ -1651,6 +1651,7 @@ function lvCelebrate(L) {
 }
 async function openSet(k, D, redraw) {
   buzz(); const p = prefs();
+  if (window.H2_SET?.[k]) return H2_SET[k](D, redraw); // H2: AI·구글·PC 일꾼·폰 캘린더·날씨·학교·백업 (settings.js)
   if (k === 'cost') return costSheet();
   if (k === 'log') return logSheet();
   if (k === 'fz') {
@@ -1680,16 +1681,23 @@ async function openSet(k, D, redraw) {
     const el = sheet(`<div class="sh-h">🔔 <b>알림</b></div>
       <div class="kv"><span>☀️ 아침 브리핑 알림</span><button class="tg ${br.on ? 'on' : ''}" id="bOn" aria-label="켜기·끄기"><i></i></button></div>
       <div class="kv"><span>보내는 시각</span><input type="time" id="bTime" value="${esc(br.time)}" class="field" style="width:120px;height:38px;margin:0"></div>
+      <div class="kv"><span>🏠 쉬는 날(주말·방학) <small class="muted">비우면 같은 시각</small></span><input type="time" id="bTime2" value="${esc(br.time_off || '')}" class="field" style="width:120px;height:38px;margin:0"></div>
       <div class="kv"><span>알림 받는 기기</span><b>${D.subs.length}대</b></div>
       <div class="kv"><span>📱 이 기기에서 딸기로 받기</span><button class="tg" id="pHere" aria-label="이 기기 알림 켜기·끄기"><i></i></button></div>
       <p class="muted">알림은 AI 비서와 같은 곳에서 와요(아침 브리핑·반복 알림·PC 일꾼 소식). 「✋ 허락이 필요해요」 알림은 알림에서 바로 [허락]/[안 함]을 눌러요. 한 기기에서 AI 비서와 딸기 둘 다 켜면 알림이 두 번 와요.</p>
-      <div class="btns"><a class="btn white" href="${AI_URL}" target="_blank" rel="noopener">🍓 AI 비서 열기</a><button class="btn berry" id="bSave">저장</button></div>`);
+      <div class="btns"><button class="btn white" id="bTest">📨 시험 알림</button><button class="btn berry" id="bSave">저장</button></div>`);
+    el.querySelector('#bTest').onclick = async e => {
+      if (D.sample) return toast('로그인하면 받아 볼 수 있어요'); const b = e.currentTarget; b.disabled = true;
+      try { const { data, error } = await sb.functions.invoke('ai-google', { body: { action: 'push_test' } }); if (error || data?.error) throw new Error(data?.error || error.message); toast(data?.sent ? `📨 알림 ${data.sent}곳에 보냈어요` : '알림 받을 기기가 아직 없어요. 「이 기기에서 딸기로 받기」부터 켜 주세요'); }
+      catch (er) { toast('⚠️ ' + er.message); } finally { b.disabled = false; }
+    };
     el.querySelector('#bOn').onclick = e => { buzz(); e.currentTarget.classList.toggle('on'); };
     const ph = el.querySelector('#pHere'); pushOn().then(on => ph.classList.toggle('on', on));
     ph.onclick = async () => { buzz(); if (D.sample) return toast('로그인하면 켤 수 있어요'); const on = ph.classList.contains('on'); const ok = on ? await pushOff() : await pushHere(); if (ok) ph.classList.toggle('on', !on); };
     el.querySelector('#bSave').onclick = async () => {
       if (D.sample) { $('.sh-scrim')?.remove(); return toast('로그인하면 진짜로 바뀌어요'); }
-      const nb = { ...br, on: el.querySelector('#bOn').classList.contains('on'), time: el.querySelector('#bTime').value || '07:30' };
+      const t2 = el.querySelector('#bTime2').value, nb = { ...br, on: el.querySelector('#bOn').classList.contains('on'), time: el.querySelector('#bTime').value || '07:30' };
+      if (t2 && t2 !== nb.time) nb.time_off = t2; else delete nb.time_off;
       try { // AI 비서와 같은 방법: 서버 설정을 읽고 brief 칸만 바꿔요
         const { data } = await sb.from('ai_profile').select('settings').maybeSingle();
         actHint(nb.on ? `🔔 아침 브리핑 ${nb.time}로 맞춤` : '🔕 아침 브리핑 끔');

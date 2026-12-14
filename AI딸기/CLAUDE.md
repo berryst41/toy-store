@@ -153,6 +153,9 @@
 - 📁 **2026-12-14 폴더 이사: `딸기 피클/` → `AI딸기/`**, 앱 이름 **AI 딸기**. 주소 https://berryst41.github.io/toy-store/AI%EB%94%B8%EA%B8%B0/ · 옛 폴더엔 넘겨 주는 index.html과 안내 CLAUDE.md만. toy-store 진열장(README)에 올림.
 - 🔀 **합치기 정한 것(2026-12-14):** 주소는 AI딸기 그대로 · 아래 탭 5칸(대화·오늘·학교·보관함·나) · 🏫⇄🏠 모드 넣기 · 옛 AI 비서는 계속 남기기. 자세히는 `합치기-계획.md` 5번.
 - ❌ **예약·버스표 기능 뺌 (v0.21.1, 사용자 결정 2026-12-14):** 🌐 예약 맡기기(bookForm·bookSpec·afterBook·예약 끝 카드), 대화·말하기의 「예약해 줘」, 둘러보기 생일·모임 → 식당 예약, 연결 목록의 네이버 예약·고속버스 모두 지움. AI에게도 "예약·예매는 직접 하세요"로 안내. 🌐 화면은 👀 가격·빈자리 지켜보기만. 다시 넣지 말 것.
+- **H2 끝 (v0.22.0):** `settings.js` — 나 탭 🛠️ 설정 맨 위에 🤖 AI(제미나이 키·한도·내 정보 → ai_profile.settings.gkey·limit, ai_profile.me) · 🔗 구글 계정 · 🖥️ PC 일꾼(🔑 연결 코드 = ai-google pair_create) · 📱 폰 캘린더(APK) · 🌤️ 날씨(settings.weather) · 🏫 학교 나이스(settings.school) · 💾 백업(.json 받기만). 🔔 알림에 쉬는 날 시각(brief.time_off)·📨 시험 알림(push_test).
+  - 🔗 구글 연결은 **구글에 등록된 돌아올 주소가 AI 비서뿐**이라: 딸기가 `ai.gstate`에 {state, level, label, color, back:'ddalgi'}를 적고 redirect_uri=AI 비서 주소로 구글에 감 → AI 비서(v0.40.4) finishOAuth가 연결을 끝내고 back이면 `AI딸기/?s=8&g=ok&gm=메일`로 돌려보냄 → 딸기가 토스트. (나중에 구글 콘솔에 딸기 주소를 등록하면 바로 돌아오게 바꿀 수 있어요.)
+  - 서버 설정 저장은 `profSave`: 읽고 → 바꾼 칸만 더해 upsert(다른 칸·AI 비서 설정 그대로).
 - **H1 끝 (v0.21.0):** `index.html`은 껍데기만 — 모양은 `app.css`, 동작은 `app.js`, 저장 바탕은 `core.js`. **고치면 index.html의 `?v=` 숫자를 올려요**(Pages가 옛 파일을 줘요).
   - `core.js` = `window.Store`: AI 비서 저장 방식 그대로(이 기기에 먼저 → ai_items와 맞추기 → 실시간). `Store.S`(events·todos·memos·chat·notes·cls), `Store.put(kind,obj)`·`Store.remove(kind,id)`·`Store.on(f)`. 이 기기 저장은 IndexedDB `ddalgi-core`(localStorage 5MB를 AI 비서·다른 장난감과 나눠 써서). 로그인되면 저절로 맞추기 시작, 로그아웃·「이 기기 보관함 비우기」면 비움. 아직 화면은 Store를 안 써요(H2~부터).
 - 🔀 **AI 비서를 딸기로 합치기로 함(사용자 결정 2026-12-14, 딸기가 최종).** 계획 초안: `합치기-계획.md` (H1~H7 단계, 정할 것 4가지 답 기다림). 그때까지 AI 비서는 고장만 고치고 새 기능은 딸기에.
@@ -224,3 +227,4 @@
 - 2026-12-14 · (학교 PC) 시험으로 만든 것 정리 확인 — 서버(알람·기억·일정·할 일·일꾼 일·📜 기록) 남은 것 없음, 이 PC 보관함 대화·파일 지움, 시험 브라우저 기록 파일 지움
 - 2026-12-14 · (학교 PC) 합치기 H1 — index.html을 app.css·app.js로 나누고, AI 비서 저장 방식을 core.js(Store)로 가져옴, 정한 것 4가지 기록 (0.21.0)
 - 2026-12-14 · (학교 PC) 예약·버스표 기능 모두 뺌 — 🌐은 가격 지켜보기만, 합치기 계획에서도 예약·버스 뺌 (0.21.1)
+- 2026-12-14 · (학교 PC) 합치기 H2 — 나 탭에 AI·구글 계정·PC 일꾼·폰 캘린더·날씨·학교·백업 설정, 알림에 쉬는 날 시각·시험 알림 (0.22.0, AI 비서 0.40.4)

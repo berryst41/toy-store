@@ -430,7 +430,7 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 
 <script src="lib/supabase.js"></script>
 <script>
-const VERSION = '0.40.3';
+const VERSION = '0.40.4';
 let busy = false; // AI 대답을 기다리는 중인지
 // 📱 폰에서 입력창이 화면 밑으로 잘리지 않게: 화면에 진짜 보이는 높이로 앱 높이를 맞춰요(키보드가 올라와도 따라 줄어요)
 function fitAppH() { const h = window.visualViewport ? visualViewport.height : innerHeight; if (h > 200) document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); }
@@ -1552,15 +1552,18 @@ async function finishOAuth() {
   if (!OAUTH || !owner) return;
   let st = {}; try { st = JSON.parse(ls.get('gstate', '{}')); } catch (e) {}
   ls.del('gstate');
-  if (OAUTH.error) return toast('구글 연결을 취소했어요');
-  if (st.state !== OAUTH.state) return toast('⚠️ 연결 요청이 맞지 않아요. 다시 해 주세요', 4000);
+  // (v0.40.4) 🍓 AI 딸기 ⚙️에서 시작한 연결이면, 끝난 뒤 딸기로 돌려보내요 (구글에 등록된 돌아올 주소가 AI 비서뿐이라 여기를 거쳐요)
+  const back = ok => { if (st.back === 'ddalgi') setTimeout(() => location.replace('../AI%EB%94%B8%EA%B8%B0/?s=8&g=' + (ok ? 'ok' : 'fail') + (ok && ok !== true ? '&gm=' + encodeURIComponent(ok) : '')), 1200); };
+  if (OAUTH.error) { toast('구글 연결을 취소했어요'); return back(false); }
+  if (st.state !== OAUTH.state) { toast('⚠️ 연결 요청이 맞지 않아요. 다시 해 주세요', 4000); return back(false); }
   try {
     toast('구글 계정 연결하는 중…', 8000);
     const d = await gcall('exchange', { code: OAUTH.code, redirect_uri: REDIRECT, label: st.label, color: st.color, level: st.level });
     G.accounts = d.accounts; gSave(); renderG();
     toast(`✅ ${d.email} 연결했어요${d.level !== d.asked ? ' (구글에서 일부 허락만 받았어요: ' + LEVEL_TXT[d.level] + ')' : ''}`, 5000);
+    if (st.back === 'ddalgi') return back(d.email || true);
     gRefresh(true);
-  } catch (e) { toast('⚠️ 연결 실패: ' + e.message, 6000); }
+  } catch (e) { toast('⚠️ 연결 실패: ' + e.message, 6000); back(false); }
 }
 
 /* ---------- 메일 화면 ---------- */
