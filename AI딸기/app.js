@@ -2569,9 +2569,10 @@ async function show(n, opt) {
   await SCREENS[n].run(tok, opt);
   return tok === token;
 }
-(async () => {
+// H4: 뒤에 읽히는 파일(today.js의 화면 9·10)까지 다 읽은 뒤 시작해요
+document.addEventListener('DOMContentLoaded', async () => {
   if (sb) sb.auth.getSession().then(r => { user = r.data?.session?.user || null; renderAcct(); }).catch(() => {});
-  if (DEMO) { for (;;) for (const n of [0, 6, 1, 2, 3, 4, 5, 7, 8]) { if (!await show(n)) return; await sleep(2200); } }
+  if (DEMO) { for (;;) for (const n of [0, 6, 1, 9, 2, 3, 4, 5, 7, 8]) { if (!await show(n)) return; await sleep(2200); } }
   else {
     const start = SCREENS[Q.get('s')] ? +Q.get('s') : 0; // 주소에 ?s= 가 없으면 첫 실행부터
     const ans = Q.get('ans'), voice = Q.get('voice');
@@ -2580,4 +2581,4 @@ async function show(n, opt) {
     if (ans === 'yes' || ans === 'no') setTimeout(() => answerFromPush(ans), 900); // 알림의 [허락]/[안 함]
     if (voice) setTimeout(() => openVoice(), 900); // 홈 화면 「🎤 딸기와 말하기」
   }
-})();
+});
