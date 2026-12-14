@@ -1807,6 +1807,7 @@ async function openSet(k, D, redraw) {
       const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 비워요'; return; }
       if (saving()) { for (const st of ['convos', 'files']) for (const x of await IDB.all(st).catch(() => [])) if (x.uid === user.id) await IDB.del(st, x.id).catch(() => {}); }
       ['ddalgi.briefs', 'ddalgi.orders', TCKEY].forEach(k => localStorage.removeItem(k));
+      await window.Store?.clear().catch(() => {}); if (user) window.Store?.start(); // H1: 이 기기에 받아 둔 자료도 비우고 서버에서 다시 받아요
       $('.sh-scrim')?.remove(); toast('이 기기 보관함을 비웠어요'); redraw(true);
     };
   }
@@ -1820,7 +1821,7 @@ async function openSet(k, D, redraw) {
       actLog('👋 딸기 자료 지우고 로그아웃'); await LOGQ;
       if (saving()) for (const st of ['convos', 'files']) for (const x of await IDB.all(st).catch(() => [])) if (x.uid === user.id) await IDB.del(st, x.id).catch(() => {});
       Object.keys(localStorage).filter(k => k.startsWith('ddalgi.')).forEach(k => localStorage.removeItem(k));
-      try { await sb.auth.signOut(); } catch (e2) {} user = null; $('.sh-scrim')?.remove(); show(0);
+      try { await sb.auth.signOut(); } catch (e2) {} user = null; await window.Store?.clear().catch(() => {}); $('.sh-scrim')?.remove(); show(0);
     };
   }
 }
