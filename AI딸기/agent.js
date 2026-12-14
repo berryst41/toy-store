@@ -338,4 +338,5 @@
     }
   };
   window.agentCtx = ctx; // 시험·다른 화면에서 쓰려고
+  window.AG = { ctx, gcall, phoneEvents, runOk, invalidate: () => { X_AT = 0; } }; // H4 📋 오늘 화면이 같이 써요
 })();
