@@ -501,7 +501,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.19.0</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.19.1</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -518,7 +518,7 @@ let sb = null, user = null;
 try { if (window.supabase) sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { storageKey: 'ai.auth', persistSession: true, autoRefreshToken: true } }); } catch (e) { sb = null; }
 // 진동 (23단계): 톡 · 꾹 · 성공(짧게-길게) · 실패(세 번 묵직) · 기다림(아주 살짝 두 번) · 허락 필요(세 번) · 레벨 업
 const HAPTIC = { tap: 12, hold: 18, ok: [12, 40, 28], fail: [45, 60, 45, 60, 45], wait: [6, 140, 6], need: [22, 70, 22, 70, 22], levelup: [10, 50, 10, 50, 40] };
-const buzz = (p = 'tap') => { try { const v = typeof p === 'string' ? HAPTIC[p] : p; if (v && navigator.vibrate) navigator.vibrate(v); } catch (e) {} };
+const buzz = (p = 'tap') => { try { const v = typeof p === 'string' ? HAPTIC[p] : p; if (v && navigator.vibrate && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(v); } catch (e) {} }; // 25단계: 한 번도 안 눌렀으면 브라우저가 막으니 안 울려요
 if (['dark', 'light'].includes(Q.get('theme'))) document.documentElement.dataset.theme = Q.get('theme');
 if (DEMO) document.body.classList.add('demo');
 
