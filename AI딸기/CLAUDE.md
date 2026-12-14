@@ -153,6 +153,13 @@
 - 📁 **2026-12-14 폴더 이사: `딸기 피클/` → `AI딸기/`**, 앱 이름 **AI 딸기**. 주소 https://berryst41.github.io/toy-store/AI%EB%94%B8%EA%B8%B0/ · 옛 폴더엔 넘겨 주는 index.html과 안내 CLAUDE.md만. toy-store 진열장(README)에 올림.
 - 🔀 **합치기 정한 것(2026-12-14):** 주소는 AI딸기 그대로 · 아래 탭 5칸(대화·오늘·학교·보관함·나) · 🏫⇄🏠 모드 넣기 · 옛 AI 비서는 계속 남기기. 자세히는 `합치기-계획.md` 5번.
 - ❌ **예약·버스표 기능 뺌 (v0.21.1, 사용자 결정 2026-12-14):** 🌐 예약 맡기기(bookForm·bookSpec·afterBook·예약 끝 카드), 대화·말하기의 「예약해 줘」, 둘러보기 생일·모임 → 식당 예약, 연결 목록의 네이버 예약·고속버스 모두 지움. AI에게도 "예약·예매는 직접 하세요"로 안내. 🌐 화면은 👀 가격·빈자리 지켜보기만. 다시 넣지 말 것.
+- **H4 끝 (v0.24.0, 집 PC):** `today.js` — 화면 9 「📋 오늘」(위 알약 ✅ 할 일 · 📅 일정 · 📬 메일) + 화면 10 「🏫 학교」(H5 전까지 AI 비서로 보내는 빈 화면).
+  - 아래 탭 5칸 `tabs(n)`: 0 대화(1) · 1 오늘(9) · 2 학교(10) · 3 보관함(7) · 4 나(8). 🧭 둘러보기(화면 5)는 탭에서 빠지고 대화 화면(1) 위 한 줄 카드 `#sugbar`(`sugBar`, 로그인 + 제안 있을 때만) → 누르면 화면 5(뒤로 단추).
+  - 할 일: 내 것(Store todo, kind=remember는 💡 알아 둘 것) + 쿨메신저 todo/remember(체크 → ai_cool done) + 구글 할 일(체크 → AG.runOk done_gtask). 묶음: 마감 지남·오늘·다가오는·마감 없음·끝낸 일(7일, 접기). 위 칸에 적으면 바로 넣기(「내일 ~」이면 마감 내일). 내 것 누르면 고치기 쪽지, 지우기는 🛡️.
+  - 일정: 오늘부터 2주, 날짜별. 내 것(Store event)은 고치기·🛡️ 지우기, 구글·폰·쿨메신저(note)는 보기만 + 「🍓 딸기에게 부탁」(대화 입력칸에 말 넣어 줌). 색 띠: 내 것 딸기·구글 파랑·폰 초록·쿨 노랑·다른 사람 회색.
+  - 메일: agent ctx의 최근 메일. 누르면 본문(ai-google `mail_read`)·지메일에서 열기·✅ 할 일로·🤖 요약·✍️ 답장 초안(→ 대화로 넘어가 agentReply, 보내기는 대화의 허락 카드).
+  - agent.js가 `window.AG = { ctx, gcall, phoneEvents, runOk, invalidate }`를 내놓아요(오늘 탭이 같이 씀).
+  - 시작은 이제 `DOMContentLoaded`에서(뒤에 읽는 today.js의 화면 9·10도 `?s=9`로 바로 열리게).
 - **H3 끝 (v0.23.0):** `agent.js` — 대화창 마지막 단계(chatRoute → `agentReply`)가 무료 제미나이에게 JSON(reply·actions·next)을 받아요. 자료: Store(일정·할 일·기억) + ai-google context(구글 계정·일정·메일·할 일) + ai_phone_cal + ai_cool + ai_profile(me·settings). 3분 캐시(`agentCtx`).
   - 바로 함: add_event·add_todo·update_todo·done_todo·add_memo·update_memo(→ Store.put), done_cool, set_brief, add_routine(settings.routines, src:'ddalgi').
   - 허락 카드 → 🛡️ guard 뒤: delete_*·add/delete_gcal_event·send_mail·add/update/delete_phone_event(ai_phone_cmd + phone_wake)·add/done_gtask·append_sheet·make_doc·watch_site, 그리고 propose=true(💡 권한 일). 구글 일은 카드에서 계정 고르기, 메일·문서는 내용 미리 보기.
@@ -170,7 +177,7 @@
   - 🌐 `brMenu()`: 일이 끝나거나(done·failed·stopped) 멈춰도 맡기기 단추가 다시 나옴(한 줄만). 화면 3은 하는 일 + 끝난 일 가장 최근 것 하나만 카드로.
   - ⚠️ `noteErr`: 서버 쓰기가 실패하면 이 기기 `ddalgi.writeErr`(최근 20개)·콘솔에 남김, 📜 기록 쪽지 위에 최근 7일 실패 보여 줌. sb.from 감싸개가 모든 쓰기의 오류를 봐요.
 - 🏠 **다음 할 일 (2026-12-14 학교 PC에서 멈춤 → 집 PC에서 이어 하기):**
-  1. **합치기 H4** — 「📋 오늘」 탭(할 일·일정·메일 보기·넣기·고치기) + 아래 탭을 5칸(💬 대화·📋 오늘·🏫 학교·📦 보관함·🙋 나)으로, 🧭 둘러보기는 대화 화면 위 카드로. 자세히는 `합치기-계획.md`. 그다음 H5(🏫⇄🏠 모드·학교 탭) → H6 → H7.
+  1. ✅ 합치기 H4 끝(v0.24.0). **다음은 H5** — 🏫⇄🏠 모드 + 「🏫 학교」 탭(화면 10)에 나이스·노트·회의록·녹음·학급(school.js·class.js 옮겨 붙이기). 그다음 H6 → H7. 자세히는 `합치기-계획.md`.
   2. ✅ 집 PC 일꾼 0.10.6으로 바꿈(2026-12-14 17:03, 숨어서 켜짐·준비됨 확인). 이제 학교 PC·집 PC 둘 다 0.10.6.
   3. 📱 폰 확인 목록(아래) + 배송 완료 문자가 오면 📦 자동 체크 보기(서버 규칙 12-14 고침).
   - (예약 시험은 예약 기능을 빼서 없앰.)
