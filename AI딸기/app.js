@@ -720,6 +720,14 @@ function brMenu() {
   actChips([['👀 가격 지켜보기', async t => watchForm(t)]])?.classList.add('brmenu');
   scrollDown();
 }
+// H4: 🧭 둘러보기는 탭 대신 대화 화면 위 한 줄 카드로 (누르면 화면 5)
+async function sugBar(tok) {
+  const b = $('#sugbar'); if (!b) return;
+  let n = 5;
+  if (!DEMO) { if (!await whoAmI()) return; const list = await findSuggestions().catch(() => null); if (tok !== token || !list?.length) return; n = list.length; }
+  b.innerHTML = `${ic('compass', 18)}<span>맡겨 볼 만한 일 <b>${n}</b>개</span><small>보기 ›</small>`; b.hidden = false; b.classList.add('pop');
+  b.onclick = () => { buzz(); show(5, { back: 1 }); };
+}
 // 딸기가 먼저 제안 (피클처럼 "해 드릴까요?")
 async function suggest(tok, B) {
   const redraw = () => { const c = $('#briefCard'); if (c) c.innerHTML = briefInner(B); };
