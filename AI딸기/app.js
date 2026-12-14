@@ -1816,7 +1816,8 @@ const SCREENS = {
 
   // 1. 아침 브리핑 (10단계: 로그인하면 AI 비서의 진짜 자료, 아니면 예시)
   1: { name: '☀️ 브리핑', async run(tok) {
-    frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+    frame({ head: headChat(), between: '<button class="sugbar" id="sugbar" hidden></button>', foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+    sugBar(tok); // H4: 🧭 맡겨 볼 만한 일 → 위 한 줄 카드
     const h = new Date().getHours();
     const hello = h < 11 ? '좋은 아침이에요!' : h < 17 ? '좋은 오후예요!' : h < 21 ? '오늘 하루 수고 많았어요!' : '늦게까지 수고 많아요!';
     const [ok, B] = await Promise.all([botSays(tok, `${hello} 오늘 챙길 것을 모아 볼게요 ☀️`, { think: 700, state: 'work' }), DEMO ? SAMPLE() : loadBrief()]);
@@ -2048,7 +2049,7 @@ const SCREENS = {
   } },
   // 7. 보관함 (16단계)
   7: { name: '📦 보관함', async run(tok) {
-    frame({ head: headChat(), foot: `<div class="foot">${tabs(2)}</div>`, rec: false,
+    frame({ head: headChat(), foot: `<div class="foot">${tabs(3)}</div>`, rec: false,
       between: `<div class="vfil" id="vfil">${Object.entries(VKIND).map(([k, l], i) => `<button class="chip ${i ? '' : 'on'}" data-f="${k}">${l}</button>`).join('')}</div>` });
     main().innerHTML = '<div class="shot-wait">📦 보관함을 여는 중...</div>';
     setState('work');
@@ -2064,7 +2065,7 @@ const SCREENS = {
   } },
   // 8. 나 (17단계)
   8: { name: '🙋 나', async run(tok) {
-    frame({ head: headChat(), foot: `<div class="foot">${tabs(3)}</div>`, rec: false });
+    frame({ head: headChat(), foot: `<div class="foot">${tabs(4)}</div>`, rec: false });
     main().innerHTML = '<div class="shot-wait">🍓 내 딸기를 불러오는 중...</div>';
     const real = !DEMO && await whoAmI();
     if (real && await syncDown()) { if (tok !== token) return; const hb = $('#headBot'); if (hb) hb.outerHTML = bot({ size: 44, id: 'headBot' }); }
