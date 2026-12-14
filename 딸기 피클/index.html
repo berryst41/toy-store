@@ -501,7 +501,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 </head>
 <body>
 <nav class="ctl" id="ctl">
-  <div class="ttl">🍓 딸기 미리 보기<small>v0.19.1</small></div>
+  <div class="ttl">🍓 딸기 미리 보기<small>v0.19.2</small></div>
 </nav>
 <div class="phone" id="phone"></div>
 
@@ -686,6 +686,7 @@ function idleBot() {
   later(tick, 4000);
 }
 function renderAcct() {
+  fillPast(); // 25단계: 로그인 확인이 늦게 끝나도 ☰ 목록이 예시로 남지 않게
   const el = $('#acct'); if (!el) return;
   el.innerHTML = user ? `<b>${user.email}</b><button id="logout">로그아웃</button>` : `<b>로그인 안 함 (둘러보기)</b><button id="loginGo">로그인하기</button>`;
   if ($('#logout')) $('#logout').onclick = async () => { try { await sb.auth.signOut(); } catch (e) {} user = null; phone.classList.remove('open'); show(0); };
@@ -1000,7 +1001,7 @@ phone.addEventListener('contextmenu', e => { const b = e.target.closest('.bubble
 phone.addEventListener('click', e => {
   if (phone.classList.contains('pm-open') && !e.target.closest('.pm,.plus,input[type=file]')) phone.classList.remove('pm-open');
   const a = e.target.closest('[data-act]'), g = e.target.closest('[data-go]');
-  if (a?.dataset.act === 'menu') phone.classList.add('open');
+  if (a?.dataset.act === 'menu') { phone.classList.add('open'); fillPast(); } // 25단계: 열 때마다 진짜 대화로 다시
   if (a?.dataset.act === 'close') phone.classList.remove('open');
   if (a?.dataset.act === 'back') show(1);
   if (a?.dataset.act === 'look') { buzz(); show(6); }
@@ -2842,7 +2843,15 @@ function aiSys() {
   · 예약/예매 → "○○ 예약해 줘"라고 말하면 PC 일꾼에게 맡기는 카드가 떠요.
   · 살 것 → "○○ 사야 해"라고 말하면 주문 카드가 떠요(결제는 사용자가 직접).
   · 일정·할 일 넣기 → AI 비서 앱에서 해요.
-- 모르는 건 지어내지 말고 모른다고 해.`;
+- 모르는 건 지어내지 말고 모른다고 해.${aiToday()}`;
+}
+// 25단계: 「오늘 뭐 해야 해?」에 답할 수 있게 오늘 브리핑(이 기기에 저장된 진짜 자료)을 같이 줘요
+function aiToday() {
+  const b = briefStore()[ymd()]; if (!b) return '';
+  const NL = '\n';
+  const ev = (b.events || []).slice(0, 10).map(([t, n]) => `  · ${t || '하루 종일'} ${n}`).join(NL);
+  const td = (b.todos || []).filter(x => !x[2]).slice(0, 12).map(([n, d]) => `  · ${n}${d ? ` (마감 ${+d.slice(5, 7)}/${+d.slice(8)})` : ''}`).join(NL);
+  return [NL + '- 사용자의 오늘 자료(AI 비서에서 가져온 것). 오늘 할 일·일정을 물으면 이걸로 짧게 골라 답해:', ' 일정:', ev || '  · 없음', ' 남은 할 일:', td || '  · 없음'].join(NL);
 }
 async function aiAsk(text, { force } = {}) {
   const c = await aiCfg();
