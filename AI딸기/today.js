@@ -85,7 +85,7 @@
     const note = D.real ? (D.loading ? '<div class="muted td-load">구글·폰·쿨메신저 자료를 받는 중…</div>' : '') : '<div class="muted td-load">로그인하면 내 할 일·일정·메일이 여기 모여요 · 지금은 예시예요</div>';
     m.innerHTML = note + (TAB === 'todo' ? drawTodo(D) : TAB === 'cal' ? drawCal(D) : drawMail(D)) + '<div style="height:70px"></div>';
     m.scrollTop = top;
-    $$('#tdPills .pill').forEach(p => p.classList.toggle('on', p.dataset.t === TAB));
+    document.querySelectorAll('#tdPills .pill').forEach(p => p.classList.toggle('on', p.dataset.t === TAB));
   }
 
   // 넣기 칸 (알약을 바꿀 때만 다시 그려요 — 적는 중에 지워지지 않게)
