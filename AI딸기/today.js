@@ -92,7 +92,7 @@
   function drawAdd() {
     const a = $('#tdAdd'); if (!a) return;
     a.innerHTML = TAB === 'todo' ? `<div class="td-add"><input class="field" id="tdIn" placeholder="할 일 넣기 (예: 내일 보고서 내기)" autocomplete="off"><input class="field td-date" id="tdDate" type="date" aria-label="마감"><button class="round td-plus" id="tdGo" aria-label="넣기">${ic('plus')}</button></div>`
-      : TAB === 'cal' ? `<div class="td-add"><input class="field" id="tdIn" placeholder="일정 넣기" autocomplete="off"><input class="field td-date" id="tdDate" type="date" value="${ymd()}" aria-label="날짜"><input class="field td-time" id="tdTime" type="time" aria-label="시각"><button class="round td-plus" id="tdGo" aria-label="넣기">${ic('plus')}</button></div>`
+      : TAB === 'cal' ? `<div class="td-add cal"><input class="field" id="tdIn" placeholder="일정 넣기" autocomplete="off"><input class="field td-date" id="tdDate" type="date" value="${ymd()}" aria-label="날짜"><input class="field td-time" id="tdTime" type="time" aria-label="시각"><button class="round td-plus" id="tdGo" aria-label="넣기">${ic('plus')}</button></div>`
       : '';
     const go = $('#tdGo'), inp = $('#tdIn'); if (!go) return;
     go.onclick = addNew; inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) addNew(); };
