@@ -201,3 +201,4 @@
 - 2026-12-14 · 학교 PC Claude Code: PC 일꾼 v0.10.5 — 딸기 12단계 실제 시험(naver.me 짧은 주소)에서 일꾼이 지도 바깥만 보고 「예약」(지도 entryIframe 안)을 못 찾아 30단계 실패. unwrapMap(map.naver.com이면 iframe#entryIframe src=pcmap.place.naver.com으로 goto), followPopups(새 창이면 같은 창에서 그 주소로), 짧은 주소도 간 곳(page.url)으로 네이버 요령·로그인 확인. 학교 PC 일꾼(C:\Users\user\Downloads\pc-일꾼)에 바로 넣고 다시 켬, zip 다시 만듦. 집 PC 일꾼도 worker.js 바꿔 넣어야 함.
 - 2026-12-14 · 학교 PC Claude Code: 서버 — ai_items_kind_check에 delivery·dlog 추가(사용자 허락, 마이그레이션 ai_items_kind_add_dlog_delivery). 전에는 캘린더 다리 📦 배송 알림·딸기 📜 기록이 이 검사에 막혀 저장 안 됐음. 넣기·지우기 시험 통과.
 - 2026-12-14 · 학교 PC Claude Code: PC 일꾼 v0.10.6 — 사용자 "일꾼 크롬에서 네이버가 자꾸 로그아웃". 원인: 「로그인 상태 유지」 없이 로그인하면 NID_AUT가 세션 쿠키라 일꾼 창이 닫힐 때(재부팅·일꾼 재시작·빈 창 닫기) 사라짐. 로그인 요청 글에 「로그인 상태 유지」 안내, 첫 빈 탭에 "닫지 마세요" 안내. 학교 PC 설치·재시작.
+- 2026-12-14 · 학교 PC Claude Code: 🔀 사용자 결정 — AI 비서를 결국 딸기(toy-store/딸기 피클)로 합침, 딸기가 최종. 계획 초안 `딸기 피클/합치기-계획.md`. 그때까지 AI 비서는 고장 고치기만.
