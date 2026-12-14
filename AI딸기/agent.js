@@ -201,8 +201,15 @@
       case 'set_brief': { const off = a.mode === 'off', tm = okTime(a.time); if (!off && !tm) return null; await profPatch(st => ({ brief: { ...(st.brief || {}), on: !off, ...(tm ? { time: tm } : {}) } }), off ? '🔕 아침 브리핑 끔' : `🔔 아침 브리핑 ${tm}로 맞춤`); return off ? '☀️ 아침 브리핑을 껐어요' : `☀️ 아침 브리핑을 ${tm}로 맞췄어요`; }
       case 'add_routine': {
         const time = okTime(a.time), text = String(a.text || a.title || '').trim(); if (!time || !text) return '⚠️ 알림을 못 만들었어요(시각이나 내용이 빠졌어요)';
-        const from = okDate(a.date) ? a.date : '', until = okDate(a.until) ? a.until : '', once = until && until === (from || today());
-        const remind = a.remind || /알려|알림|말해/.test(said || '');
+        let from = okDate(a.date) ? a.date : '', until = okDate(a.until) ? a.until : '';
+        // (AI 비서 0.40.5와 같이) "5시 알람 맞춰 줘"처럼 날짜도 반복 말도 없는 알림은 매일 말고 한 번만 — 오늘, 시각이 10분 넘게 지났으면 내일
+        const ALERT = /알려\s*(줘|주|달)|알림|알람|리마인드|말해\s*줘|깨워/, REPEAT = /매일|마다|매주|매달|매월|평일|주말|반복|계속|항상|부터|격주/;
+        if (!until && ALERT.test(said || '') && !REPEAT.test(said || '')) {
+          const now = new Date(), late = now.getHours() * 60 + now.getMinutes() > +time.slice(0, 2) * 60 + +time.slice(3) + 10;
+          until = from && from >= today() ? from : late ? addD(today(), 1) : today(); from = until; a.values = []; a.mode = '';
+        }
+        const once = until && until === (from || today());
+        const remind = a.remind || ALERT.test(said || '');
         const r = { id: uid('r'), title: (a.title || text).slice(0, 40), text, time, days: once ? [new Date(until + 'T00:00').getDay()] : DAYS(a.values?.length ? a.values : a.mode || ''), on: true, src: 'ddalgi', ...(from && from > today() ? { from } : {}), ...(until ? { until } : {}), ...(remind ? { remind: true } : {}), ...(once ? { once: true } : {}) };
         if (once && until === today() && new Date().getHours() * 60 + new Date().getMinutes() > +time.slice(0, 2) * 60 + +time.slice(3)) return `⚠️ 오늘 ${time}은 이미 지났어요`;
         await profPatch(st => ({ routines: [...(st.routines || []), r] }), `⏰ 알림 맞춤: ${r.title} ${time}`);
