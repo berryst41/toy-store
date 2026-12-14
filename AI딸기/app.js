@@ -260,7 +260,7 @@ const replyQuote = q => q.replace(/<[^>]+>/g, '').replace(/^↩\s*/, '').trim().
 async function chatRoute(v, tok, q = '') {
   const cmd = await doCmd(v); if (cmd) { if (tok === token) await cmdReply(tok, cmd); return; } // ⏰ 말해줘 · 🧠 기억해줘
   if (SHOPWORD.test(v) && parseList(v).length) { await shopFlow(tok, { from: '💬 내 말', text: v, items: parseList(v) }); return; } // 🛒 11단계
-  await aiReply(tok, q ? `(이 말에 대한 답장: "${replyQuote(q)}")\n${v}` : v); // 💰 21단계: 무료 AI로 대답
+  await (window.agentReply || aiReply)(tok, q ? `(이 말에 대한 답장: "${replyQuote(q)}")\n${v}` : v); // H3: 말로 일 시키기(agent.js), 없으면 21단계 수다
 }
 // ───────── 말로 이야기하기 화면 (18단계) ─────────
 // 말 알아듣기·읽어 주기는 브라우저에 들어 있는 무료 기능만 써요. 한 말은 대화창에 글로 남아요.
@@ -2293,8 +2293,8 @@ const aiPlain = t => t.replace(/\*\*/g, '').replace(/^\s*[-*]\s+/gm, '');
 function aiStopMsg(r) {
   return {
     login: '로그인하면 무료 AI로 대답할게요 🍓 지금은 미리 보기 대답만 해요.',
-    nokey: 'AI 비서 ⚙️ 설정에 무료 Gemini 키를 넣으면 저도 대답할 수 있어요.',
-    badkey: 'AI 비서에 넣어 둔 Gemini 키가 맞지 않아요. AI 비서 ⚙️에서 확인해 주세요.',
+    nokey: '🙋 나 → 🤖 AI 설정에 무료 Gemini 키를 넣으면 저도 대답할 수 있어요.',
+    badkey: '넣어 둔 Gemini 키가 맞지 않아요. 🙋 나 → 🤖 AI에서 확인해 주세요.',
     limit: '오늘 무료 AI 한도를 다 썼어요. 1분쯤 뒤나 내일 오후 5시쯤 다시 돼요. 돈이 드는 방법으로는 넘어가지 않아요 💰',
     error: 'AI가 지금 바빠요. 잠시 뒤에 다시 말해 주세요.',
   }[r.stop] || '지금은 미리 보기라서 정해진 화면만 보여 드려요 🍓';

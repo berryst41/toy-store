@@ -493,3 +493,8 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .logs{max-height:52vh;overflow:auto;margin:0 -4px;padding:0 4px}
 .lg-d{font-size:var(--fs-xs);font-weight:800;color:var(--gray);margin:10px 0 2px}
 .logs .kv span{font-size:var(--fs-cap);word-break:keep-all}.logs .kv b{font-size:var(--fs-xs);color:var(--gray);font-weight:600;flex:none}
+/* H3 말로 일 시키기 — 허락 카드·한 일 줄 */
+.okc .ok-it{font-size:var(--fs-body);padding:8px 0;border-top:1px solid var(--line)}
+.okc .ok-it:first-of-type{border-top:0}
+.okc .ok-pre{white-space:pre-wrap;word-break:break-word;background:var(--pink50);border-radius:12px;padding:8px 10px;margin:6px 0 0;font:inherit;font-size:var(--fs-cap);max-height:220px;overflow:auto}
+.ag-done{font-size:var(--fs-cap);margin:6px 0 0 34px;line-height:1.6}

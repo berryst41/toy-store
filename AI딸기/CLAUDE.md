@@ -153,6 +153,11 @@
 - 📁 **2026-12-14 폴더 이사: `딸기 피클/` → `AI딸기/`**, 앱 이름 **AI 딸기**. 주소 https://berryst41.github.io/toy-store/AI%EB%94%B8%EA%B8%B0/ · 옛 폴더엔 넘겨 주는 index.html과 안내 CLAUDE.md만. toy-store 진열장(README)에 올림.
 - 🔀 **합치기 정한 것(2026-12-14):** 주소는 AI딸기 그대로 · 아래 탭 5칸(대화·오늘·학교·보관함·나) · 🏫⇄🏠 모드 넣기 · 옛 AI 비서는 계속 남기기. 자세히는 `합치기-계획.md` 5번.
 - ❌ **예약·버스표 기능 뺌 (v0.21.1, 사용자 결정 2026-12-14):** 🌐 예약 맡기기(bookForm·bookSpec·afterBook·예약 끝 카드), 대화·말하기의 「예약해 줘」, 둘러보기 생일·모임 → 식당 예약, 연결 목록의 네이버 예약·고속버스 모두 지움. AI에게도 "예약·예매는 직접 하세요"로 안내. 🌐 화면은 👀 가격·빈자리 지켜보기만. 다시 넣지 말 것.
+- **H3 끝 (v0.23.0):** `agent.js` — 대화창 마지막 단계(chatRoute → `agentReply`)가 무료 제미나이에게 JSON(reply·actions·next)을 받아요. 자료: Store(일정·할 일·기억) + ai-google context(구글 계정·일정·메일·할 일) + ai_phone_cal + ai_cool + ai_profile(me·settings). 3분 캐시(`agentCtx`).
+  - 바로 함: add_event·add_todo·update_todo·done_todo·add_memo·update_memo(→ Store.put), done_cool, set_brief, add_routine(settings.routines, src:'ddalgi').
+  - 허락 카드 → 🛡️ guard 뒤: delete_*·add/delete_gcal_event·send_mail·add/update/delete_phone_event(ai_phone_cmd + phone_wake)·add/done_gtask·append_sheet·make_doc·watch_site, 그리고 propose=true(💡 권한 일). 구글 일은 카드에서 계정 고르기, 메일·문서는 내용 미리 보기.
+  - 찾아보기 find_drive·read_drive·find_youtube → 결과를 붙여 한 번 더 물어봄. 예약·예매 action은 아예 없음(AI에도 "직접 하세요").
+  - 말하기 화면(🎤)은 아직 수다(aiAsk)만. 키 없음 안내는 「🙋 나 → 🤖 AI」로.
 - **H2 끝 (v0.22.0):** `settings.js` — 나 탭 🛠️ 설정 맨 위에 🤖 AI(제미나이 키·한도·내 정보 → ai_profile.settings.gkey·limit, ai_profile.me) · 🔗 구글 계정 · 🖥️ PC 일꾼(🔑 연결 코드 = ai-google pair_create) · 📱 폰 캘린더(APK) · 🌤️ 날씨(settings.weather) · 🏫 학교 나이스(settings.school) · 💾 백업(.json 받기만). 🔔 알림에 쉬는 날 시각(brief.time_off)·📨 시험 알림(push_test).
   - 🔗 구글 연결은 **구글에 등록된 돌아올 주소가 AI 비서뿐**이라: 딸기가 `ai.gstate`에 {state, level, label, color, back:'ddalgi'}를 적고 redirect_uri=AI 비서 주소로 구글에 감 → AI 비서(v0.40.4) finishOAuth가 연결을 끝내고 back이면 `AI딸기/?s=8&g=ok&gm=메일`로 돌려보냄 → 딸기가 토스트. (나중에 구글 콘솔에 딸기 주소를 등록하면 바로 돌아오게 바꿀 수 있어요.)
   - 서버 설정 저장은 `profSave`: 읽고 → 바꾼 칸만 더해 upsert(다른 칸·AI 비서 설정 그대로).
@@ -228,3 +233,4 @@
 - 2026-12-14 · (학교 PC) 합치기 H1 — index.html을 app.css·app.js로 나누고, AI 비서 저장 방식을 core.js(Store)로 가져옴, 정한 것 4가지 기록 (0.21.0)
 - 2026-12-14 · (학교 PC) 예약·버스표 기능 모두 뺌 — 🌐은 가격 지켜보기만, 합치기 계획에서도 예약·버스 뺌 (0.21.1)
 - 2026-12-14 · (학교 PC) 합치기 H2 — 나 탭에 AI·구글 계정·PC 일꾼·폰 캘린더·날씨·학교·백업 설정, 알림에 쉬는 날 시각·시험 알림 (0.22.0, AI 비서 0.40.4)
+- 2026-12-14 · (학교 PC) 합치기 H3 — 말로 일 시키기(agent.js): 일정·할 일·기억·구글 캘린더·메일·폰 캘린더·구글 할 일·시트·문서·찾아보기, 지우기·보내기는 🛡️ 꾹 허락 (0.23.0)
