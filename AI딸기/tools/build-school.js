@@ -104,7 +104,7 @@ const out = `// ⚠️ 만든 파일이에요 — 손으로 고치지 말고 AI�
 //    toy-store 폴더에서 \`node AI딸기/tools/build-school.js\` 로 다시 만들어요. (만든 날 ${new Date().toISOString().slice(0, 10)})
 // 🏫 AI 딸기 「학교」 탭 = AI 비서 school.js + class.js 를 그대로 옮겨 붙인 것 (H5)
 (() => {
-document.head.insertAdjacentHTML('beforeend', \`<style id="scCss">${css.replace(/`/g, '\\`').replace(/\$\{/g, '\\${')}</style>\`);
+document.head.insertAdjacentHTML('beforeend', \`<style id="scCss">${css.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')}</style>\`);
 
 /* ===================== 다리 (tools/school-bridge.js) ===================== */
 ${bridge}
