@@ -269,6 +269,8 @@ function setMode(m, push = true, at = Date.now()) {
   applyMode();
   if (push && scOwner()) pushProfile({ mode: { m, at } }).catch(() => {});
 }
+let dgLastMode = ''; // applyMode(school-tab.js)가 써요 — school.js 끝에서 먼저 불려서 여기 둬요
+const DG_HISTS = {};
 
 /* ---------- AI 비서에서 빌려 온 작은 도구 ---------- */
 const linkify = s => s
@@ -611,7 +613,7 @@ function scAbsent() { // 대화 첫 화면(☀️ 브리핑 카드) — 학교 �
 function goAtt() { clsTab = 'att'; clsDay = today(); ls.set('clsTab', clsTab); goPage('pClass'); }
 function cToday() {
   const s = SCH(), d = clsDay; let h = '';
-  if (!s.code) h += `<div class="banner2">🏫 <b>⚙️ 설정 → 🏫 학교</b>에서 학교를 고르면 시간표·급식·학사일정이 저절로 와요. <button class="chip" data-open-set="1">⚙️ 열기</button></div>`;
+  if (!s.code) h += `<div class="banner2">🏫 <b>🙋 나 → 🛠️ 설정 → 🏫 학교</b>에서 학교를 고르면 시간표·급식·학사일정이 저절로 와요. <button class="chip" data-open-set="1">⚙️ 열기</button></div>`;
   else if ((s.ay || 0) < curAY()) h += `<div class="banner2">🌱 새 학년도예요! ${esc(s.name)} · ${s.grade || '?'}학년 ${esc(s.cls || '?')}반이 맞는지 확인해 주세요. <button class="chip" data-open-set="1">⚙️ 확인</button></div>`;
   if (NC.err?.length && s.code) h += `<div class="hint">⚠️ ${esc(NC.err.join(' / '))}</div>`;
   if (newYearNeed()) h += `<div class="banner2">🌱 새 학년도예요! 📋 명렬표에서 <b>${rosterAY()}학년도 반을 보관</b>하고 새 반을 넣어 주세요. 지난 기록은 지워지지 않아요. <button class="chip" data-ct-go="roster">명렬표로</button></div>`;
@@ -1298,7 +1300,7 @@ const TSYS = '너는 회의 녹음을 받아쓰는 비서야. 들리는 한국�
 async function recStart(noteId) {
   if (REC) { toast('이미 녹음 중이에요'); return goNote(REC.noteId); }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('이 브라우저는 녹음을 못 해요 (크롬을 써 주세요)', 4000);
-  if (!ls.get('gkey')) { toast('먼저 ⚙️ 설정에서 AI 키를 넣어 주세요', 4000); return openSet(); }
+  if (!ls.get('gkey')) { toast('먼저 🙋 나 → 🤖 AI에서 무료 제미나이 키를 넣어 주세요', 4000); return openSet(); }
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
   catch (e) { return toast('마이크를 쓸 수 없어요. 주소창 옆 🔒에서 마이크를 허락해 주세요', 5000); }
   REC = { noteId, stream, on: true, start: Date.now(), seg: 0, wake: null };
@@ -1418,7 +1420,7 @@ async function fileIn(f, noteId) { // 📎 녹음 파일·글 파일 → 노트
   if (!noteId) { const x = S.notes.find(n => n.id === noteOpen); noteId = x ? x.id : newNote('meeting', { title: f.name.replace(/\.[^.]+$/, '').slice(0, 60) || '회의록' }).id; }
   noteOpen = noteId; goPage('pNote');
   if (isText) { appendNote(noteId, await f.text()); WANT_SUM.add(noteId); pumpQ(); return toast('📝 글을 넣고 AI가 정리해요'); }
-  if (!ls.get('gkey')) { toast('먼저 ⚙️ 설정에서 AI 키를 넣어 주세요', 4000); return openSet(); }
+  if (!ls.get('gkey')) { toast('먼저 🙋 나 → 🤖 AI에서 무료 제미나이 키를 넣어 주세요', 4000); return openSet(); }
   toast('🎧 녹음 파일을 받아써요. 길면 몇 분 걸려요', 4000);
   if (f.size <= 20e6) {
     try { const parts = await toWav(f); parts.forEach((w, i) => REC_Q.push({ blob: w, wav: true, noteId, idx: i + 1, name: f.name })); }
@@ -2244,8 +2246,6 @@ function flipMode() {
 document.addEventListener('click', e => { if (e.target.closest('[data-dgmode]')) { e.preventDefault(); if (typeof buzz === 'function') buzz(); flipMode(); } });
 
 // 모드를 화면에 보이기 + 💬 대화방 나누기(모드마다 딸기 대화 기억을 따로)
-let dgLastMode = '';
-const DG_HISTS = {};
 function applyMode() {
   const md = effMode(), sc = md === 'school';
   document.documentElement.classList.toggle('school', sc);

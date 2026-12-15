@@ -61,8 +61,6 @@ function flipMode() {
 document.addEventListener('click', e => { if (e.target.closest('[data-dgmode]')) { e.preventDefault(); if (typeof buzz === 'function') buzz(); flipMode(); } });
 
 // 모드를 화면에 보이기 + 💬 대화방 나누기(모드마다 딸기 대화 기억을 따로)
-let dgLastMode = '';
-const DG_HISTS = {};
 function applyMode() {
   const md = effMode(), sc = md === 'school';
   document.documentElement.classList.toggle('school', sc);

@@ -540,3 +540,27 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 #tdRe.spin{animation:tdSpin .8s linear infinite}
 @keyframes tdSpin{to{transform:rotate(360deg)}}
 .td-add.cal{flex-wrap:wrap}.td-add.cal .field:first-child{flex:1 1 100%}.td-add.cal .td-date{flex:1}
+
+/* ── H5 🏫 학교 탭 (school.js) · 🏫⇄🏠 모드 ── 학교 화면 속 모양은 school.js가 #scRoot 안에만 넣어요 */
+#scRoot{--main:var(--berry);--soft:var(--pink50);--sub:var(--gray);--warn:#e8590c;font-size:var(--fs-body);color:var(--text)}
+html.school #scRoot{--main:#1c6fc4;--soft:#e3f0fc}
+#scRoot .page{display:none}#scRoot .page.on{display:block}
+.scpills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px 0 10px;padding-bottom:2px}
+.scpills button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:99px;padding:7px 13px;font-size:var(--fs-cap);font-weight:700;font-family:inherit;cursor:pointer}
+.scpills button.on{background:var(--main,var(--berry));color:#fff;border-color:transparent}
+#scRoot .scpills button.on{background:var(--main)}
+.sc-login{background:var(--warnBg);color:var(--warnText);border-radius:12px;padding:9px 12px;margin:0 0 10px;font-size:var(--fs-cap)}
+#scRoot .mode-now{padding:12px 14px}
+.modeb{font-size:20px;line-height:1}
+/* 🏫 학교 모드: 파란 포인트 (밝은 화면만 바탕을 살짝 파랗게) */
+html.school .tab.on{background:#e3f0fc;color:#1c6fc4}
+html.school:not([data-theme=dark]){--bg:#f2f7fc;--tint:#f2f7fc}
+@media (prefers-color-scheme:dark){html.school:not([data-theme=light]){--bg:#1d1a2e;--tint:#3a2440}html.school .tab.on{background:#1e3350;color:#74b4ff}}
+html.school[data-theme=dark] .tab.on{background:#1e3350;color:#74b4ff}
+#tool{font-family:inherit}#recPill{font-family:inherit}
+#scRoot .hint{animation:none} /* 딸기 .hint(깜빡이는 안내)와 이름이 같아서 */
+/* 🏫 학교 화면 다크 모드: AI 비서의 밝은 알림 칸들 */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #scRoot .banner2{background:var(--warnBg);border-color:#6b5a1d;color:var(--warnText)}:root:not([data-theme=light]) #scRoot :is(.tt tr.now td,.tt tr.now th,.prt tr.next td){background:#3d3518}:root:not([data-theme=light]) #scRoot .stugrid button.ok{background:#1f3d27;border-color:#2f9e44}:root:not([data-theme=light]) #scRoot .rost td input.saved{background:#1f3d27}}
+:root[data-theme=dark] #scRoot .banner2{background:var(--warnBg);border-color:#6b5a1d;color:var(--warnText)}:root[data-theme=dark] #scRoot :is(.tt tr.now td,.tt tr.now th,.prt tr.next td){background:#3d3518}:root[data-theme=dark] #scRoot .stugrid button.ok{background:#1f3d27;border-color:#2f9e44}:root[data-theme=dark] #scRoot .rost td input.saved{background:#1f3d27}
+#scRoot .row{margin-top:0} /* 딸기 대화 줄(.row)의 위 띄움이 따라오지 않게 */
+#scRoot .row.attrow .t{flex:1 1 140px;min-width:140px} /* 출결 챙길 것: 이름 칸이 한 글자 폭으로 눌리던 것 */

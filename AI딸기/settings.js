@@ -1,7 +1,7 @@
 // AI 딸기 — 🙋 나 탭 ⚙️ 설정 (합치기 H2, 2026-12-14)
 // AI 비서 ⚙️ 설정에만 있던 것을 딸기로 옮겼어요. 서버 자리는 AI 비서와 같아서(ai_profile.settings …) 어느 쪽에서 바꿔도 같이 바뀌어요.
 //  🤖 AI(제미나이 키·하루 한도·내 정보) · 🔗 구글 계정(목록·더하기·끊기) · 🖥️ PC 일꾼(연결 코드) · 📱 폰 캘린더 · 🌤️ 날씨 지역 · 🏫 학교(나이스) · 💾 백업
-// 🏫⇄🏠 모드 시각은 학교 탭과 함께 H5에서 옮겨요.
+// 🏫⇄🏠 모드 시각·계정 나누기는 🏫 학교 탭 → 🏫⇄🏠 모드 (school.js, H5).
 // app.js 다음에 읽혀요(sb, user, sheet, toast, buzz, esc, guard, actHint, AI_CFG …를 써요).
 (() => {
   const AIB_URL = location.origin + '/toy-store/AI-%EB%B9%84%EC%84%9C/'; // 구글이 돌아올 수 있게 등록된 주소(AI 비서)
@@ -184,7 +184,7 @@
       <div id="sFound" class="chips"></div>
       <p class="muted" id="sNow">${pick ? `지금: ${esc(pick.name)}` : '아직 안 골랐어요'}</p>
       <div class="fr"><label class="fl">학년<input id="sg" type="number" min="1" max="6" value="${esc(String(s.grade || ''))}" class="field"></label><label class="fl">반<input id="sc" value="${esc(String(s.cls || ''))}" placeholder="3 또는 바다" class="field"></label></div>
-      <p class="muted">시간표·급식·학사일정은 🏫 학교 탭(H5)과 AI 비서에서 써요. 학교를 옮기면 🔍로 새 학교만 다시 골라요.</p>
+      <p class="muted">시간표·급식·학사일정은 🏫 학교 탭(학급 → ☀️ 오늘·📚 시간표)에서 보여요. 학교를 옮기면 🔍로 새 학교만 다시 골라요.</p>
       <div class="btns"><button class="btn white" data-close="1">닫기</button><button class="btn berry" id="sSave">저장</button></div>`);
     el.querySelector('#sFind').onclick = async () => {
       const q = el.querySelector('#sq').value.trim(); if (!q) return toast('학교 이름을 넣어 주세요');
@@ -198,7 +198,7 @@
     el.querySelector('#sSave').onclick = async () => {
       if (needLogin(D)) return; if (!pick) return toast('🔍로 학교를 먼저 골라 주세요');
       const ns = { ...pick, key: el.querySelector('#sk').value.trim(), grade: +el.querySelector('#sg').value || '', cls: el.querySelector('#sc').value.trim(), ay: curAY() };
-      try { await profSave({ settings: { school: ns } }, `🏫 학교: ${ns.name}`); D.prof.school = ns; close(); toast(`🏫 ${ns.name} 저장했어요`); redraw(); }
+      try { await profSave({ settings: { school: ns } }, `🏫 학교: ${ns.name}`); D.prof.school = ns; window.scSchoolSaved?.(ns); close(); toast(`🏫 ${ns.name} 저장! 시간표·급식·학사일정을 받아 와요`); redraw(); }
       catch (e) { toast('⚠️ 저장하지 못했어요'); }
     };
   };

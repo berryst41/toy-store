@@ -124,3 +124,5 @@ function setMode(m, push = true, at = Date.now()) {
   applyMode();
   if (push && scOwner()) pushProfile({ mode: { m, at } }).catch(() => {});
 }
+let dgLastMode = ''; // applyMode(school-tab.js)가 써요 — school.js 끝에서 먼저 불려서 여기 둬요
+const DG_HISTS = {};

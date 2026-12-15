@@ -3,7 +3,7 @@
 //  · 내 할 일·일정(딸기/AI 비서 것)은 core.js Store로 보기·넣기·고치기·끝내기, 지우기는 🛡️ 꾹 허락
 //  · 쿨메신저 할 일·구글 할 일은 체크만, 구글·폰 캘린더 일정은 보기만(고치기는 「딸기에게 부탁」 → 대화)
 //  · 메일은 누르면 본문(ai-google mail_read) + 할 일로·요약·답장 초안(→ 대화에서 🛡️ 허락 뒤 보내기)
-// 화면 번호: 9 = 📋 오늘, 10 = 🏫 학교(H5에서 채워요). agent.js의 window.AG를 같이 써요.
+// 화면 번호: 9 = 📋 오늘 (10 = 🏫 학교는 school.js). agent.js의 window.AG를 같이 써요.
 (() => {
   const WD = '일월화수목금토';
   const okDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
@@ -215,13 +215,8 @@
     if (DEMO) { for (const t of ['cal', 'mail']) { await sleep(1800); if (tok !== token) return; $(`#tdPills [data-t="${t}"]`).click(); } }
   } };
 
-  // 🏫 학교 탭 — H5에서 나이스·노트·학급을 옮겨 와요. 그때까지는 AI 비서로 보내 줘요.
-  SCREENS[10] = { name: '🏫 학교', async run(tok) {
-    frame({ head: `<header class="head page"><span class="round ghost"></span><b>🏫 학교</b><span class="round ghost"></span></header>`, foot: `<div class="foot">${tabs(2)}</div>`, rec: false });
-    main().innerHTML = `<div class="td-empty">${bot({ size: 90 })}<p><b>학교 탭을 옮겨 오는 중이에요</b><br><span class="muted">시간표·급식·학급(출결·명렬표…)·노트·회의록은<br>다음 단계에서 이 탭으로 들어와요.</span></p>
-      <div class="btns" style="width:100%"><button class="btn white" data-ai="att">🧾 출결</button><button class="btn berry" data-ai="">🏫 AI 비서에서 열기</button></div></div>`;
-    main().onclick = e => { const b = e.target.closest('[data-ai]'); if (!b) return; buzz(); window.open(typeof AI_URL === 'string' ? AI_URL + (b.dataset.ai ? '?tab=' + b.dataset.ai : '') : '../ai/', '_blank'); };
-  } };
+  // 🏫 학교 탭(화면 10)은 H5부터 school.js가 만들어요. 여기선 자리만 잡아 둬요(school.js가 덮어써요).
+  SCREENS[10] ||= { name: '🏫 학교', async run() { frame({ head: `<header class="head page"><span class="round ghost"></span><b>🏫 학교</b><span class="round ghost"></span></header>`, foot: `<div class="foot">${tabs(2)}</div>`, rec: false }); main().innerHTML = '<p class="muted" style="text-align:center;margin-top:40px">학교 탭을 불러오지 못했어요. 새로 고침해 주세요.</p>'; } };
 
   // 만드는 사람용 단추 줄에도 (?dev=1)
   const c = document.getElementById('ctl');
