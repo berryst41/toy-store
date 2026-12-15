@@ -70,7 +70,7 @@
   // ── AI에게 주는 말 ──
   const TYPES = ['add_event', 'delete_event', 'add_todo', 'update_todo', 'done_todo', 'delete_todo', 'add_memo', 'update_memo', 'delete_memo',
     'add_gcal_event', 'delete_gcal_event', 'send_mail', 'add_phone_event', 'update_phone_event', 'delete_phone_event',
-    'done_cool', 'set_brief', 'add_routine', 'watch_site', 'find_drive', 'read_drive', 'find_youtube', 'add_gtask', 'done_gtask', 'append_sheet', 'make_doc'];
+    'done_cool', 'set_brief', 'add_routine', 'add_att', 'watch_site', 'find_drive', 'read_drive', 'find_youtube', 'add_gtask', 'done_gtask', 'append_sheet', 'make_doc'];
   const SCHEMA = { type: 'OBJECT', properties: {
     reply: { type: 'STRING' },
     actions: { type: 'ARRAY', items: { type: 'OBJECT', properties: {

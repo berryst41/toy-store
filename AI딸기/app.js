@@ -1283,7 +1283,7 @@ async function findSuggestions() {
       if (!await botSays(tok, `서류가 아직인 학생이에요.<br>${att.map(a => `· <b>${esc(a.name)}</b> ${a.days.map(d => d.slice(5).replace('-', '/')).join(', ')} ${esc(a.trip ? `교외체험학습 — ${tripLeft(a).join('·') || '계획서·보고서'} 아직` : a.k + (a.why ? ' · ' + a.why : ''))}`).join('<br>')}<br><span class="muted">받았으면 아래에서 눌러 주세요. AI 비서 출결에도 바로 체크돼요.${att.some(a => a.trip) ? ' 체험학습은 기간 모든 날에 함께 체크돼요.' : ''}</span>`)) return;
       actChips([...att.slice(0, 4).flatMap(a => a.trip ? tripLeft(a).map(w => [`📄 ${a.name} ${w} 받음`, async t2 => { const f = await attMarkTrip(a, w === '계획서' ? 'plan' : 'report'); await botSays(t2, f ? '⚠️ 저장하지 못했어요' : `${esc(a.name)} 체험학습 ${w} 받음으로 체크했어요 ✔️ AI 비서 출결에도 보여요.`, { think: 400 }); }])
         : [[`✔️ ${a.name} 서류 받음`, async t2 => { const f = await attMarkDoc(a); await botSays(t2, f ? '⚠️ 저장하지 못했어요' : `${esc(a.name)} 서류 받음으로 체크했어요 ✔️`, { think: 400 }); }]]),
-        ['🏫 AI 비서 출결 열기', async () => { window.open(AI_URL + '?tab=att', '_blank'); }]]); // 25단계: 출결 화면으로 바로
+        ['🏫 학급 출결 열기', async () => { window.goAtt ? goAtt() : window.open(AI_URL + '?tab=att', '_blank'); }]]); // H5: 딸기 🏫 학교 탭 ✅ 출결로 바로
     } });
   // ⑤ 살 것 목록
   if (lists?.length) { const L = lists[0]; S.push({ k: 'shop:' + L.text, emo: '🛒', title: `살 것 ${L.items.length}개가 적혀 있어요`, desc: `${L.from}: ${L.items.slice(0, 4).join(', ')}${L.items.length > 4 ? ' …' : ''}\n모자란 것만 골라서 주문할까요?`, run: async tok => shopFlow(tok, L) }); }
@@ -1378,7 +1378,7 @@ const saving = () => !!(user && !DEMO); // 로그인했을 때만 보관해요 (
 let CONVO = null, convoObs = null, convoT = 0;
 function startConvo(screen, old) {
   flushConvo(); convoObs?.disconnect(); convoObs = null;
-  CONVO = old || { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(), screen, title: '', keep: false };
+  CONVO = old || { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(), screen, title: '', keep: false, mode: window.DGMode?.cur() || '' }; // H5: 🏫/🏠 대화방 꼬리표
   const m = main(); if (!m) return;
   convoObs = new MutationObserver(() => { clearTimeout(convoT); convoT = setTimeout(saveConvo, 1200); });
   convoObs.observe(m, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
@@ -1402,7 +1402,7 @@ async function saveConvo() {
   const first = main()?.querySelector('.row.me .bubble');
   if (!CONVO.title && first) { const q = first.cloneNode(true); q.querySelector('.quote')?.remove(); CONVO.title = q.textContent.trim().slice(0, 40) || '대화'; }
   const meN = main()?.querySelectorAll('.row.me').length || 0;
-  try { await IDB.put('convos', { id: CONVO.id, uid: user.id, at: CONVO.at, up: Date.now(), title: CONVO.title || '대화', screen: CONVO.screen, n: meN, html: convoHtml() }); } catch (e) {}
+  try { await IDB.put('convos', { id: CONVO.id, uid: user.id, at: CONVO.at, up: Date.now(), title: CONVO.title || '대화', screen: CONVO.screen, mode: CONVO.mode || '', n: meN, html: convoHtml() }); } catch (e) {}
 }
 const keepConvo = () => { if (CONVO) CONVO.keep = true; };
 const convoId = () => { keepConvo(); return CONVO?.id || ''; };
@@ -1543,7 +1543,7 @@ function openBriefDay(x) {
 // ☰ 지난 대화 목록 (로그인하면 진짜 대화)
 async function fillPast() {
   const el = $('#pastList'); if (!el || !saving()) return;
-  const cs = (await IDB.all('convos').catch(() => [])).filter(c => c.uid === user.id).sort((a, b) => (b.up || b.at) - (a.up || a.at)).slice(0, 8);
+  const cs = (await IDB.all('convos').catch(() => [])).filter(c => c.uid === user.id && (!c.mode || !window.DGMode || c.mode === DGMode.cur())).sort((a, b) => (b.up || b.at) - (a.up || a.at)).slice(0, 8); // H5: 지금 모드 대화만
   el.innerHTML = cs.length ? cs.map(c => `<div class="past press" data-past="${c.id}">${esc(c.title)}<small>${dayHead(c.up || c.at)}</small></div>`).join('') + '<div class="past press" data-go="7">📦 보관함에서 모두 보기</div>'
     : '<div class="past muted">아직 지난 대화가 없어요</div>';
 }
