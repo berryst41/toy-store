@@ -96,6 +96,7 @@
 - 메일은 받는 사람 주소를 모르면 보내지 말고 물어봐. [최근 메일]로 요약·답장 초안을 도와줘.
 - 🧠 사용자가 오래 쓸 정보(나·가족·반·업무·좋아하는 것 등)를 말하면 묻지 말고 add_memo(title=짧은 한 줄). 비슷한 게 [기억]에 있으면 update_memo.
 - ⏰ "~시에 알려 줘"·"매일 아침 약 알려 줘" 같은 알림은 add_routine(title=짧은 이름, text=알림에 보일 말, time=HH:MM, values=["매일"|"평일"|"주말"|"월","화"…], date=시작일, until=끝날, remind=true). 한 번만이면 date=until=그날. 반복 말이 없으면 매일로 만들지 마.
+- 🧒 학생 출결: 우리 반 학생의 결석·지각·조퇴·결과·체험학습·병결을 말하면(예: "10~14일 임하진 교외체험학습", "민수 오늘 아파서 결석", "지우 2교시 지각") **꼭 add_att 하나**로: values=[학생 이름(말한 그대로, 여러 명이면 여러 개)], date=시작일(말 안 하면 오늘), until=끝날(하루면 비움), mode=결석·지각·조퇴·결과 중 하나(체험학습·며칠 빠짐은 결석), text=사유(출석인정·질병·미인정·기타 중 하나: 교외체험학습·대회·경조사 → 출석인정, 아파서·병원 → 질병, 무단·늦잠 → 미인정, 그 밖 → 기타), title=짧은 메모(예: "교외체험학습", "장염"). 🏫 학교 탭 출결에 바로 적혀. 출결은 일정·할 일·기억·폰 캘린더에 넣지 마. reply는 짧게, 교외체험학습이면 "📄 계획서와 보고서 둘 다 받고 나이스 입력도 챙겨요" 한 줄.
 - 🔎 찾아보기([구글 계정]에 📁 허락이 있을 때): find_drive(text), read_drive(id 또는 주소), find_youtube(text). 담으면 reply는 "찾아볼게요"만. 결과는 다음 차례에 [찾아본 결과]로 받아 그걸로 대답해.
 - 💡 시키지 않았지만 해 두면 좋은 일은 담되 propose=true를 꼭 넣어(허락 카드로 떠). reply엔 "~해 둘까요? 아래에서 허락해 주세요".
 - next에는 사용자가 이어서 누를 만한 짧은 말 0~3개(15자 안쪽).
@@ -117,7 +118,7 @@
 [넣을 수 있는 폰 캘린더] ${phoneCals().map(c => c.name + (phoneDefault()?.id === c.id ? '(⭐기본)' : '')).join(', ') || '(없음)'}
 [폰 캘린더] ${mine.filter(e => (e.endDate || e.date) >= addD(t, -1) && e.date <= addD(t, 30)).slice(0, 150).map(e => `(${e.id}) [${e.label}]${e.rec ? '(반복)' : ''} ${e.date} ${e.time || '종일'}${e.end ? '~' + e.end : ''} ${e.title}`).join(' / ') || '(없음)'}
 [다른 사람 일정] ${others.filter(e => (e.endDate || e.date) >= t && e.date <= addD(t, 7)).map(e => `[${e.label}] ${e.date} ${e.time || '종일'} ${e.title}`).join(' / ') || '(없음)'}
-[최근 메일] ${X.G.mails.slice(0, 20).map(m => `[${m.label}] ${m.unread ? '(안 읽음) ' : ''}보낸이:${m.from} / 제목:${m.subject} / ${String(m.snippet || '').slice(0, 120)}`).join('\n') || '(없음)'}${typeof aiToday === 'function' ? aiToday() : ''}`;
+[최근 메일] ${X.G.mails.slice(0, 20).map(m => `[${m.label}] ${m.unread ? '(안 읽음) ' : ''}보낸이:${m.from} / 제목:${m.subject} / ${String(m.snippet || '').slice(0, 120)}`).join('\n') || '(없음)'}${typeof aiToday === 'function' ? aiToday() : ''}${window.DGMode ? '\n' + DGMode.prompt() : ''}`;
   }
 
   // ── 제미나이 (JSON으로 받기) ──
@@ -174,6 +175,7 @@
       case 'make_doc': return a.title && a.body ? `📄 새 구글 문서 만들기: ${a.title}` : null;
       case 'watch_site': return okUrl(a.url) && a.text ? `👀 지켜보기: 「${a.text}」 나오면 알림 (${hostOf(a.url)})` : null;
       case 'done_cool': { const x = X.C.find(c => String(c.id) === String(a.id)); return x && `✔️ 쿨메신저 할 일 끝냄: ${x.text.slice(0, 40)}`; }
+      case 'add_att': return window.addAttByAI && a.values?.length ? `🧒 출결: ${a.values.join(', ')} ${a.mode || '결석'}` : null; // H5: 🏫 학교 탭 ✅ 출결에
       case 'set_brief': return `☀️ 아침 브리핑 ${a.mode === 'off' ? '끄기' : okTime(a.time) + '로 맞추기'}`;
       case 'add_routine': return okTime(a.time) && (a.title || a.text) ? `⏰ ${a.remind ? '🔔 알림' : '반복 일'}: ${a.time} ${a.title || a.text}` : null;
     }
@@ -197,6 +199,7 @@
       case 'done_todo': { const o = find(s.todos); if (!o) return null; St.put('todo', { ...o, done: true, doneAt: today() }); actLog(`✅ 할 일 끝냄: ${o.title}`); return `✔️ 끝냄: ${o.title}`; }
       case 'add_memo': { if (!title || s.memos.some(m => (m.text || '').trim() === title)) return null; St.put('memo', { id: uid('m'), text: title, created: today(), auto: true, from: 'ddalgi' }); actLog(`🧠 기억함: ${title}`); return `🧠 기억: ${title}`; }
       case 'update_memo': { const o = find(s.memos); if (!o || !title) return null; St.put('memo', { ...o, text: title, updated: today() }); actLog(`🧠 기억 고침: ${title}`); return `🧠 기억 고침: ${title}`; }
+      case 'add_att': { const r = window.addAttByAI ? addAttByAI({ ...a, _said: said || '', _i: 0, _others: [] }) : []; return r.join(' · ') || null; }
       case 'done_cool': { const x = X.C.find(c => String(c.id) === String(a.id)); if (!x) return null; const { error } = await sb.from('ai_cool').update({ done: true, done_src: 'app' }).eq('id', x.id); if (error) throw error; x.done = true; return `✔️ 쿨메신저 끝냄: ${x.text.slice(0, 40)}`; }
       case 'set_brief': { const off = a.mode === 'off', tm = okTime(a.time); if (!off && !tm) return null; await profPatch(st => ({ brief: { ...(st.brief || {}), on: !off, ...(tm ? { time: tm } : {}) } }), off ? '🔕 아침 브리핑 끔' : `🔔 아침 브리핑 ${tm}로 맞춤`); return off ? '☀️ 아침 브리핑을 껐어요' : `☀️ 아침 브리핑을 ${tm}로 맞췄어요`; }
       case 'add_routine': {
