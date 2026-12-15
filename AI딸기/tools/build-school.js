@@ -96,7 +96,7 @@ const cSty = styleOf(klass); klass = klass.replace(cSty[0], '');
 // ── AI 비서 index.html에서 빌려 오는 작은 도구 (워드 파일 만들기·마크다운·링크) ──
 const grab = (a, b) => { const [i, j] = between(aiHtml, a, b); return aiHtml.slice(i, j); };
 const docx = grab('/* ---------- 📄 워드 파일로 받기', 'const briefCfg = ');
-const linkify = grab('const linkify = s => s', '\nfunction toast(');
+const linkify = grab('const linkify = s => s', 'function md(src) {');
 const md = grab('function md(src) {', 'const toB64 = ');
 
 const css = baseCss + darkOk(scopeCss(sSty[1])) + darkOk(scopeCss(cSty[1]));
