@@ -1571,7 +1571,9 @@ $('useList').addEventListener('change', e => {
 for (const id of ['maOn', 'maS', 'maE']) $(id).addEventListener('change', () => {
   const s = $('maS').value || '08:30', e = $('maE').value || '16:40';
   if (s >= e) return toast('끝나는 시각이 시작보다 늦어야 해요');
-  $1}
+  maSave({ modeAuto: { on: $('maOn').checked, start: s, end: e } }); maRender(); toast($('maOn').checked ? '🔁 시간 따라 저절로 바꿔요' : '손으로만 바꿔요');
+});
+}
 
 /* ---------- 시작 ---------- */
 applyMode(); // 시간 따라 저절로(autoState)가 이제 있으니 다시

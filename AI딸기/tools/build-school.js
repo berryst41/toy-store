@@ -87,7 +87,7 @@ school = cut(school, '// ⚙️ 설정 창에 🏫⇄🏠 모드 나누기\n(() 
 school = patch(school, 'school-ma', [
   ["$('useList').addEventListener('change', e => {", "function maWire() { // 딸기: 쪽지가 열릴 때마다 이어 줘요\n$('useList').addEventListener('change', e => {"],
   ['위 🏫 학교 칸에서 골라 주세요', '🙋 나 → 🛠️ 설정 → 🏫 학교에서 골라 주세요'],
-  [/(maSave\(\{ modeAuto: \{ on: \$\('maOn'\)\.checked, start: s, end: e \} \}\);[^\n]*\n\}\);\n)/, '$1}\n'],
+  [/(maSave\(\{ modeAuto: \{ on: \$\('maOn'\)\.checked, start: s, end: e \} \}\);[^\n]*\n\}\);\n)/, (m, g) => g + '}\n'],
 ]);
 
 // ── class.js 고치기 ──
