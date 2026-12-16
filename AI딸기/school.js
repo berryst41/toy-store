@@ -253,8 +253,15 @@ async function pushProfile(patch = {}) {
 }
 // AI 비서 ⚙️ 설정 열기 → 딸기 🙋 나 탭 (🛠️ 설정에 🤖 AI·🏫 학교가 있어요)
 function openSet() { show(8); setTimeout(() => toast('🙋 나 → 🛠️ 설정에서 🤖 AI·🏫 학교를 정해 주세요', 4000), 500); }
-// 공유로 받은 글 → 딸기 대화 입력칸에 (H6에서 더 다듬어요)
-function scToChat(text) { show(1).then(() => { const i = document.getElementById('msg'); if (i) { i.value = text.slice(0, 4000); i.focus(); } }); }
+// 📤 공유로 받은 짧은 글·사진·PDF → 딸기 대화로 (H6)
+//  사진·PDF는 대화에 보낸 것처럼 올려 📦 보관함에 넣고(app.js dgTakeFile), 글은 입력칸에 「위 내용 정리해 줘」와 함께 넣어 둬요
+async function scToChat(text, file) {
+  if (curScreen !== 1) show(1); // 대화 화면이 이미 열려 있으면 그대로(다시 그리면 늦어져요)
+  for (let n = 0; n < 40 && !document.getElementById('msg'); n++) await sleep(100);
+  if (file && window.dgTakeFile) await window.dgTakeFile(file);
+  const i = document.getElementById('msg');
+  if (i && text) { i.value = (i.tagName === 'INPUT' ? text.replace(/\s*\n+\s*/g, ' · ') : text).slice(0, 4000); i.dispatchEvent(new Event('input')); i.focus(); }
+}
 let attach = null;
 const grow = () => {};
 
@@ -1448,7 +1455,7 @@ async function takeShare() {
     return toast('📝 회의록 노트로 저장하고 AI가 정리해요', 4000);
   }
   const other = files.find(f => /^image\//.test(f.type) || f.type === 'application/pdf');
-    if (body) scToChat((body ? body + '\n\n' : '') + '위 내용 정리해 줘.');
+    if (body || other) scToChat((body ? body + '\n\n' : '') + (body ? '위 내용 정리해 줘.' : ''), other && other.size <= 20e6 ? other : null);
 }
 
 /* ---------- 🤖 AI가 아는 학교 정보 ---------- */
@@ -1583,11 +1590,14 @@ neisRefresh().then(pushSdays);
 setInterval(() => { neisRefresh(); if ($('pClass').classList.contains('on') && clsTab === 'today' && document.visibilityState === 'visible' && !document.activeElement?.closest?.('#pClass')) cRender(); }, 5 * 60 * 1000);
 (() => {
   const q = new URLSearchParams(location.search);
-  if (q.get('shared') || q.get('rec') || q.get('note') || q.get('tab') === 'att') history.replaceState(null, '', location.pathname + '?s=10');
+  if (q.get('shared') || q.get('rec') || q.get('note') || q.get('tab') === 'att') history.replaceState(null, '', location.pathname + (q.get('shared') ? '?s=1' : '?s=10'));
+  const go = () => setTimeout(() => {
   if (q.get('shared')) takeShare();
-  else if (q.get('rec')) setTimeout(scMeeting, 600);
+  else if (q.get('rec')) scMeeting();
   else if (q.get('note')) { newNote('note'); goPage('pNote'); }
-  else if (q.get('tab') === 'att') setTimeout(goAtt, 600); // (v0.40.3) 딸기 「🏫 AI 비서 출결 열기」 → 🏫 학급 ✅ 출결로 바로
+  else if (q.get('tab') === 'att') goAtt();
+  }, 900);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); // (v0.40.3) 딸기 「🏫 AI 비서 출결 열기」 → 🏫 학급 ✅ 출결로 바로
 })();
 
 /* ===================== AI 비서 class.js ===================== */
@@ -2260,6 +2270,7 @@ function applyMode() {
     else if (curScreen === 10 && !sc) show(5); // 가운데 칸: 🏫 학교 ⇄ 🧭 둘러보기
     else if (curScreen === 5 && sc) show(10);
     else { const nav = document.querySelector('#phone nav.tabs'); if (nav) { const g = +(nav.querySelector('.tab.on')?.dataset.go); nav.outerHTML = tabs({ 1: 0, 9: 1, 10: 2, 5: 2, 7: 3, 8: 4 }[g] ?? -1); } } // 아래 탭 다시(가운데 칸 바꾸기)
+    window.dispatchEvent(new Event('dgmode')); // H6: 📋 오늘 탭이 다른 모드 것을 다시 접어요(today.js)
   }
   dgLastMode = md;
 }
@@ -2311,6 +2322,9 @@ window.DGMode = {
   cur: effMode, isSchool, set: setMode, flip: flipMode,
   // 딸기에게 일 시킬 때(agent.js) 붙이는 학교 정보 — 학생 이름·비밀번호는 안 보내요(scPrompt 그대로)
   prompt: () => `[지금 모드] ${isSchool() ? '🏫 학교 — 학교 일 중심으로 대답해' : '🏠 일상'}\n${scPrompt()}`,
+  // H6: 📋 오늘 탭(today.js)이 다른 모드 것을 아래에 접을 때 써요 — AI 비서 otherMode와 같은 기준
+  //  구글·폰 일정은 🏫⇄🏠 모드 화면 「계정·캘린더 나누기」대로라서, 오늘 탭이 받아 둔 구글 계정 목록을 먼저 알려 줘요
+  other: (x, accounts) => { if (accounts?.length && !G.accounts.length) G.accounts = accounts; return otherMode(x); },
 };
 window.scGo = scGo;
 window.goAtt = goAtt;

@@ -565,3 +565,11 @@ html.school[data-theme=dark] .tab.on{background:#1e3350;color:#74b4ff}
 :root[data-theme=dark] #scRoot .banner2{background:var(--warnBg);border-color:#6b5a1d;color:var(--warnText)}:root[data-theme=dark] #scRoot :is(.tt tr.now td,.tt tr.now th,.prt tr.next td){background:#3d3518}:root[data-theme=dark] #scRoot .stugrid button.ok{background:#1f3d27;border-color:#2f9e44}:root[data-theme=dark] #scRoot .rost td input.saved{background:#1f3d27}
 #scRoot .row{margin-top:0} /* 딸기 대화 줄(.row)의 위 띄움이 따라오지 않게 */
 #scRoot .row.attrow .t{flex:1 1 140px;min-width:140px} /* 출결 챙길 것: 이름 칸이 한 글자 폭으로 눌리던 것 */
+
+/* H6: 📋 오늘 탭 — 다른 모드(🏫/🏠) 것은 아래에 접어 둬요 */
+.td-fold{margin:10px 2px 0}
+.td-fold summary{cursor:pointer;color:var(--gray);font-size:var(--fs-cap);font-weight:600;padding:8px 4px;list-style:none}
+.td-fold summary::-webkit-details-marker{display:none}
+.td-fold summary::before{content:'▸ ';}
+.td-fold[open] summary::before{content:'▾ ';}
+.td-fold-in{background:var(--card);border-radius:14px;padding:4px 12px;opacity:.65}

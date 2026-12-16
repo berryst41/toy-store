@@ -7,13 +7,94 @@
   "background_color": "#fff4f6",
   "theme_color": "#e0263f",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "🎤 딸기와 말하기", "short_name": "말하기", "url": "./?s=1&voice=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
-    { "name": "💬 딸기와 대화", "short_name": "대화", "url": "./?s=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
-    { "name": "☀️ 오늘 브리핑", "short_name": "브리핑", "url": "./?s=1&brief=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
-  ]
+    {
+      "name": "🎤 딸기와 말하기",
+      "short_name": "말하기",
+      "url": "./?s=1&voice=1",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "☀️ 오늘 브리핑",
+      "short_name": "브리핑",
+      "url": "./?s=1&brief=1",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "🎙️ 회의 녹음",
+      "short_name": "회의 녹음",
+      "url": "./?s=10&rec=1",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "📝 새 노트",
+      "short_name": "새 노트",
+      "url": "./?s=10&note=1",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "f",
+          "accept": [
+            "audio/*",
+            "text/plain",
+            ".txt",
+            "image/*",
+            "application/pdf",
+            ".m4a",
+            ".mp3",
+            ".wav",
+            ".amr",
+            ".3gp"
+          ]
+        }
+      ]
+    }
+  }
 }

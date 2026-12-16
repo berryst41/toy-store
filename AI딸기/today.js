@@ -37,24 +37,29 @@
       pevents: x && window.AG ? AG.phoneEvents(x) : [], mails: x?.G.mails || [], accounts: x?.G.accounts || [] };
   }
 
+  // ── H6: 🏫⇄🏠 다른 모드 것은 아래에 접어요 (AI 비서 otherMode·foldH와 같은 기준, school.js DGMode.other) ──
+  const isOther = x => !!(window.DGMode?.other && DGMode.other(x, X?.G?.accounts));
+  const fold = (rows, what) => rows.length ? `<details class="td-fold"><summary>${DGMode.isSchool() ? '🏠 일상' : '🏫 학교'} ${what} ${rows.length}개 — 다른 모드라 접어 뒀어요</summary><div class="td-fold-in">${rows.join('')}</div></details>` : '';
+
   // ── 그리기 ──
   const grp = (t, rows, cls = '') => rows.length ? `<section class="me-sec td-sec ${cls}"><h4>${t}<small>${rows.length}</small></h4>${rows.join('')}</section>` : '';
   const tRow = (k, title, meta, { done, late, ck = true } = {}) => `<div class="td-row ${done ? 'done' : ''}" data-k="${esc(k)}">${ck ? `<button class="td-ck ${done ? 'on' : ''}" data-ck aria-label="${done ? '다시 할 일로' : '끝냄'}">${ic('check', 14, 3)}</button>` : '<span class="td-dot"></span>'}<div class="td-t"><b>${esc(title)}</b>${meta ? `<small class="${late ? 'late' : ''}">${meta}</small>` : ''}</div></div>`;
 
   function drawTodo(D) {
     const t = ymd(), items = [];
-    for (const x of D.todos) if (x.kind !== 'remember') items.push({ k: 'own:' + x.id, title: x.title, due: x.due || '', done: !!x.done, doneAt: x.doneAt || '', src: '' });
-    for (const c of D.cool) if (c.kind === 'todo') items.push({ k: 'cool:' + c.id, title: c.text, due: c.due || '', done: !!c.done, src: `📨 쿨메신저${c.sender ? ' · ' + esc(c.sender) : ''}` });
-    for (const g of D.gtasks) items.push({ k: 'gt:' + g.id, title: g.title, due: g.due || '', done: false, src: `☑️ 구글${g.label ? ' · ' + esc(g.label) : ''}` });
-    const open = items.filter(x => !x.done), row = x => tRow(x.k, x.title, [x.due ? dueLab(x.due) : '', x.src].filter(Boolean).join(' · '), { done: x.done, late: x.due && x.due < t && !x.done });
+    for (const x of D.todos) if (x.kind !== 'remember') items.push({ k: 'own:' + x.id, title: x.title, due: x.due || '', done: !!x.done, doneAt: x.doneAt || '', src: '', om: isOther(x) });
+    for (const c of D.cool) if (c.kind === 'todo') items.push({ k: 'cool:' + c.id, title: c.text, due: c.due || '', done: !!c.done, src: `📨 쿨메신저${c.sender ? ' · ' + esc(c.sender) : ''}`, om: isOther({ ...c, src: 'cool' }) });
+    for (const g of D.gtasks) items.push({ k: 'gt:' + g.id, title: g.title, due: g.due || '', done: false, src: `☑️ 구글${g.label ? ' · ' + esc(g.label) : ''}`, om: isOther({ ...g, src: 'g' }) });
+    const others = items.filter(x => !x.done && x.om), open = items.filter(x => !x.done && !x.om), row = x => tRow(x.k, x.title, [x.due ? dueLab(x.due) : '', x.src].filter(Boolean).join(' · '), { done: x.done, late: x.due && x.due < t && !x.done });
     const by = (a, b) => (a.due || '9').localeCompare(b.due || '9') || a.title.localeCompare(b.title);
     const late = open.filter(x => x.due && x.due < t).sort(by), now = open.filter(x => x.due === t).sort(by), soon = open.filter(x => x.due > t).sort(by), none = open.filter(x => !x.due).sort(by);
     const done = items.filter(x => x.done && x.k.startsWith('own:') && (x.doneAt || t) >= addD(t, -7));
-    const remember = [...D.todos.filter(x => x.kind === 'remember' && !x.done).map(x => tRow('own:' + x.id, x.title, '', { ck: true })),
-      ...D.cool.filter(c => c.kind === 'remember' && !c.done).map(c => tRow('cool:' + c.id, c.text, c.sender ? '📨 ' + esc(c.sender) : '📨 쿨메신저'))];
+    const remember = [...D.todos.filter(x => x.kind === 'remember' && !x.done && !isOther(x)).map(x => tRow('own:' + x.id, x.title, '', { ck: true })),
+      ...D.cool.filter(c => c.kind === 'remember' && !c.done && !isOther({ ...c, src: 'cool' })).map(c => tRow('cool:' + c.id, c.text, c.sender ? '📨 ' + esc(c.sender) : '📨 쿨메신저'))];
     const body = grp('⏰ 마감 지남', late.map(row), 'late') + grp('📌 오늘', now.map(row)) + grp('📅 다가오는 일', soon.map(row)) + grp('🗒️ 마감 없음', none.map(row)) + grp('💡 알아 둘 것', remember)
       + (done.length ? `<section class="me-sec td-sec"><h4>✔️ 끝낸 일 (7일)<small><button class="td-more" data-done>${doneOpen ? '접기 ▲' : `${done.length}개 펼치기 ▼`}</button></small></h4>${doneOpen ? done.map(row).join('') : ''}</section>` : '');
-    return body || `<div class="td-empty">${bot({ size: 70 })}<p>할 일이 하나도 없어요 🎉<br><span class="muted">위 칸에 적으면 바로 들어가요</span></p></div>`;
+    const foldH = fold(others.sort(by).map(row), '할 일');
+    return (body || `<div class="td-empty">${bot({ size: 70 })}<p>할 일이 하나도 없어요 🎉<br><span class="muted">위 칸에 적으면 바로 들어가요</span></p></div>`) + foldH;
   }
 
   function drawCal(D) {
@@ -63,13 +68,16 @@
     for (const e of D.gevents) all.push({ ...e, k: 'g:' + e.id, src: `📅 구글${e.label ? ' · ' + esc(e.label) : ''}`, c: 'g' });
     for (const e of D.pevents) all.push({ ...e, k: 'p:' + e.id, src: `📱 ${esc(e.label || '폰')}${e.sep ? ' · 다른 사람' : ''}`, c: e.sep ? 'sep' : 'p' });
     for (const c of D.cool) if (c.kind === 'note' && okDate(c.due)) all.push({ id: c.id, date: c.due, time: okTime(c.time), title: c.text, k: 'cool:' + c.id, src: '📨 쿨메신저', c: 'cool' });
+    const others = all.filter(e => isOther({ ...e, g: e.c === 'g', p: e.c === 'p' || e.c === 'sep', cool: e.c === 'cool' })), mine = all.filter(e => !others.includes(e));
     let h = '';
     for (let i = 0; i < 14; i++) {
-      const d = addD(t, i), es = all.filter(e => onDay(e, d)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      const d = addD(t, i), es = mine.filter(e => onDay(e, d)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       if (!es.length && i) continue;
       h += `<section class="me-sec td-sec ${i ? '' : 'today'}"><h4>${dayLab(d)}<small>${es.length ? es.length + '개' : ''}</small></h4>${es.length ? es.map(e => `<div class="ev-row c-${e.c}" data-k="${esc(e.k)}"><span class="ev-tm">${e.time ? esc(e.time) : '종일'}${e.end ? `<small>~${esc(e.end)}</small>` : ''}</span><div class="td-t"><b>${esc(e.title || '(제목 없음)')}</b><small>${e.src}${e.loc ? ' · 📍 ' + esc(e.loc) : ''}</small></div></div>`).join('') : '<p class="muted">오늘은 일정이 없어요</p>'}</section>`;
     }
-    return h + '<p class="muted td-foot">2주 안 일정이에요 · 구글·폰 캘린더에 넣거나 고치려면 누른 뒤 「딸기에게 부탁」</p>';
+    const oh = others.filter(e => e.date <= addD(t, 13) && (e.endDate || e.date) >= t).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
+      .map(e => `<div class="ev-row c-${e.c}" data-k="${esc(e.k)}"><span class="ev-tm">${esc(md2(e.date > t ? e.date : t))}<small>${e.time ? esc(e.time) : '종일'}</small></span><div class="td-t"><b>${esc(e.title || '(제목 없음)')}</b><small>${e.src}</small></div></div>`);
+    return h + fold(oh, '일정') + '<p class="muted td-foot">2주 안 일정이에요 · 구글·폰 캘린더에 넣거나 고치려면 누른 뒤 「딸기에게 부탁」</p>';
   }
 
   function drawMail(D) {
@@ -193,6 +201,8 @@
         src === 'cool' ? '' : `${x.w} 캘린더의 「${x.title}」 일정(${x.date} ${x.time || '종일'}) `);
     }
   }
+
+  window.addEventListener('dgmode', () => { if (curScreen === 9) draw(); });
 
   SCREENS[9] = { name: '📋 오늘', async run(tok, opt = {}) {
     if (opt.tab) TAB = opt.tab;

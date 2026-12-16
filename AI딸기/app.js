@@ -433,6 +433,10 @@ function wireInput() {
   const fromMe = async (html, answer) => { const tok = token; phone.classList.remove('pm-open'); awayFromEnd = false; add('me', html); await botSays(tok, answer); };
   const pickImg = f => { const el = $(f); el.onchange = async () => { const x = el.files[0]; if (!x) return; el.value = ''; const id = await saveFile(x); fromMe(`<img class="shot" src="${URL.createObjectURL(x)}" ${id ? `data-file="${id}" ` : ''}alt="보낸 사진">`, id ? '사진 잘 받았어요! 📦 보관함 📷 사진에 넣어 뒀어요.' : '사진 잘 받았어요! 로그인하면 보관함에 모아 둘게요 🍓'); }; };
   pickImg('#fPhoto'); pickImg('#fCam');
+  // H6: 다른 앱에서 「공유하기 → 딸기」로 받은 사진·PDF도 ＋로 보낸 것처럼 (school.js scToChat이 불러요)
+  window.dgTakeFile = async x => { const id = await saveFile(x), img = /^image\//.test(x.type);
+    await fromMe(img ? `<img class="shot" src="${URL.createObjectURL(x)}" ${id ? `data-file="${id}" ` : ''}alt="공유받은 사진">` : `📄 ${esc(x.name)} <small style="opacity:.7">(${kb(x.size)})</small>`,
+      `📤 공유로 받았어요. ${id ? `📦 보관함 ${img ? '📷 사진' : '📄 문서'}에 넣어 뒀어요.` : '로그인하면 보관함에 모아 둘게요 🍓'}`); };
   $('#fFile').onchange = async e => { const x = e.target.files[0]; if (!x) return; e.target.value = ''; const id = await saveFile(x);
     fromMe(`📄 ${esc(x.name)} <small style="opacity:.7">(${kb(x.size)})</small>`, id ? '파일을 받았어요. 📦 보관함 📄 문서에 넣어 뒀어요.' : x.size > 20 * 1024 * 1024 ? '파일이 20MB보다 커서 보관함엔 못 넣었어요.' : '파일을 받았어요. 로그인하면 보관함에 모아 둘게요 📦'); };
   $('#pm').onclick = e => {
