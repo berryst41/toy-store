@@ -24,6 +24,7 @@ SCREENS[10] = { name: '🏫 학교', async run(tok) {
   scOwner();
   const m = main(); m.classList.add('sc-main');
   if (!owner && !DEMO) m.insertAdjacentHTML('beforeend', `<div class="sc-login muted">🔑 로그인하면 AI 비서와 같은 학급 자료(명렬표·출결·노트)가 보여요. 지금 적는 건 이 기기에만 남아요.</div>`);
+  if (!isSchool()) m.insertAdjacentHTML('beforeend', `<div class="sc-login muted">🏠 지금은 일상 모드라 아래 가운데 탭이 「🧭 둘러보기」예요. 학교 모드로 바꾸면 「학교」로 돌아와요.</div>`);
   m.appendChild(SC_ROOT);
   scShowPage(SC_PAGE);
   scCtx().then(() => { if (tok === token && SC_PAGE === 'pMode') maRender(); });
@@ -71,6 +72,9 @@ function applyMode() {
     DG_HISTS[dgLastMode] = { ag: window.AG_HIST || [], ai: AI_HIST };
     const h = DG_HISTS[md] || { ag: [], ai: [] }; window.AG_HIST = h.ag; AI_HIST = h.ai;
     if (curScreen === 1) show(1); // 그 모드 대화방으로 새로
+    else if (curScreen === 10 && !sc) show(5); // 가운데 칸: 🏫 학교 ⇄ 🧭 둘러보기
+    else if (curScreen === 5 && sc) show(10);
+    else { const nav = document.querySelector('#phone nav.tabs'); if (nav) { const g = +(nav.querySelector('.tab.on')?.dataset.go); nav.outerHTML = tabs({ 1: 0, 9: 1, 10: 2, 5: 2, 7: 3, 8: 4 }[g] ?? -1); } } // 아래 탭 다시(가운데 칸 바꾸기)
   }
   dgLastMode = md;
 }
@@ -79,7 +83,7 @@ function applyMode() {
   const _frame = window.frame;
   window.frame = function (o) {
     _frame(o);
-    if (curScreen === 1) { const g = document.querySelector('#phone .head .round.ghost:last-child'); if (g) g.outerHTML = modeBtn(); }
+    if (curScreen === 1 || curScreen === 5) { const g = document.querySelector('#phone .head .round.ghost:last-child'); if (g) g.outerHTML = modeBtn(); }
     const inp = document.getElementById('msg'); if (inp && isSchool()) inp.placeholder = '학교 일 부탁하기 (예: 민수 오늘 결석)';
   };
 }
