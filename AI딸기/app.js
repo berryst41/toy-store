@@ -1701,7 +1701,7 @@ async function openSet(k, D, redraw) {
       <div class="kv"><span>🏠 쉬는 날(주말·방학) <small class="muted">비우면 같은 시각</small></span><input type="time" id="bTime2" value="${esc(br.time_off || '')}" class="field" style="width:120px;height:38px;margin:0"></div>
       <div class="kv"><span>알림 받는 기기</span><b>${D.subs.length}대</b></div>
       <div class="kv"><span>📱 이 기기에서 딸기로 받기</span><button class="tg" id="pHere" aria-label="이 기기 알림 켜기·끄기"><i></i></button></div>
-      <p class="muted">알림은 AI 비서와 같은 곳에서 와요(아침 브리핑·반복 알림·PC 일꾼 소식). 「✋ 허락이 필요해요」 알림은 알림에서 바로 [허락]/[안 함]을 눌러요. 한 기기에서 AI 비서와 딸기 둘 다 켜면 알림이 두 번 와요.</p>
+      <p class="muted">알림은 AI 비서와 같은 곳에서 와요(아침 브리핑·반복 알림·PC 일꾼 소식). 「✋ 허락이 필요해요」 알림은 알림에서 바로 [허락]/[안 함]을 눌러요. 딸기로 받기를 켜면 이 기기의 옛 AI 비서 알림은 저절로 꺼져요(두 번 오지 않게).</p>
       <div class="btns"><button class="btn white" id="bTest">📨 시험 알림</button><button class="btn berry" id="bSave">저장</button></div>`);
     el.querySelector('#bTest').onclick = async e => {
       if (D.sample) return toast('로그인하면 받아 볼 수 있어요'); const b = e.currentTarget; b.disabled = true;
@@ -2234,9 +2234,25 @@ async function pushHere(quiet) {
     const j = sub.toJSON();
     const { error: e2 } = await sb.from('ai_push_subs').upsert({ user_id: user.id, endpoint: j.endpoint, sub: j }, { onConflict: 'endpoint' });
     if (e2) throw new Error(e2.message);
-    keep('ddalgi.push', 1); if (!quiet) actLog('🔔 이 기기에서 딸기 알림 켬'); toast(quiet ? '🔔 끊겨 있던 딸기 알림을 다시 연결했어요' : '🔔 이 기기에서 딸기로 알림을 받아요');
+    keep('ddalgi.push', 1); if (!quiet) actLog('🔔 이 기기에서 딸기 알림 켬');
+    const off = await aiPushOff(); if (off && !quiet) actLog('🔕 이 기기 옛 AI 비서 알림 끔(두 번 오지 않게)'); toast(quiet ? '🔔 끊겨 있던 딸기 알림을 다시 연결했어요' : '🔔 이 기기에서 딸기로 알림을 받아요');
     return true;
   } catch (e) { if (!quiet) toast('⚠️ 알림 켜기 실패: ' + (e.message || e)); return false; }
+}
+// H7: 딸기 알림을 켜면 이 기기의 옛 AI 비서 알림은 꺼요 — 같은 알림이 두 번 오지 않게 (합치기-계획 4번)
+//  같은 주소(berryst41.github.io)라 AI 비서 서비스 워커도 여기서 보여요. 구독을 풀고 서버 자리도 지우고,
+//  AI 비서가 열릴 때 저절로 다시 잇지 않게 그 기기 표시(ai.pushOn)도 지워요. 다른 기기 것은 건드리지 않아요.
+async function aiPushOff() {
+  try {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    const reg = regs.find(r => /\/AI-(%EB%B9%84%EC%84%9C|비서)\//i.test(r.scope)); if (!reg) return false;
+    const sub = await reg.pushManager.getSubscription();
+    try { localStorage.removeItem('ai.pushOn'); } catch (e) {}
+    if (!sub) return false;
+    await sb.from('ai_push_subs').delete().eq('endpoint', sub.endpoint);
+    await sub.unsubscribe();
+    return true;
+  } catch (e) { return false; }
 }
 async function pushOff() {
   try {

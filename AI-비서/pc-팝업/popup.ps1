@@ -1,4 +1,5 @@
-﻿# 🍓 AI 비서 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.2.2, 2026-12-03)
+﻿# 🍓 AI 딸기 팝업 — 크롬 앱 창(주소창 없는 작은 창)으로 열고, 모드 3가지로 써요 (v1.3.0, 2026-12-17)
+#   v1.3.0: 여는 앱을 AI 비서 → AI 딸기로 바꿈(합치기 H7). 설치 폴더·창 자리·모드 기억은 그대로 써요.
 #   모드: 🖥️ 전체화면(창 최대화, 맨 위 고정 끔) · 💬 팝업(작은 창, 언제나 맨 위) · 🍓 플로팅(작은 딸기 동그라미만 맨 위)
 #   모드 바꾸기: 창 위쪽 단추 그대로 — [□ 최대화]=전체화면, [❐ 이전 크기]=팝업, [_ 최소화]=플로팅
 #               딸기 동그라미 누르기=팝업, 딸기 오른쪽 클릭=메뉴(팝업·전체화면·끝내기), 끌면 옮기기
@@ -8,8 +9,8 @@
 #   F8 = 맨 위 고정 켜기/끄기 (팝업 모드에서 팝업 창을 누른 상태로)
 param([switch]$Install, [switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
-$URL = 'https://berryst41.github.io/toy-store/AI-%EB%B9%84%EC%84%9C/'
-$TITLE = 'AI berryst'                       # index.html <title>과 같아야 해요
+$URL = 'https://berryst41.github.io/toy-store/AI%EB%94%B8%EA%B8%B0/'
+$TITLE = 'AI 딸기'                          # AI딸기/index.html <title>과 같아야 해요
 $HOME_DIR = Join-Path $env:LOCALAPPDATA 'AI비서팝업'
 $CFG_PATH = Join-Path $HOME_DIR 'config.json'
 $LOG = Join-Path $HOME_DIR '기록.txt'
@@ -94,20 +95,24 @@ function Stop-Running {
 }
 
 $self = Join-Path $HOME_DIR 'popup.ps1'
-$lnkName = 'AI 비서 팝업.lnk'
+$lnkName = 'AI 딸기 팝업.lnk'
+$oldLnk = 'AI 비서 팝업.lnk'                 # v1.2.x 바로가기 — 설치·지우기 때 같이 지워요
 $desk = [Environment]::GetFolderPath('Desktop'); $startup = [Environment]::GetFolderPath('Startup')
 $runArgs = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$self`""
 if ($Uninstall) {
-  Remove-Item (Join-Path $desk $lnkName), (Join-Path $startup $lnkName) -ErrorAction SilentlyContinue
+  Remove-Item (Join-Path $desk $lnkName), (Join-Path $startup $lnkName), (Join-Path $desk $oldLnk), (Join-Path $startup $oldLnk) -ErrorAction SilentlyContinue
   Stop-Running
   Write-Host '바로가기를 지웠어요. (열려 있는 팝업 창은 그냥 닫으면 돼요)'; return
 }
 if ($Install) {
   Stop-Running   # 예전 버전이 켜져 있으면 끄고 새 버전으로 바꿔요
+  Remove-Item (Join-Path $desk $oldLnk), (Join-Path $startup $oldLnk) -ErrorAction SilentlyContinue   # 옛 'AI 비서 팝업' 바로가기 치우기
   New-Item -ItemType Directory -Force $HOME_DIR | Out-Null
   $src = $MyInvocation.MyCommand.Path
   if ($src -ne $self) { Copy-Item $src $self -Force }
-  $png = Join-Path (Split-Path $src) '..\icon-192.png'; $ico = Join-Path $HOME_DIR 'icon.ico'
+  $png = Join-Path (Split-Path $src) '..\..\AI딸기\icon-192.png'                         # 딸기 아이콘 (toy-store 폴더 그대로 받았을 때)
+  if (-not (Test-Path $png)) { $png = Join-Path (Split-Path $src) '..\icon-192.png' }   # 없으면 AI 비서 아이콘
+  $ico = Join-Path $HOME_DIR 'icon.ico'
   if (Test-Path $png) {
     Copy-Item $png (Join-Path $HOME_DIR 'icon.png') -Force   # 플로팅 딸기 동그라미 그림
     # PNG를 그대로 품은 .ico 만들기
@@ -124,12 +129,12 @@ if ($Install) {
     $l = $sh.CreateShortcut((Join-Path $dir $lnkName))
     $l.TargetPath = "$env:SystemRoot\System32\conhost.exe"
     $l.Arguments = $runArgs
-    $l.WorkingDirectory = $HOME_DIR; $l.Description = 'AI 비서를 전체화면·팝업·플로팅 창으로 열어요'
+    $l.WorkingDirectory = $HOME_DIR; $l.Description = 'AI 딸기를 전체화면·팝업·플로팅 창으로 열어요'
     if (Test-Path $ico) { $l.IconLocation = $ico }
     $l.Save()
   }
   Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList $runArgs -WorkingDirectory $HOME_DIR   # 바로 켜 보기
-  Write-Host "설치했어요 (v1.2.2). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 비서 팝업' 바로가기"; return
+  Write-Host "설치했어요 (v1.3.0). 크롬 프로필: $($c.profile)  /  바탕화면·시작프로그램에 'AI 딸기 팝업' 바로가기"; return
 }
 
 # ---- 팝업 열기 ----
