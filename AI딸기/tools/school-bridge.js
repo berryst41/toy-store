@@ -108,8 +108,15 @@ async function pushProfile(patch = {}) {
 }
 // AI 비서 ⚙️ 설정 열기 → 딸기 🙋 나 탭 (🛠️ 설정에 🤖 AI·🏫 학교가 있어요)
 function openSet() { show(8); setTimeout(() => toast('🙋 나 → 🛠️ 설정에서 🤖 AI·🏫 학교를 정해 주세요', 4000), 500); }
-// 공유로 받은 글 → 딸기 대화 입력칸에 (H6에서 더 다듬어요)
-function scToChat(text) { show(1).then(() => { const i = document.getElementById('msg'); if (i) { i.value = text.slice(0, 4000); i.focus(); } }); }
+// 📤 공유로 받은 짧은 글·사진·PDF → 딸기 대화로 (H6)
+//  사진·PDF는 대화에 보낸 것처럼 올려 📦 보관함에 넣고(app.js dgTakeFile), 글은 입력칸에 「위 내용 정리해 줘」와 함께 넣어 둬요
+async function scToChat(text, file) {
+  if (curScreen !== 1) show(1); // 대화 화면이 이미 열려 있으면 그대로(다시 그리면 늦어져요)
+  for (let n = 0; n < 40 && !document.getElementById('msg'); n++) await sleep(100);
+  if (file && window.dgTakeFile) await window.dgTakeFile(file);
+  const i = document.getElementById('msg');
+  if (i && text) { i.value = (i.tagName === 'INPUT' ? text.replace(/\s*\n+\s*/g, ' · ') : text).slice(0, 4000); i.dispatchEvent(new Event('input')); i.focus(); }
+}
 let attach = null;
 const grow = () => {};
 

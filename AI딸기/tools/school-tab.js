@@ -75,6 +75,7 @@ function applyMode() {
     else if (curScreen === 10 && !sc) show(5); // 가운데 칸: 🏫 학교 ⇄ 🧭 둘러보기
     else if (curScreen === 5 && sc) show(10);
     else { const nav = document.querySelector('#phone nav.tabs'); if (nav) { const g = +(nav.querySelector('.tab.on')?.dataset.go); nav.outerHTML = tabs({ 1: 0, 9: 1, 10: 2, 5: 2, 7: 3, 8: 4 }[g] ?? -1); } } // 아래 탭 다시(가운데 칸 바꾸기)
+    window.dispatchEvent(new Event('dgmode')); // H6: 📋 오늘 탭이 다른 모드 것을 다시 접어요(today.js)
   }
   dgLastMode = md;
 }
@@ -126,6 +127,9 @@ window.DGMode = {
   cur: effMode, isSchool, set: setMode, flip: flipMode,
   // 딸기에게 일 시킬 때(agent.js) 붙이는 학교 정보 — 학생 이름·비밀번호는 안 보내요(scPrompt 그대로)
   prompt: () => `[지금 모드] ${isSchool() ? '🏫 학교 — 학교 일 중심으로 대답해' : '🏠 일상'}\n${scPrompt()}`,
+  // H6: 📋 오늘 탭(today.js)이 다른 모드 것을 아래에 접을 때 써요 — AI 비서 otherMode와 같은 기준
+  //  구글·폰 일정은 🏫⇄🏠 모드 화면 「계정·캘린더 나누기」대로라서, 오늘 탭이 받아 둔 구글 계정 목록을 먼저 알려 줘요
+  other: (x, accounts) => { if (accounts?.length && !G.accounts.length) G.accounts = accounts; return otherMode(x); },
 };
 window.scGo = scGo;
 window.goAtt = goAtt;

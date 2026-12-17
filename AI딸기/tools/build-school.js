@@ -74,11 +74,12 @@ school = patch(school, 'school', [
   [/function goPage\(p\) \{[\s\S]*?\n\}\n/, 'function goPage(p) { scGo(p); } // 딸기: 🏫 학교 화면으로 (school-tab.js)\n'],
   [/document\.querySelectorAll\('nav button\[data-p=pNote\],nav button\[data-p=pClass\]'\)[^\n]*\n/, ''],
   [/function scMode\(sc\) \{[\s\S]*?\n\}\n/, 'function scMode(sc) { /* 딸기는 🏫 학교 탭이 늘 있어요 */ }\n'],
-  // 공유로 받은 글·사진 → 딸기 대화창으로 (H6에서 더 다듬어요)
+  // 📤 공유로 받은 짧은 글·사진·PDF → 딸기 대화창으로 (H6, school-bridge.js scToChat)
   ["if (other && other.size <= 15e6) { attach = other; $('attName').textContent = `📎 ${other.name}`; $('att').classList.add('show'); }\n", ''],
-  ["if (body || other) { document.querySelector('nav button[data-p=pChat]').click(); $('inp').value = (body ? body + '\\n\\n' : '') + '위 내용 정리해 줘.'; grow(); }", "if (body) scToChat((body ? body + '\\n\\n' : '') + '위 내용 정리해 줘.');"],
-  // 시작할 때 주소 처리: 딸기 ?s= 를 지우지 않게
-  ["history.replaceState(null, '', location.pathname);", "history.replaceState(null, '', location.pathname + '?s=10');"],
+  ["if (body || other) { document.querySelector('nav button[data-p=pChat]').click(); $('inp').value = (body ? body + '\\n\\n' : '') + '위 내용 정리해 줘.'; grow(); }", "if (body || other) scToChat((body ? body + '\\n\\n' : '') + (body ? '위 내용 정리해 줘.' : ''), other && other.size <= 20e6 ? other : null);"],
+  // 시작할 때 주소 처리(?shared·?rec·?note·?tab=att): 딸기 첫 화면(DOMContentLoaded의 show)이 그려진 뒤에 해요 — 안 그러면 서로 화면을 덮어써요
+  ["  if (q.get('shared') || q.get('rec') || q.get('note') || q.get('tab') === 'att') history.replaceState(null, '', location.pathname);\n  if (q.get('shared')) takeShare();\n  else if (q.get('rec')) setTimeout(scMeeting, 600);\n  else if (q.get('note')) { newNote('note'); goPage('pNote'); }\n  else if (q.get('tab') === 'att') setTimeout(goAtt, 600);",
+   "  if (q.get('shared') || q.get('rec') || q.get('note') || q.get('tab') === 'att') history.replaceState(null, '', location.pathname + (q.get('shared') ? '?s=1' : '?s=10'));\n  const go = () => setTimeout(() => {\n  if (q.get('shared')) takeShare();\n  else if (q.get('rec')) scMeeting();\n  else if (q.get('note')) { newNote('note'); goPage('pNote'); }\n  else if (q.get('tab') === 'att') goAtt();\n  }, 900);\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();"],
 ]);
 // ⚙️ 설정 창에 붙이던 🏫 학교 칸 → 딸기 🙋 나 → 🛠️ 설정 「🏫 학교 (나이스)」가 대신해요
 school = cut(school, '// ⚙️ 설정 창에 🏫 학교 칸\n(() => {', '\n/* ---------- 🏫 학급 탭', '');
