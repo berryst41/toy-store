@@ -164,6 +164,15 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 @media (max-width:640px){.songrow{grid-template-columns:2em 1fr 5em;}.songrow .vid,.songrow .mini{grid-column:2/-1}}
 .dlg .acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .danger{color:#ff8a8a}
+/* 팀장 폰 (보기 전용) */
+body.mode-view #stage button, body.mode-view #stage .menu{display:none!important}
+body.mode-view #stage{pointer-events:none}
+body.mode-view #stage .slide{animation:none}
+.viewbar{display:flex;gap:8px;align-items:center;overflow-x:auto}
+.vteam{display:flex;align-items:center;gap:6px;background:var(--bg);border:2px solid var(--c);border-radius:10px;padding:5px 9px;flex:0 0 auto;font-weight:900;font-size:14px}
+.vteam b{font-family:var(--pixel);font-size:13px;color:var(--c)}
+.vteam.me{outline:3px solid #fff}
+.waiting{margin:auto;text-align:center;color:var(--dim);font-size:18px}
 /* 진행자 화면 · 정답지 */
 .host{width:min(900px,100%);margin:auto;display:flex;flex-direction:column;gap:16px;text-align:left}
 .host .box{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:18px 20px}
@@ -191,6 +200,7 @@ body.mode-sheet #stage{display:block;overflow:visible}
     <div class="where" id="where"></div>
     <button class="tbtn" id="btnHome">처음 화면</button>
     <button class="tbtn" id="btnTeams">팀 설정</button>
+    <button class="tbtn" id="btnPhone">팀장 폰 연결</button>
     <button class="tbtn" id="btnHost">진행자 화면</button>
     <button class="tbtn" id="btnSongs">노래 준비</button>
     <button class="tbtn" id="btnFull">전체 화면</button>
@@ -215,6 +225,27 @@ body.mode-sheet #stage{display:block;overflow:visible}
   </div>
 </form></dialog>
 
+<dialog id="dlgPhone"><div class="dlg">
+  <h2>팀장 폰 연결</h2>
+  <p class="note">팀장님들이 폰 카메라로 아래 QR을 찍으면 지금 진행 중인 화면을 폰으로 같이 볼 수 있어요. 폰에서는 <b>보기만</b> 되고, 처음에 <b>우리 팀 번호와 팀 이름</b>만 적을 수 있어요. 적은 팀 이름은 여기 점수판에 바로 바뀌어 들어와요.</p>
+  <div id="qr" style="background:#fff;padding:14px;border-radius:14px;align-self:center"></div>
+  <p style="text-align:center;word-break:break-all;margin:0"><b id="viewUrl"></b></p>
+  <p class="note" id="liveState" style="text-align:center">연결 준비 중…</p>
+  <div class="acts"><button type="button" class="btn cyan" id="phoneClose">닫기</button></div>
+</div></dialog>
+
+<dialog id="dlgJoin"><form class="dlg" method="dialog" id="formJoin">
+  <h2>우리 팀 정하기</h2>
+  <p class="note">팀장님, 우리 팀 번호를 고르고 팀 이름을 적어 주세요. 큰 화면 점수판에 이 이름이 나와요.</p>
+  <div class="row" id="joinTeams" style="justify-content:flex-start"></div>
+  <label>팀 이름<input id="joinName" maxlength="14" placeholder="예: 롤린이들"></label>
+  <p class="note" id="joinMsg"></p>
+  <div class="acts">
+    <button type="button" class="tbtn" id="joinSkip">이름 안 바꾸고 보기</button>
+    <button type="submit" class="btn cyan" value="ok">저장하고 보기</button>
+  </div>
+</form></dialog>
+
 <dialog id="dlgSongs"><div class="dlg">
   <h2>노래 준비</h2>
   <p class="note">▶ 를 눌러 처음 몇 초를 미리 들어 보세요. 앞에 조용한 부분이 있으면 <b>시작(초)</b>를 늘리면 돼요. 영상이 안 나오면 다른 유튜브 주소를 <b>영상 주소</b> 칸에 붙여 넣으세요. 바꾼 내용은 이 컴퓨터에 저장돼요.</p>
@@ -226,6 +257,8 @@ body.mode-sheet #stage{display:block;overflow:visible}
   </div>
 </div></dialog>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 /* ==========================================================
    퀴즈 내용 — 여기만 고치면 문제가 바뀌어요
@@ -828,8 +861,107 @@ $('#btnHost').onclick=()=>{
   if (!w){ location.hash='presenter'; location.reload() }
 };
 
-if (MODE==='presenter' || MODE==='answers'){
-  ['#btnTeams','#btnSongs','#btnHost','#btnHome','#btnFull'].forEach(id=>$(id).hidden=true);
+/* ==========================================================
+   팀장 폰으로 같이 보기 (Supabase 실시간 전달 · 저장 안 함)
+   ========================================================== */
+const LIVE_URL = 'https://bmfihlddiyfeejrdrigm.supabase.co';
+const LIVE_KEY = 'sb_publishable_Sfa_Oh-RP4WCrG9EjhSlXA_qcDusGOk';
+let live = null, liveOk = false;
+function liveChannel(){
+  try{
+    const sb = window.supabase.createClient(LIVE_URL, LIVE_KEY);
+    return sb.channel('oraksil-mt-live', { config:{ broadcast:{ self:false } } });
+  }catch(e){ return null }
+}
+function teamInfo(){
+  const part = curPart();
+  return teams.map((t,i)=>({name:t.name, total:total(i), part: part?partScore(part,i):null}));
+}
+function snapshotHtml(){
+  const clone = stage.cloneNode(true);
+  const real = stage.querySelectorAll('canvas');
+  clone.querySelectorAll('canvas').forEach((c,k)=>{
+    const img = document.createElement('img');
+    try{ img.src = real[k].toDataURL('image/jpeg',0.8) }catch(e){}
+    img.className = c.className; img.alt = '';
+    c.replaceWith(img);
+  });
+  return clone.innerHTML;
+}
+let snapTimer = null;
+function sendSnap(){
+  if (!live || !liveOk) return;
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(()=>{
+    live.send({type:'broadcast', event:'snap', payload:{
+      where: whereText(slides[cur]), html: snapshotHtml(), teams: teamInfo()
+    }});
+  }, 150);
+}
+function startHostLive(){
+  live = liveChannel(); if (!live) return;
+  live.on('broadcast', {event:'hello'}, ()=>sendSnap());
+  live.on('broadcast', {event:'name'}, ({payload})=>{
+    const i = Number(payload && payload.i), n = String(payload && payload.name || '').trim().slice(0,14);
+    if (!(i>=0 && i<teams.length) || !n) return;
+    teams[i].name = n; store.set('teams', teams); renderTeams(); sendSnap();
+  });
+  live.subscribe(st=>{ liveOk = (st==='SUBSCRIBED'); const el=$('#liveState'); if(el) el.textContent = liveOk ? '연결됐어요. 폰에서 QR을 찍으면 바로 보여요.' : '연결 중… (인터넷을 확인해 주세요)'; if(liveOk) sendSnap() });
+  new MutationObserver(sendSnap).observe(stage, {subtree:true, childList:true, characterData:true, attributes:true});
+  new MutationObserver(sendSnap).observe($('#teams'), {subtree:true, childList:true, characterData:true});
+}
+function viewUrl(){ return location.href.split('#')[0].split('?')[0] + '#view' }
+$('#btnPhone').onclick=()=>{
+  const u = viewUrl(); $('#viewUrl').textContent = u;
+  const q = $('#qr'); q.innerHTML = '';
+  try{ new QRCode(q, {text:u, width:220, height:220}) }catch(e){ q.textContent='QR을 만들지 못했어요. 아래 주소를 보내 주세요.' }
+  $('#dlgPhone').showModal();
+};
+$('#phoneClose').onclick=()=>$('#dlgPhone').close();
+
+function startViewer(){
+  document.body.classList.add('mode-view');
+  ['#btnTeams','#btnSongs','#btnHost','#btnHome','#btnPhone'].forEach(id=>$(id).hidden=true);
+  $('#btnFull').textContent='팀 이름';
+  stage.innerHTML = '<p class="waiting">진행 화면을 기다리는 중이에요…<br><small>큰 화면이 켜져 있어야 보여요.</small></p>';
+  $('#where').textContent = '보기 전용';
+  let myTeam = store.get('myTeam', null), lastTeams = [], asked = false;
+  const drawBar = ()=>{
+    $('#teams').innerHTML = `<div class="viewbar">${lastTeams.map((t,i)=>`<div class="vteam${i===myTeam?' me':''}" style="--c:${COLORS[i%COLORS.length]}">${esc(t.name)} <b>${t.part!=null?t.part:t.total}</b></div>`).join('')}</div>`;
+  };
+  const openJoin = ()=>{
+    if (!lastTeams.length) return;
+    $('#joinTeams').innerHTML = lastTeams.map((t,i)=>`<button type="button" class="tbtn" data-i="${i}" style="${i===myTeam?'border-color:'+COLORS[i%COLORS.length]+';border-width:3px;font-weight:900':''}">${i+1}번 · ${esc(t.name)}</button>`).join('');
+    $('#joinTeams').querySelectorAll('button').forEach(b=>b.onclick=()=>{ myTeam=Number(b.dataset.i); store.set('myTeam',myTeam); openJoin.redraw() });
+    $('#joinName').value = myTeam!=null && lastTeams[myTeam] ? lastTeams[myTeam].name : '';
+    $('#joinMsg').textContent = '';
+    if (!$('#dlgJoin').open) $('#dlgJoin').showModal();
+  };
+  openJoin.redraw = ()=>{ const v=$('#joinName').value; openJoin(); $('#joinName').value=v };
+  $('#btnFull').onclick = openJoin;
+  $('#joinSkip').onclick = ()=>$('#dlgJoin').close();
+  $('#formJoin').onsubmit = e=>{
+    if (myTeam==null){ e.preventDefault(); $('#joinMsg').textContent='우리 팀 번호를 먼저 골라 주세요.'; return }
+    const n = $('#joinName').value.trim();
+    if (n && live) live.send({type:'broadcast', event:'name', payload:{i:myTeam, name:n}});
+    drawBar();
+  };
+  live = liveChannel();
+  if (!live){ stage.innerHTML='<p class="waiting">연결 도구를 불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.</p>'; return }
+  live.on('broadcast', {event:'snap'}, ({payload})=>{
+    stage.innerHTML = payload.html; stage.scrollTop = 0;
+    $('#where').textContent = '보기 전용 · ' + payload.where;
+    lastTeams = payload.teams || []; drawBar();
+    if (!asked){ asked = true; if (myTeam==null) openJoin() }
+  });
+  live.subscribe(st=>{ if (st==='SUBSCRIBED') live.send({type:'broadcast', event:'hello', payload:{}}) });
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && live) live.send({type:'broadcast', event:'hello', payload:{}}) });
+}
+
+if (MODE==='view'){
+  startViewer();
+} else if (MODE==='presenter' || MODE==='answers'){
+  ['#btnTeams','#btnSongs','#btnHost','#btnHome','#btnFull','#btnPhone'].forEach(id=>$(id).hidden=true);
   $('#teams').hidden=true;
   if (MODE==='answers'){ renderSheet() }
   else {
@@ -844,6 +976,7 @@ if (MODE==='presenter' || MODE==='answers'){
     if (e.data.cmd==='reveal'){ const r=$('#rev'); if(r&&!r.hidden) r.click() }
   };
   render();
+  startHostLive();
 }
 </script>
 </body>
