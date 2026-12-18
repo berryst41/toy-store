@@ -28,6 +28,7 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+.q,.big,.cover-ttl,.winner,.textans,.skillname,.songans .t,.lyric,.btn,.menu b,.dlg h2{font-weight:400;font-synthesis:none}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;
   background-image:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.06) 0%,transparent 65%),linear-gradient(rgba(0,0,0,.35) 2px,transparent 2px),linear-gradient(90deg,rgba(0,0,0,.35) 2px,transparent 2px);
@@ -213,12 +214,19 @@ const LOL = [
     ans:[['Gangplank','갱플랭크'],['Gragas','그라가스'],['Nautilus','노틸러스'],['Darius','다리우스'],['Diana','다이애나'],['Draven','드레이븐'],['Lissandra','리산드라'],['Maokai','마오카이'],['Malphite','말파이트'],['Volibear','볼리베어'],['Briar','브라이어'],['Sylas','사일러스'],['Sejuani','세주아니'],['Aatrox','아트록스'],['Alistar','알리스타'],['Anivia','애니비아'],['Orianna','오리아나'],['Irelia','이렐리아'],['Ezreal','이즈리얼'],['Illaoi','일라오이'],['Katarina','카타리나'],['Kalista','칼리스타'],['Caitlyn','케이틀린'],['Kindred','킨드레드'],['Morgana','모르가나'],['Fiddlesticks','피들스틱']] },
   { type:'list', q:'평타 모션이 <em>주먹</em>인 챔피언 5개를 말하라!', hint:'애매한 건 진행자가 판정!',
     ans:[['Vi','바이'],['Sett','세트'],['LeeSin','리 신'],['Udyr','우디르'],['Blitzcrank','블리츠크랭크'],['Alistar','알리스타'],['Galio','갈리오'],['Malphite','말파이트']], note:'대표 정답 예시예요. 그 밖에도 진행자가 맞다고 하면 정답!' },
+  { type:'list', q:'<em>요들</em> 챔피언 5개를 말하라!', hint:'작고 귀여운 요들족! 정답은 15개', small:true,
+    ans:[['Teemo','티모'],['Tristana','트리스타나'],['Heimerdinger','하이머딩거'],['Corki','코르키'],['Lulu','룰루'],['Veigar','베이가'],['Kennen','케넨'],['Rumble','럼블'],['Fizz','피즈'],['Poppy','뽀삐'],['Ziggs','직스'],['Gnar','나르'],['Kled','클레드'],['Yuumi','유미'],['Vex','벡스']] },
+  { type:'list', q:'<em>공허</em> 챔피언 5개를 말하라!', hint:'공허에서 온 챔피언들. 정답은 9개',
+    ans:[['Belveth','벨베스'],['Chogath','초가스'],['Kassadin','카사딘'],['Kaisa','카이사'],['Khazix','카직스'],['KogMaw','코그모'],['RekSai','렉사이'],['Velkoz','벨코즈'],['Malzahar','말자하']] },
+  { type:'list', q:'이름에 <em>띄어쓰기</em>가 있는 챔피언 5개를 말하라!', hint:'예: 리 신. 정답은 11개',
+    ans:[['Nunu','누누와 윌럼프'],['Renata','레나타 글라스크'],['LeeSin','리 신'],['MasterYi','마스터 이'],['DrMundo','문도 박사'],['MissFortune','미스 포츈'],['XinZhao','신 짜오'],['AurelionSol','아우렐리온 솔'],['JarvanIV','자르반 4세'],['TahmKench','탐 켄치'],['TwistedFate','트위스티드 페이트']] },
+  { type:'list', q:'<em>"스"</em>로 끝나는 챔피언 5개를 말하라!', hint:'정답은 무려 21개!', small:true,
+    ans:[['Gragas','그라가스'],['Nasus','나서스'],['Nautilus','노틸러스'],['Darius','다리우스'],['Rammus','람머스'],['Lux','럭스'],['Varus','바루스'],['Vex','벡스'],['Belveth','벨베스'],['Sylas','사일러스'],['Aatrox','아트록스'],['Aphelios','아펠리오스'],['Elise','엘리스'],['Jax','잭스'],['Xerath','제라스'],['Jayce','제이스'],['Ziggs','직스'],['Jinx','징크스'],['Chogath','초가스'],['Karthus','카서스'],['Khazix','카직스']] },
   // 모자이크(그림자 대신): 점점 선명해져요
-  ...[['Ahri','아리'],['Teemo','티모'],['Jinx','징크스'],['Garen','가렌'],['Yasuo','야스오']]
+  ...[['Ahri','아리'],['Garen','가렌'],['Yasuo','야스오']]
      .map(([id,name],i)=>({type:'mosaic',id,name,n:i+1})),
   // 스킬 이름 듣고 맞히기
-  ...[['Ezreal','이즈리얼','R','정조준 일격'],['Blitzcrank','블리츠크랭크','Q','로켓 손'],['LeeSin','리 신','R','용의 분노'],['Malphite','말파이트','R','멈출 수 없는 힘'],
-      ['Ashe','애쉬','R','마법의 수정화살'],['Katarina','카타리나','R','죽음의 연꽃']]
+  ...[['Ezreal','이즈리얼','R','정조준 일격'],['Blitzcrank','블리츠크랭크','Q','로켓 손'],['LeeSin','리 신','R','용의 분노'],['Malphite','말파이트','R','멈출 수 없는 힘']]
      .map(([id,name,key,skill],i)=>({type:'skill',id,name,key,skill,n:i+1})),
 ];
 
