@@ -788,6 +788,7 @@ $('#btnTeams').onclick=openTeams;
 $('#btnSongs').onclick=openSongs;
 $('#btnFull').onclick=()=>{ try{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen() }catch(e){} };
 document.addEventListener('keydown',e=>{
+  if (MODE) return;
   if (document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){ e.preventDefault(); go(cur+1) }
   if (e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); go(cur-1) }
