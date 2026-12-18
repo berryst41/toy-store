@@ -599,20 +599,6 @@ function render(){
     $('#rev').onclick=()=>{ const o=$('#out'); o.hidden=false; o.textContent = empty?'(정답 미정 — 방장님께!)':x.a; $('#rev').hidden=true };
   }
 
-  else if (s.type==='award'){
-    const order = teams.map((t,i)=>({i,name:t.name,sc:partScore(s.part,i)})).sort((a,b)=>b.sc-a.sc);
-    const top = order[0]?.sc ?? 0;
-    const winners = order.filter(o=>o.sc===top && top>0);
-    v.innerHTML = `<div class="trophy">🏆 ${PARTS.find(p=>p.id===s.part).no} 시상식</div>
-      <h1 class="q">「${AWARDS[s.part]}」</h1>
-      <div class="row"><button class="btn gold" id="rev">수상 팀 발표!</button></div>
-      <div id="out" hidden style="display:flex;flex-direction:column;align-items:center;gap:18px">
-        <p class="winner">${winners.length?winners.map(w=>esc(w.name)).join(' · '):'아직 점수가 없어요'}</p>
-        <div class="rank">${order.map((o,k)=>`<div><span>${k+1}위 ${esc(o.name)}</span><b>${o.sc}</b></div>`).join('')}</div>
-      </div>`;
-    $('#rev').onclick=()=>{ $('#out').hidden=false; $('#rev').hidden=true; if(winners.length) confetti() };
-  }
-
   else if (s.type==='final'){
     const SP = PARTS.filter(p=>!p.noScore);
     const order = teams.map((t,i)=>({name:t.name,sc:total(i),parts:SP.map(p=>partScore(p.id,i))})).sort((a,b)=>b.sc-a.sc);
