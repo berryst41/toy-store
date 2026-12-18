@@ -1,0 +1,30 @@
+# 오락실 MT 퀴즈쇼 — 작업 메모 (다른 PC에서 이어서 고칠 때 먼저 읽기)
+
+교사 게임 동아리 "오락실" MT 레크리에이션용 퀴즈 발표 화면. 설명은 README.md, 여기는 고치는 사람(Claude)용 메모.
+
+- 여는 주소: https://berryst41.github.io/toy-store/%EC%98%A4%EB%9D%BD%EC%8B%A4-MT-%ED%80%B4%EC%A6%88/
+- 딸기농장 바로가기(berryst41.github.io)의 장난감 칸에도 🕹️로 올라가 있음.
+- 고치면 README.md 버전 기록 표, toy-store 루트 README의 "🕹️ 열기 vX.Y.Z" 글자, toy-store/CLAUDE.md 작업 기록 한 줄도 같이 고친다.
+
+## 파일
+- `index.html` 하나에 다 들어 있음. **문제를 바꾸려면 `<script>` 맨 위 배열만 고치면 됨.**
+  - `LOL` 롤 문제(list=이름 문제, mosaic, skill) · `SONGS` 노래(유튜브 id `v`, 시작 초 `s`, 게임 BGM은 `game:true`) · `LYRICS` 가사 · `BALANCE` 밸런스 게임 · `BODY_WORDS` 몸으로 말해요 제시어 · `CLUB` 오락실 퀴즈(`a:'???'`면 "정답 미정") · `PARTS` 순서
+- `img/` 챔피언 그림(라이엇 Data Dragon 16.24.1, `sq_영문id.png`, `load_영문id.jpg`, `sk_영문id_키.png`). 새 챔피언을 넣으면 그림도 받아야 함. 학교망은 ddragon이 가끔 차단 HTML을 주니 PNG인지 확인.
+
+## 순서 (v0.4.0)
+1부 롤 15 → 2부 노래 30(K-pop 듣기 15 + 가사 5, 게임 BGM 10) → 쉬어가기 교사 밸런스 게임(점수 없음) → 3부 몸으로 말해요(60초, 정답 누르면 +1) → 4부 오락실 퀴즈 → 마지막 시상식(전체 점수 합계, 꼴찌부터 발표). 부별 시상은 사용자가 빼 달라고 함.
+
+## 화면 종류 (주소 끝 #)
+- (없음) 큰 화면. 팀 설정·노래 준비·진행자 화면·팀장 폰 연결 버튼.
+- `#presenter` 진행자 창. BroadcastChannel로 같은 브라우저의 큰 화면을 조종, 지금 정답·다음 문제 보임.
+- `#answers` 폰 정답지(전체 정답 목록).
+- `#view` 팀장 폰 보기 전용. 큰 화면이 Supabase **bombanana** 프로젝트 Realtime broadcast 채널 `oraksil-mt-live`로 stage HTML 스냅숏을 보냄(저장 안 함, 표 없음, 무료). 폰은 처음에 팀 번호+팀 이름을 보내 큰 화면 팀 이름을 바꿀 수 있음.
+
+## 함정
+- 유튜브는 IFrame API. iframe 상자를 DOM에서 옮기면 다시 불러와져 끊김 → 위치만 CSS로 바꿈. 아티팩트(claude.ai)는 유튜브를 못 넣어서 GitHub Pages로 올림.
+- Black Han Sans는 굵기 400만 있음. h1 기본 굵게가 가짜 굵게로 글자를 겹치게 함 → `font-weight:400; font-synthesis:none`.
+- 점수·팀 이름·노래 시작 초는 그 브라우저 localStorage(`oraksil-` 앞글자)에만 저장.
+- 시험은 폴더에서 `python -m http.server 8765` 켜고 Playwright로. file://로 열면 유튜브가 안 됨.
+
+## 남은 일
+- 4부 오락실 퀴즈 정답(창립일, 현재 인원, 최초 부방장, 영어 닉네임 멤버, 최다 인원 게임) — 사용자가 알려 주면 `CLUB`의 `a`에 채우기.
