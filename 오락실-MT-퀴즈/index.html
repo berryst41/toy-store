@@ -323,7 +323,7 @@ const BALANCE = [
 const BODY_WORDS = ['슈퍼 마리오 점프','테트리스','팩맨','피카츄 백만볼트','잠만보','카트라이더 드리프트','크레이지 아케이드 물풍선','스타크래프트 질럿','마인크래프트 곡괭이질','앵그리버드','어몽어스 임포스터','동물의 숲 낚시','저스트 댄스','펌프 리듬게임','철권','스트리트 파이터 장풍','배틀그라운드 프라이팬','오목','젠가','티모 버섯 심기','야스오 바람 장막','블리츠크랭크 그랩','리 신 용의 분노','쿠키런 슬라이드','포트리스 탱크','두더지 잡기','인형 뽑기','펀치 기계','농구 게임기','가위바위보','닌텐도 스위치','VR 게임','칠판에 판서하기','받아쓰기 채점','급식 지도','교실 청소 검사','체육 시간 피구','학부모 상담','교장 선생님 훈화','교사 연수 졸기'];
 
 // 시상 이름
-const AWARDS = { lol:'롤잘알 상', song:'노맞 상', club:'오락실 잘알 상' };
+// 시상은 맨 마지막에 한 번, 전체 점수 합계로 해요
 const PARTS = [
   {id:'lol',     no:'1부',     title:'롤 퀴즈',          desc:'챔피언 이름 · 모자이크 · 스킬 이름'},
   {id:'song',    no:'2부',     title:'노래 맞히기',      desc:'K-pop 20문제(듣기 15 · 가사 5) + 게임 BGM 10문제'},
@@ -356,7 +356,6 @@ for (const p of PARTS){
   if (p.id==='balance') BALANCE.forEach((x,i)=>slides.push({type:'balance', part:'balance', i}));
   if (p.id==='body') slides.push({type:'body', part:'body'});
   if (p.id==='club') CLUB.forEach((x,i)=>slides.push({type:'club', part:'club', i}));
-  if (AWARDS[p.id]) slides.push({type:'award', part:p.id});
 }
 slides.push({type:'final'});
 
@@ -459,7 +458,7 @@ function render(){
         <p class="big" style="font-size:clamp(32px,5vw,64px);text-shadow:none">MT 퀴즈쇼</p>
         <div class="blink">PRESS START</div>
       </div>
-      <div class="menu">${PARTS.map(p=>`<button data-p="${p.id}"><small>${p.no} · 시상: ${AWARDS[p.id]}</small><b>${p.title}</b><small>${p.desc}</small></button>`).join('')}</div>
+      <div class="menu">${PARTS.map(p=>`<button data-p="${p.id}"><small>${p.no}${p.noScore?' · 점수 없음':''}</small><b>${p.title}</b><small>${p.desc}</small></button>`).join('')}</div>
       <p class="note">→ 키나 스페이스로 다음, ← 키로 이전. 시작 전에 <b>팀 설정</b>에서 팀 이름을 정하세요.</p>`;
     v.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>go(slides.findIndex(x=>x.type==='part'&&x.part===b.dataset.p)));
   }
@@ -469,7 +468,7 @@ function render(){
     v.innerHTML = `<div class="eyebrow">STAGE ${PARTS.indexOf(p)+1}</div>
       <h1 class="big">${p.no}<br>${p.title}</h1>
       <p class="sub">${p.desc}</p>
-      <div class="trophy">🏆 이 판의 1등 팀은 「${AWARDS[p.id]}」</div>`;
+      <div class="trophy">${p.noScore?'점수 없이 쉬어 가요':'🏆 점수는 맨 마지막 시상식에서 합쳐요'}</div>`;
   }
 
   else if (s.type==='subpart'){
@@ -615,13 +614,25 @@ function render(){
   }
 
   else if (s.type==='final'){
-    const order = teams.map((t,i)=>({name:t.name,sc:total(i),parts:PARTS.filter(p=>!p.noScore).map(p=>partScore(p.id,i))})).sort((a,b)=>b.sc-a.sc);
-    v.innerHTML = `<div class="trophy">GAME OVER · 최종 순위</div>
-      <h1 class="big" style="font-size:clamp(40px,7vw,96px)">${order[0]&&order[0].sc>0?esc(order[0].name)+' 우승!':'최종 결과'}</h1>
-      <div class="rank">${order.map((o,k)=>`<div><span>${k+1}위 ${esc(o.name)} <small style="color:var(--dim);font-weight:400">(${o.parts.join(' / ')})</small></span><b>${o.sc}</b></div>`).join('')}</div>
-      <p class="note">괄호 안은 1부 / 2부 / 3부 / 4부 점수예요. 수고하셨습니다!</p>`;
-    if (order[0] && order[0].sc>0) confetti();
+    const SP = PARTS.filter(p=>!p.noScore);
+    const order = teams.map((t,i)=>({name:t.name,sc:total(i),parts:SP.map(p=>partScore(p.id,i))})).sort((a,b)=>b.sc-a.sc);
+    const rankOf = k => order.findIndex(o=>o.sc===order[k].sc)+1; // 같은 점수는 같은 등수
+    let shown = 0; // 아래 등수부터 하나씩
+    v.innerHTML = `<div class="trophy">🏆 GAME OVER · 시상식</div>
+      <h1 class="q">전체 점수로 시상합니다!</h1>
+      <p class="sub">꼴찌부터 한 팀씩 발표해요. 1등 팀이 오늘의 우승!</p>
+      <div class="rank" id="fr"></div>
+      <div class="row"><button class="btn gold" id="rev">다음 순위 발표</button></div>
+      <p class="note">점수 = ${SP.map(p=>p.no+' '+p.title).join(' + ')}</p>`;
+    const draw=()=>{
+      const list = order.map((o,k)=>({o,k})).slice(order.length-shown);
+      $('#fr').innerHTML = list.map(({o,k})=>{ const r=rankOf(k); return `<div style="${r===1?'border-color:var(--gold);border-width:3px;font-size:1.25em':''}"><span>${r===1?'👑 ':''}${r}위 ${esc(o.name)} <small style="color:var(--dim);font-weight:400">(${o.parts.join(' / ')})</small></span><b>${o.sc}</b></div>` }).join('');
+      if (shown>=order.length){ $('#rev').hidden=true; const w=order.filter((o,k)=>rankOf(k)===1).map(o=>esc(o.name)).join(' · ');
+        $('#fr').insertAdjacentHTML('beforebegin',`<p class="winner">${w} 우승!</p>`); confetti() }
+    };
+    $('#rev').onclick=()=>{ shown++; draw() };
   }
+
 }
 
 /* ==========================================================
@@ -775,7 +786,6 @@ function qText(s){
   if (s.type==='body') return '몸으로 말해요 (제시어는 큰 화면에 나와요)';
   if (s.type==='lyric') return `가사: ${LYRICS[s.i].l}`;
   if (s.type==='club') return strip(CLUB[s.i].q);
-  if (s.type==='award') return `${AWARDS[s.part]} 시상식`;
   if (s.type==='part') return PARTS.find(p=>p.id===s.part).title+' 시작';
   if (s.type==='subpart') return s.t;
   return s.type==='final' ? '최종 순위' : '처음 화면';
