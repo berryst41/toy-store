@@ -8,26 +8,31 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&family=Press+Start+2P&display=swap">
 <style>
-/* 레이아웃: 오락실 게임기 화면 한 장 = 슬라이드 한 장, 아래쪽엔 늘 팀 점수판(코인 투입구 줄) */
+/* 레이아웃: 오락실 마크처럼 — 어두운 타일 바닥 위 보라 테두리 스티커 한 장 = 슬라이드, 위아래는 노란 CAUTION 테이프 */
 :root{
-  --bg:#0b0a1a;          /* 꺼진 브라운관 */
-  --panel:#16142e;       /* 게임기 몸통 */
-  --line:#2c2856;
-  --fg:#f2efff;
-  --dim:#a39fd0;
-  --pink:#ff3ea5;        /* 1P 버튼 */
-  --cyan:#29e6ff;        /* 2P 버튼 */
-  --gold:#ffd23f;        /* 코인 */
-  --green:#5dff8a;
+  --bg:#1a1c24;          /* 어두운 타일 바닥 */
+  --panel:#252833;
+  --line:#3a3d4c;
+  --fg:#ffffff;
+  --dim:#b4b7c9;
+  --pink:#7b55c9;        /* 마크의 보라 테두리 */
+  --cyan:#3fe0cf;        /* 다이아 검 민트 */
+  --gold:#ffd21f;        /* CAUTION 테이프 노랑 */
+  --green:#7fd65a;       /* 뱀 초록 */
+  --red:#ee3b3b;         /* 비행기 빨강 */
   --display:"Black Han Sans","Noto Sans KR",sans-serif;
   --body:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --pixel:"Press Start 2P","Courier New",monospace;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;
-  background-image:radial-gradient(ellipse at 50% 0%,#231f52 0%,transparent 60%),repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 2px,transparent 2px 4px)}
+  background-image:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.06) 0%,transparent 65%),linear-gradient(rgba(0,0,0,.35) 2px,transparent 2px),linear-gradient(90deg,rgba(0,0,0,.35) 2px,transparent 2px);
+  background-size:auto,96px 96px,96px 96px}
+.tape{height:14px;background:repeating-linear-gradient(-45deg,var(--gold) 0 18px,#14151b 18px 36px)}
+.sticker{background:var(--bg);border:6px solid #fff;outline:6px solid var(--pink);border-radius:28px}
 button{font-family:inherit;cursor:pointer;color:inherit}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #app{height:100%;display:grid;grid-template-rows:auto 1fr auto}
@@ -197,7 +202,7 @@ const LOL = [
   { type:'list', q:'<em>"라"</em>로 끝나는 챔피언 5개를 말하라!', hint:'정답은 모두 8개. 5개만 대면 성공!',
     ans:[['Nilah','닐라'],['Lissandra','리산드라'],['Samira','사미라'],['Syndra','신드라'],['Aurora','오로라'],['Yunara','유나라'],['Zyra','자이라'],['Fiora','피오라']] },
   { type:'list', q:'이름이 <em>네 글자</em>인 챔피언 5개를 말하라!', hint:'띄어쓰기 없는 네 글자. 정답은 26개!', small:true,
-    ans:[['Gangplank','갱플랭크'],['Gragas','그라가스'],['Nautilus','노틸러스'],['Darius','다리우스'],['Diana','다이애나'],['Draven','드레이븐'],['Lissandra','리산드라'],['Maokai','마오카이'],['Malphite','말파이트'],['Volibear','볼리베어'],['Briar','브라이어'],['Sylas','사일러스'],['Sejuani','세주아니'],['Aatrox','아트록스'],['Alistar','알리스타'],['Anivia','애니비아'],['Orianna','오리아나'],['Irelia','이렐리아'],['Ezreal','이즈리얼'],['Illaoi','일라오이'],['Katarina','카타리나'],['Kalista','칼리스타'],['Caitlyn','케이틀린'],['Kindred','킨드레드'],['Fiddlesticks','피들스틱']] , note:'(모르가나도 네 글자! 그림은 생략)' },
+    ans:[['Gangplank','갱플랭크'],['Gragas','그라가스'],['Nautilus','노틸러스'],['Darius','다리우스'],['Diana','다이애나'],['Draven','드레이븐'],['Lissandra','리산드라'],['Maokai','마오카이'],['Malphite','말파이트'],['Volibear','볼리베어'],['Briar','브라이어'],['Sylas','사일러스'],['Sejuani','세주아니'],['Aatrox','아트록스'],['Alistar','알리스타'],['Anivia','애니비아'],['Orianna','오리아나'],['Irelia','이렐리아'],['Ezreal','이즈리얼'],['Illaoi','일라오이'],['Katarina','카타리나'],['Kalista','칼리스타'],['Caitlyn','케이틀린'],['Kindred','킨드레드'],['Morgana','모르가나'],['Fiddlesticks','피들스틱']] },
   { type:'list', q:'평타 모션이 <em>주먹</em>인 챔피언 5개를 말하라!', hint:'애매한 건 진행자가 판정!',
     ans:[['Vi','바이'],['Sett','세트'],['LeeSin','리 신'],['Udyr','우디르'],['Blitzcrank','블리츠크랭크'],['Alistar','알리스타'],['Galio','갈리오'],['Malphite','말파이트']], note:'대표 정답 예시예요. 그 밖에도 진행자가 맞다고 하면 정답!' },
   // 모자이크(그림자 대신): 점점 선명해져요
