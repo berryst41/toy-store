@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>오락실 MT 퀴즈쇼</title>
+<link rel="icon" href="img/sq_Teemo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&family=Press+Start+2P&display=swap">
@@ -35,27 +36,27 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overf
 .sticker{background:var(--bg);border:6px solid #fff;outline:6px solid var(--pink);border-radius:28px}
 button{font-family:inherit;cursor:pointer;color:inherit}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-#app{height:100%;display:grid;grid-template-rows:auto 1fr auto}
+#app{height:100%;display:grid;grid-template-rows:auto auto 1fr auto auto}
 
 /* 위쪽 줄 */
-#top{display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left,0px)) 10px max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
+#top{display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left,0px)) 10px max(16px,env(safe-area-inset-right,0px));}
 #top .logo{font-family:var(--pixel);font-size:12px;color:var(--gold);letter-spacing:.08em;white-space:nowrap}
 #top .where{color:var(--dim);font-size:14px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tbtn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:14px}
 .tbtn:hover{border-color:var(--cyan)}
 
 /* 슬라이드 */
-#stage{position:relative;overflow:auto;display:flex;align-items:center;justify-content:center;padding:24px max(16px,env(safe-area-inset-left,0px)) 24px max(16px,env(safe-area-inset-right,0px))}
-.slide{width:min(1200px,100%);display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;animation:pop .35s ease-out}
+#stage{position:relative;overflow:auto;display:flex;padding:24px max(16px,env(safe-area-inset-left,0px)) 24px max(16px,env(safe-area-inset-right,0px))}
+.slide{margin:auto;width:min(1200px,100%);display:flex;flex-direction:column;align-items:center;gap:clamp(12px,2.4vh,22px);text-align:center;animation:pop .35s ease-out}
 @keyframes pop{from{transform:scale(.97);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.slide{animation:none}}
 .eyebrow{font-family:var(--pixel);font-size:clamp(10px,1.2vw,14px);color:var(--cyan);letter-spacing:.12em}
 .q{font-family:var(--display);font-size:clamp(30px,5.2vw,72px);line-height:1.2;text-wrap:balance;margin:0}
-.q em{font-style:normal;color:var(--pink)}
+.q em{font-style:normal;color:var(--gold)}
 .sub{color:var(--dim);font-size:clamp(15px,1.6vw,22px);margin:0;text-wrap:balance}
-.big{font-family:var(--display);font-size:clamp(48px,10vw,140px);line-height:1.05;margin:0;text-shadow:0 0 24px rgba(255,62,165,.55)}
-.btn{font-family:var(--display);font-size:clamp(18px,2vw,26px);padding:12px 26px;border-radius:14px;border:0;background:var(--pink);color:#1a0010;box-shadow:0 6px 0 #a1145f}
-.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #a1145f}
+.big{font-family:var(--display);font-size:clamp(48px,10vw,140px);line-height:1.05;margin:0;text-shadow:4px 4px 0 var(--pink)}
+.btn{font-family:var(--display);font-size:clamp(18px,2vw,26px);padding:12px 26px;border-radius:14px;border:3px solid #fff;background:var(--pink);color:#fff;box-shadow:0 6px 0 #3f2a75}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #3f2a75}
 .btn.cyan{background:var(--cyan);color:#001a20;box-shadow:0 6px 0 #0b8ea0}
 .btn.gold{background:var(--gold);color:#221a00;box-shadow:0 6px 0 #a88200}
 .btn.ghost{background:var(--panel);color:var(--fg);box-shadow:0 6px 0 #000;border:1px solid var(--line)}
@@ -72,7 +73,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .textans{font-family:var(--display);font-size:clamp(36px,6vw,84px);color:var(--gold);margin:0}
 
 /* 표지 */
-.cabinet{border:3px solid var(--pink);border-radius:26px;padding:clamp(24px,5vw,60px);box-shadow:0 0 40px rgba(255,62,165,.35),inset 0 0 40px rgba(41,230,255,.12);background:rgba(22,20,46,.7)}
+.cabinet{background:var(--bg);border:8px solid #fff;outline:8px solid var(--pink);border-radius:36px;padding:clamp(20px,3.5vh,44px) clamp(24px,5vw,60px);gap:12px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.cover-ttl{font-family:var(--display);font-size:clamp(56px,min(11vw,18vh),170px);line-height:1;margin:0;display:flex;gap:.06em;justify-content:center}
+.cover-ttl span:nth-child(1){color:var(--gold)}.cover-ttl span:nth-child(2){color:var(--green)}.cover-ttl span:nth-child(3){color:var(--red)}
+.cover-ttl span{text-shadow:4px 4px 0 #000,0 0 0 #fff;-webkit-text-stroke:2px #000}
 .blink{font-family:var(--pixel);color:var(--gold);font-size:clamp(11px,1.4vw,16px);animation:blink 1.1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.blink{animation:none}}
@@ -83,10 +87,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .menu small{color:var(--dim);font-size:14px}
 
 /* 모자이크 */
-.mosaic{height:min(54vh,520px);max-width:100%;aspect-ratio:308/560;border-radius:16px;border:3px solid var(--cyan);background:#000;image-rendering:pixelated}
+.mosaic{height:min(44vh,480px);max-width:100%;aspect-ratio:308/560;border-radius:16px;border:3px solid var(--cyan);background:#000;image-rendering:pixelated}
 
 /* 스킬 */
-.skillname{font-family:var(--display);font-size:clamp(44px,8vw,110px);color:var(--cyan);margin:0;text-shadow:0 0 26px rgba(41,230,255,.5)}
+.skillname{font-family:var(--display);font-size:clamp(44px,8vw,110px);color:var(--cyan);margin:0;text-shadow:4px 4px 0 #000}
 .skillreveal{display:flex;gap:20px;align-items:center;justify-content:center;flex-wrap:wrap}
 .skillreveal img{width:clamp(80px,9vw,120px);border-radius:14px;border:3px solid var(--gold)}
 
@@ -105,21 +109,23 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .songans .a{font-size:clamp(18px,2.2vw,30px);font-weight:700;margin:4px 0 0}
 .year{font-family:var(--pixel);font-size:14px;color:var(--cyan);border:2px solid var(--cyan);border-radius:8px;padding:6px 10px;display:inline-block;margin-top:10px}
 .points{color:var(--dim);font-size:14px}
+.lyric{font-family:var(--display);font-size:clamp(30px,4.6vw,64px);line-height:1.35;background:#fff;color:#14151b;border:6px solid var(--pink);border-radius:24px;padding:24px 34px;max-width:1000px;text-wrap:balance;box-shadow:8px 8px 0 #000}
 #ytwrap{position:fixed;left:-10000px;top:0;width:480px;height:270px}
-#ytwrap.show{position:static;left:auto;width:min(560px,90vw);height:auto;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:3px solid var(--gold)}
+#ytwrap.show{left:auto;top:auto;right:max(20px,env(safe-area-inset-right,0px));bottom:96px;width:min(440px,38vw);height:auto;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:4px solid #fff;outline:4px solid var(--pink);z-index:4}
+@media (max-width:700px){#ytwrap.show{width:calc(100vw - 32px);right:16px}}
 #ytwrap.show iframe{width:100%;height:100%}
 .warn{color:var(--gold);font-size:15px;max-width:640px}
 
 /* 시상 */
 .trophy{font-family:var(--pixel);font-size:clamp(14px,1.8vw,20px);color:var(--gold)}
-.winner{font-family:var(--display);font-size:clamp(56px,11vw,160px);color:var(--gold);margin:0;text-shadow:0 0 30px rgba(255,210,63,.6)}
+.winner{font-family:var(--display);font-size:clamp(48px,min(10vw,15vh),150px);color:var(--gold);margin:0;text-shadow:5px 5px 0 var(--pink)}
 .rank{display:flex;flex-direction:column;gap:8px;width:min(520px,100%)}
 .rank div{display:flex;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:clamp(16px,1.8vw,22px);font-weight:700}
 .rank div b{font-family:var(--pixel);font-size:.8em;color:var(--cyan);font-variant-numeric:tabular-nums}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:5}
 
 /* 팀 점수판 */
-#teams{border-top:1px solid var(--line);background:var(--panel);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));display:flex;gap:10px;align-items:center;overflow-x:auto}
+#teams{background:var(--panel);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));display:flex;gap:10px;align-items:center;overflow-x:auto}
 .team{display:flex;align-items:center;gap:8px;background:var(--bg);border:2px solid var(--c,var(--cyan));border-radius:12px;padding:6px 8px;flex:0 0 auto}
 .team .nm{font-weight:900;font-size:16px;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .team .sc{font-family:var(--pixel);font-size:16px;color:var(--c,var(--cyan));min-width:2.4em;text-align:right;font-variant-numeric:tabular-nums}
@@ -151,6 +157,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 </head>
 <body>
 <div id="app">
+  <div class="tape"></div>
   <header id="top">
     <div class="logo">ORAKSIL MT</div>
     <div class="where" id="where"></div>
@@ -160,6 +167,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
     <button class="tbtn" id="btnFull">전체 화면</button>
   </header>
   <main id="stage"></main>
+  <div class="tape"></div>
   <footer id="teams"></footer>
 </div>
 <div id="ytwrap"><div id="yt"></div></div>
@@ -206,11 +214,11 @@ const LOL = [
   { type:'list', q:'평타 모션이 <em>주먹</em>인 챔피언 5개를 말하라!', hint:'애매한 건 진행자가 판정!',
     ans:[['Vi','바이'],['Sett','세트'],['LeeSin','리 신'],['Udyr','우디르'],['Blitzcrank','블리츠크랭크'],['Alistar','알리스타'],['Galio','갈리오'],['Malphite','말파이트']], note:'대표 정답 예시예요. 그 밖에도 진행자가 맞다고 하면 정답!' },
   // 모자이크(그림자 대신): 점점 선명해져요
-  ...[['Ahri','아리'],['Teemo','티모'],['Jinx','징크스'],['Garen','가렌'],['Thresh','쓰레쉬'],['Yasuo','야스오'],['Lux','럭스'],['MasterYi','마스터 이']]
+  ...[['Ahri','아리'],['Teemo','티모'],['Jinx','징크스'],['Garen','가렌'],['Yasuo','야스오']]
      .map(([id,name],i)=>({type:'mosaic',id,name,n:i+1})),
   // 스킬 이름 듣고 맞히기
   ...[['Ezreal','이즈리얼','R','정조준 일격'],['Blitzcrank','블리츠크랭크','Q','로켓 손'],['LeeSin','리 신','R','용의 분노'],['Malphite','말파이트','R','멈출 수 없는 힘'],
-      ['Ashe','애쉬','R','마법의 수정화살'],['Katarina','카타리나','R','죽음의 연꽃'],['Tryndamere','트린다미어','R','불사의 분노'],['MissFortune','미스 포츈','R','쌍권총 난사']]
+      ['Ashe','애쉬','R','마법의 수정화살'],['Katarina','카타리나','R','죽음의 연꽃']]
      .map(([id,name,key,skill],i)=>({type:'skill',id,name,key,skill,n:i+1})),
 ];
 
@@ -249,6 +257,20 @@ const SONGS = [
 ];
 const SECS = [0.5, 1, 3, 5, 10];
 
+// 가사 보고 맞히기 (듣기 문제 3개마다 하나씩 섞여 나와요)
+const LYRICS = [
+  {l:'너 없는 지금도 눈부신 하늘과', a:'버즈', t:'가시', y:2005},
+  {l:'이 밤 그날의 반딧불을\n당신의 창 가까이 보낼게요', a:'아이유', t:'밤편지', y:2017},
+  {l:'이런 내 맘 모르고\n너무해 너무해', a:'트와이스', t:'TT', y:2016},
+  {l:'왜 이렇게 사는 게\n힘들기만 한지', a:'god', t:'촛불하나', y:1999},
+  {l:'왜들 그리 다운돼 있어?\n뭐가 문제야 say something', a:'지코', t:'아무노래', y:2020},
+  {l:'전해 주고 싶어\n슬픈 시간이 다 흩어진 후에야 들리지만', a:'소녀시대', t:'다시 만난 세계', y:2007},
+  {l:'보고 싶다\n이렇게 말하니까 더 보고 싶다', a:'방탄소년단', t:'봄날', y:2017},
+  {l:'이러다 미쳐 내가\n여리여리 착하던 그런 내가', a:'브라운아이드걸스', t:'Abracadabra', y:2009},
+  {l:'생각이 많은 건 말이야\n당연히 해야 할 일이야', a:'윤하', t:'사건의 지평선', y:2022},
+  {l:'마지막처럼 마지막처럼\n마지막 밤인 것처럼', a:'블랙핑크', t:'마지막처럼', y:2017},
+];
+
 // 3부. 오락실 퀴즈 — 정답(a)은 나중에 채워요. '???'면 "정답 미정"으로 보여요
 const CLUB = [
   {q:'<em>영어 닉네임</em>을 쓰는 멤버 3명을 대라!', a:'???'},
@@ -262,10 +284,10 @@ const CLUB = [
 const AWARDS = { lol:'롤잘알 상', song:'노맞 상', club:'오락실 잘알 상' };
 const PARTS = [
   {id:'lol',  no:'1부', title:'롤 퀴즈',      desc:'챔피언 이름 · 모자이크 · 스킬 이름'},
-  {id:'song', no:'2부', title:'노래 맞히기',  desc:'1990년대~2026년 K-pop 30곡, 0.5초부터'},
+  {id:'song', no:'2부', title:'노래 맞히기',  desc:'1990년대~2026년 K-pop · 듣고 맞히기 30곡 + 가사 보고 맞히기 10곡'},
   {id:'club', no:'3부', title:'오락실 퀴즈',  desc:'우리 동아리, 얼마나 아세요?'},
 ];
-const COLORS = ['#ff3ea5','#29e6ff','#ffd23f','#5dff8a','#b388ff','#ff9a3e','#ff6b6b','#7dd3fc'];
+const COLORS = ['#ffd21f','#3fe0cf','#ee3b3b','#7fd65a','#a98bff','#ff9a3e','#ff6fb5','#7dd3fc'];
 
 /* ==========================================================
    슬라이드 목록 만들기
@@ -281,7 +303,7 @@ for (const p of PARTS){
       slides.push({...x, part:'lol'});
     });
   }
-  if (p.id==='song') SONGS.forEach((x,i)=>slides.push({type:'song', part:'song', i}));
+  if (p.id==='song') SONGS.forEach((x,i)=>{ slides.push({type:'song', part:'song', i}); if ((i+1)%3===0 && LYRICS[(i+1)/3-1]) slides.push({type:'lyric', part:'song', i:(i+1)/3-1}); });
   if (p.id==='club') CLUB.forEach((x,i)=>slides.push({type:'club', part:'club', i}));
   slides.push({type:'award', part:p.id});
 }
@@ -361,7 +383,7 @@ function go(n){
 function whereText(s){
   const p = PARTS.find(p=>p.id===s.part);
   if (!p) return s.type==='final' ? '최종 결과' : '오락실 MT 퀴즈쇼';
-  const same = slides.filter(x=>x.part===s.part && ['list','mosaic','skill','song','club'].includes(x.type));
+  const same = slides.filter(x=>x.part===s.part && ['list','mosaic','skill','song','lyric','club'].includes(x.type));
   const k = same.indexOf(s);
   return `${p.no} ${p.title}` + (k>=0 ? ` · ${k+1} / ${same.length}` : '');
 }
@@ -382,7 +404,8 @@ function render(){
   if (s.type==='cover'){
     v.innerHTML = `<div class="cabinet slide" style="animation:none">
         <div class="eyebrow">TEACHERS' GAME CLUB</div>
-        <h1 class="big">오락실 MT<br>퀴즈쇼</h1>
+        <h1 class="cover-ttl"><span>오</span><span>락</span><span>실</span></h1>
+        <p class="big" style="font-size:clamp(32px,5vw,64px);text-shadow:none">MT 퀴즈쇼</p>
         <div class="blink">PRESS START</div>
       </div>
       <div class="menu">${PARTS.map(p=>`<button data-p="${p.id}"><small>${p.no} · 시상: ${AWARDS[p.id]}</small><b>${p.title}</b><small>${p.desc}</small></button>`).join('')}</div>
@@ -416,7 +439,7 @@ function render(){
   else if (s.type==='mosaic'){
     const LEVELS=[40,26,16,9,5,1];
     let lv=0;
-    v.innerHTML = `<div class="eyebrow">MOSAIC ${s.n} / 8</div><h1 class="q" style="font-size:clamp(26px,3.6vw,48px)">이 챔피언은 누구?</h1>
+    v.innerHTML = `<div class="eyebrow">MOSAIC ${s.n} / ${LOL.filter(x=>x.type==='mosaic').length}</div><h1 class="q" style="font-size:clamp(26px,3.6vw,48px)">이 챔피언은 누구?</h1>
       <canvas class="mosaic" id="cv" width="308" height="560" aria-label="모자이크된 챔피언 그림"></canvas>
       <div class="row"><button class="btn cyan" id="clear">더 선명하게 (1/5)</button><button class="btn" id="rev">정답 보기</button></div>
       <p class="textans" id="out" hidden></p>`;
@@ -437,7 +460,7 @@ function render(){
   }
 
   else if (s.type==='skill'){
-    v.innerHTML = `<div class="eyebrow">SKILL ${s.n} / 8</div><p class="sub">이 스킬을 가진 챔피언은?</p>
+    v.innerHTML = `<div class="eyebrow">SKILL ${s.n} / ${LOL.filter(x=>x.type==='skill').length}</div><p class="sub">이 스킬을 가진 챔피언은?</p>
       <h1 class="skillname">「${esc(s.skill)}」</h1>
       <div class="row"><button class="btn" id="rev">정답 보기</button></div>
       <div id="out" class="skillreveal" hidden></div>`;
@@ -451,7 +474,7 @@ function render(){
   else if (s.type==='song'){
     const x = song(s.i);
     v.innerHTML = `<div class="eyebrow">SONG ${s.i+1} / ${SONGS.length}</div>
-      <h1 class="q" style="font-size:clamp(28px,4vw,54px)">이 노래의 제목은?</h1>
+      <h1 class="q" style="font-size:clamp(28px,4vw,54px)">듣고 맞히기 · 가수와 제목은?</h1>
       <div class="eq" id="eq">${'<i></i>'.repeat(7)}</div>
       <div class="secs">${SECS.map(t=>`<button class="sec" data-t="${t}">${t}초</button>`).join('')}</div>
       <p class="points">점수 예시: 0.5초 5점 · 1초 4점 · 3초 3점 · 5초 2점 · 10초 1점</p>
@@ -466,12 +489,22 @@ function render(){
     });
     $('#rev').onclick=()=>{
       const o=$('#out'); o.hidden=false;
-      o.innerHTML = `<p class="t">${esc(x.t)}</p><p class="a">${esc(x.a)}</p><span class="year">${x.y}</span>`;
+      o.innerHTML = `<p class="t">${esc(x.a)} - ${esc(x.t)}</p><span class="year">${x.y}</span>`;
       $('#rev').hidden=true;
-      v.appendChild($('#ytwrap')); $('#ytwrap').classList.add('show');
+      $('#ytwrap').classList.add('show');
       playFull(x);
     };
     cleanup = stopAll;
+  }
+
+  else if (s.type==='lyric'){
+    const x = LYRICS[s.i];
+    v.innerHTML = `<div class="eyebrow">LYRICS ${s.i+1} / ${LYRICS.length}</div>
+      <h1 class="q" style="font-size:clamp(24px,3.2vw,42px)">가사 보고 맞히기 · 가수와 제목은?</h1>
+      <div class="lyric">${esc(x.l).replace(/\n/g,'<br>')}</div>
+      <div class="row"><button class="btn" id="rev">정답 보기</button></div>
+      <div id="out" class="songans" hidden></div>`;
+    $('#rev').onclick=()=>{ const o=$('#out'); o.hidden=false; o.innerHTML=`<p class="t">${esc(x.a)} - ${esc(x.t)}</p><span class="year">${x.y}</span>`; $('#rev').hidden=true };
   }
 
   else if (s.type==='club'){
@@ -553,7 +586,7 @@ function playFull(x){
   if (curVid!==x.v){ player.loadVideoById({videoId:x.v,startSeconds:x.s}); curVid=x.v } else { player.seekTo(x.s,true); player.playVideo() }
 }
 function hideVideo(){
-  const w=$('#ytwrap'); w.classList.remove('show'); document.body.appendChild(w);
+  $('#ytwrap').classList.remove('show');
   try{ player && ytReady && player.pauseVideo() }catch(e){}
 }
 
