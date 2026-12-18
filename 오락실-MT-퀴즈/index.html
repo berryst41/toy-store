@@ -154,6 +154,23 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 @media (max-width:640px){.songrow{grid-template-columns:2em 1fr 5em;}.songrow .vid,.songrow .mini{grid-column:2/-1}}
 .dlg .acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .danger{color:#ff8a8a}
+/* 진행자 화면 · 정답지 */
+.host{width:min(900px,100%);margin:auto;display:flex;flex-direction:column;gap:16px;text-align:left}
+.host .box{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:18px 20px}
+.host .lbl{font-weight:700;font-size:13px;color:var(--cyan);letter-spacing:.1em;margin-bottom:8px}
+.host .hq{font-size:clamp(18px,2.4vw,26px);font-weight:700;white-space:pre-line}
+.host .ha{font-family:var(--display);font-weight:400;font-size:clamp(28px,4.4vw,52px);color:var(--gold);line-height:1.25}
+.host .ha.small{font-family:var(--body);font-weight:700;font-size:clamp(16px,2vw,22px);line-height:1.6}
+.host .nx{color:var(--dim);font-size:16px;white-space:pre-line}
+.sheet{width:min(860px,100%);margin:0 auto;display:flex;flex-direction:column;gap:10px;text-align:left}
+.sheet h2{font-family:var(--display);font-weight:400;font-size:26px;margin:18px 0 4px;color:var(--gold)}
+.sheet .it{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:3.2em 1fr;gap:4px 10px}
+.sheet .no{font-family:var(--pixel);font-size:12px;color:var(--cyan);padding-top:3px}
+.sheet .qq{white-space:pre-line}
+.sheet .aa{grid-column:2;color:var(--gold);font-weight:900}
+body.mode-sheet{overflow:auto}
+body.mode-sheet #app{height:auto;display:block}
+body.mode-sheet #stage{display:block;overflow:visible}
 </style>
 </head>
 <body>
@@ -164,6 +181,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
     <div class="where" id="where"></div>
     <button class="tbtn" id="btnHome">처음 화면</button>
     <button class="tbtn" id="btnTeams">팀 설정</button>
+    <button class="tbtn" id="btnHost">진행자 화면</button>
     <button class="tbtn" id="btnSongs">노래 준비</button>
     <button class="tbtn" id="btnFull">전체 화면</button>
   </header>
@@ -203,6 +221,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
    퀴즈 내용 — 여기만 고치면 문제가 바뀌어요
    ========================================================== */
 const IMG = 'img/';
+const MODE = (location.hash||'').slice(1); // ''=큰 화면, 'presenter'=진행자 화면, 'answers'=정답지
 
 // 1부. 롤 퀴즈
 const LOL = [
@@ -385,7 +404,7 @@ let cleanup = null;
 
 function go(n){
   if (n<0 || n>=slides.length) return;
-  cur = n; store.set('cur', cur); render();
+  cur = n; store.set('cur', cur); render(); chan && chan.postMessage({cur});
 }
 
 function whereText(s){
@@ -559,7 +578,7 @@ window.onYouTubeIframeAPIReady = function(){
       onError:e=>{ const m=$('#ytmsg'); if(m){ m.hidden=false; m.textContent = (e.data==101||e.data==150)?'이 영상은 다른 사이트에서 틀 수 없게 막혀 있어요. 위쪽 "노래 준비"에서 다른 유튜브 주소로 바꿔 주세요.':'영상을 불러오지 못했어요. 인터넷 연결을 확인하거나 "노래 준비"에서 주소를 바꿔 주세요.' } }
     }});
 };
-(function(){ const t=document.createElement('script'); t.src='https://www.youtube.com/iframe_api';
+if (!MODE) (function(){ const t=document.createElement('script'); t.src='https://www.youtube.com/iframe_api';
   t.onerror=()=>{ const m=$('#ytmsg'); if(m){m.hidden=false;m.textContent='유튜브를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'} };
   document.head.appendChild(t) })();
 
@@ -686,7 +705,90 @@ document.addEventListener('keydown',e=>{
   if (e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); go(cur-1) }
   if (e.key==='Enter'){ const r=$('#rev'); if(r&&!r.hidden){ e.preventDefault(); r.click() } }
 });
-render();
+/* ==========================================================
+   진행자 화면 · 정답지 (출제자만 보는 정답)
+   ========================================================== */
+const strip = h => String(h).replace(/<[^>]+>/g,'');
+function qText(s){
+  if (s.type==='list') return strip(s.q);
+  if (s.type==='mosaic') return `모자이크 ${s.n}번 — 이 챔피언은 누구?`;
+  if (s.type==='skill') return `스킬 이름: 「${s.skill}」`;
+  if (s.type==='song') return `듣고 맞히기 ${s.i+1}번`;
+  if (s.type==='lyric') return `가사: ${LYRICS[s.i].l}`;
+  if (s.type==='club') return strip(CLUB[s.i].q);
+  if (s.type==='award') return `${AWARDS[s.part]} 시상식`;
+  if (s.type==='part') return PARTS.find(p=>p.id===s.part).title+' 시작';
+  if (s.type==='subpart') return s.t;
+  return s.type==='final' ? '최종 순위' : '처음 화면';
+}
+function aText(s){
+  if (s.type==='list') return s.ans.map(a=>a[1]).join(', ');
+  if (s.type==='mosaic') return s.name;
+  if (s.type==='skill') return `${s.name} (${s.key})`;
+  if (s.type==='song'){ const x=song(s.i); return `${x.a} - ${x.t} (${x.y})` }
+  if (s.type==='lyric'){ const x=LYRICS[s.i]; return `${x.a} - ${x.t} (${x.y})` }
+  if (s.type==='club'){ const a=CLUB[s.i].a; return (!a||a==='???')?'정답 미정':a }
+  return '';
+}
+const QUIZ = ['list','mosaic','skill','song','lyric','club'];
+let chan=null; try{ chan = new BroadcastChannel('oraksil-mt') }catch(e){}
+
+function renderHost(){
+  const s=slides[cur], nxt=slides.slice(cur+1).find(x=>QUIZ.includes(x.type));
+  const a=aText(s);
+  stage.innerHTML = `<div class="host">
+    <div class="box"><div class="lbl">NOW · ${esc(whereText(s))}</div><div class="hq">${esc(qText(s))}</div></div>
+    <div class="box" style="border-color:var(--gold)"><div class="lbl">정답 (진행자만 보세요)</div>
+      <div class="ha${s.type==='list'?' small':''}">${a?esc(a):'—'}</div>
+      ${s.note?`<div class="nx" style="margin-top:6px">${esc(s.note)}</div>`:''}</div>
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn ghost" id="hPrev">◀ 이전</button>
+      <button class="btn" id="hRev">큰 화면에 정답 공개</button>
+      <button class="btn cyan" id="hNext">다음 ▶</button>
+    </div>
+    <div class="box"><div class="lbl">다음 문제</div><div class="nx">${nxt?esc(whereText(nxt)+'\n'+qText(nxt)+'\n→ '+aText(nxt)):'없음'}</div></div>
+    <p class="note">이 창은 노트북 화면에 두고, 큰 화면(빔)에는 퀴즈 창을 띄우세요. 여기서 누르는 단추는 큰 화면을 움직여요. 폰으로 볼 땐 <a href="#answers" target="_blank" style="color:var(--cyan)">정답지</a>를 여세요(주소 끝에 #answers).</p>
+  </div>`;
+  $('#hPrev').onclick=()=>chan&&chan.postMessage({cmd:'go',n:cur-1});
+  $('#hNext').onclick=()=>chan&&chan.postMessage({cmd:'go',n:cur+1});
+  $('#hRev').onclick=()=>chan&&chan.postMessage({cmd:'reveal'});
+  $('#where').textContent='진행자 화면 — '+whereText(s);
+}
+
+function renderSheet(){
+  document.body.classList.add('mode-sheet');
+  let html='<div class="sheet"><h1 class="q" style="font-size:34px">오락실 MT 퀴즈 정답지</h1><p class="note">출제자용이에요. 번호는 큰 화면 위쪽에 보이는 번호와 같아요.</p>';
+  for (const p of PARTS){
+    const qs=slides.filter(x=>x.part===p.id && QUIZ.includes(x.type));
+    html+=`<h2>${p.no} ${p.title} (${qs.length}문제)</h2>`;
+    qs.forEach((x,k)=>{ html+=`<div class="it"><span class="no">${k+1}</span><span class="qq">${esc(qText(x))}</span><span class="aa">${esc(aText(x))}</span></div>` });
+  }
+  stage.innerHTML=html+'</div>';
+  $('#where').textContent='정답지';
+}
+
+$('#btnHost').onclick=()=>{
+  const w = window.open('#presenter','oraksil-presenter','width=960,height=760');
+  if (!w){ location.hash='presenter'; location.reload() }
+};
+
+if (MODE==='presenter' || MODE==='answers'){
+  ['#btnTeams','#btnSongs','#btnHost','#btnHome','#btnFull'].forEach(id=>$(id).hidden=true);
+  $('#teams').hidden=true;
+  if (MODE==='answers'){ renderSheet() }
+  else {
+    renderHost();
+    if (chan) chan.onmessage=e=>{ if(typeof e.data.cur==='number'){ cur=e.data.cur; renderHost() } };
+    addEventListener('storage',e=>{ if(e.key==='oraksil-cur'){ cur=Number(JSON.parse(e.newValue)); renderHost() } });
+    document.addEventListener('keydown',e=>{ if(e.key==='ArrowRight'){chan&&chan.postMessage({cmd:'go',n:cur+1})} if(e.key==='ArrowLeft'){chan&&chan.postMessage({cmd:'go',n:cur-1})} },true);
+  }
+} else {
+  if (chan) chan.onmessage=e=>{
+    if (e.data.cmd==='go') go(e.data.n);
+    if (e.data.cmd==='reveal'){ const r=$('#rev'); if(r&&!r.hidden) r.click() }
+  };
+  render();
+}
 </script>
 </body>
 </html>
