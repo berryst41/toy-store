@@ -322,6 +322,7 @@
       contents = [...contents, { role: 'model', parts: [{ text: JSON.stringify(r.out) }] }, { role: 'user', parts: [{ text: `[찾아본 결과]\n${found.join('\n\n')}\n\n이걸로 처음 물음에 대답해 줘.` }] }];
       const r2 = await ask(contents, { force: true }); if (r2.out) r = r2;
     }
+    if (tok !== token) await backTo(tok); // 대답이 오는 동안 다른 탭에 갔으면, 대화 탭으로 돌아올 때 이어서 보여 줘요 (v0.27.2)
     typing.remove(); lastWho = '';
     if (tok !== token) return;
     if (!r.out) return botSays(tok, aiStopMsg(r).replace('AI 비서 ⚙️ 설정에', '🙋 나 → 🤖 AI 설정에').replace('AI 비서에 넣어 둔', '🙋 나 → 🤖 AI에 넣어 둔').replace('AI 비서 ⚙️에서', '🙋 나 → 🤖 AI에서'), { think: 200 });

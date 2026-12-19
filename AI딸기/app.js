@@ -126,7 +126,8 @@ function setState(s, el = $('#headBot')) {
 
 // ───────── 화면 틀 ─────────
 const phone = $('#phone');
-let token = 0, timers = [];
+let token = 0, tokMax = 0, timers = [];
+const newTok = () => (token = ++tokMax); // 새 차례 번호 — 두고 온 대화(CHATS)의 번호와 절대 겹치지 않게 늘 새 숫자
 const every = (fn, ms) => timers.push(setInterval(fn, ms));
 const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 function clearTimers() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; }
@@ -148,6 +149,7 @@ const inputBar = () => `<div class="reply-bar" id="replyBar"><span></span><butto
   <div class="inp"><button class="plus" aria-label="더하기">${ic('plus')}</button>
   <input id="msg" placeholder="딸기에게 부탁하기" autocomplete="off"><button class="go" id="go" aria-label="말하기">${ic('mic', 20)}</button></div>`;
 const drawer = () => `<div class="scrim" data-act="close"></div><aside class="drawer"><h3>🍓 지난 대화</h3>
+  <div class="past press newchat" data-act="newchat">✨ 새 대화 시작하기<small>지금 대화는 보관함에 남아요</small></div>
   <div id="pastList">${[['오늘', '아침 브리핑'], ['오늘', '겨울방학 준비물 주문'], ['어제', '운동화 가격 지켜보기'], ['12월 6일', '동학년 회식 약속'], ['12월 5일', '결석 서류 챙기기']]
     .map(([d, t]) => `<div class="past press" data-act="close">${t}<small>${d}</small></div>`).join('')}</div><div class="acct" id="acct"></div></aside><div class="toast" id="toast"></div>`;
 
@@ -219,7 +221,7 @@ function addEl(html) { const w = document.createElement('div'); w.innerHTML = ht
 async function botSays(tok, html, { think = 900, state = 'talk', avatar = '', who = 'bot', botEl } = {}) {
   setState('think', botEl);
   const t = add(who, `<div class="bubble typing"><i></i><i></i><i></i></div>`, { raw: true, avatar });
-  await sleep(think); if (tok !== token) return false;
+  await sleep(think); if (tok !== token) { t.remove(); return false; } // 다른 탭으로 가면 점점점은 치워요
   t.remove(); lastWho = t.classList.contains('tight') ? who : '';
   const row = add(who, html, { avatar }); setState(state, botEl);
   if (!await flow(row.querySelector('.bubble'), tok)) return false;
@@ -238,7 +240,7 @@ async function flow(b, tok) {
   const step = Math.max(1, Math.ceil(total / 45)); // 길어도 1.4초쯤이면 다 나와요
   for (const [n, a] of nodes) for (let i = 0; i < a.length; i += step) {
     n.nodeValue = a.slice(0, i + step).join('');
-    await sleep(30); if (tok !== token) return false;
+    await sleep(30); if (tok !== token) { nodes.forEach(([x, all]) => x.nodeValue = all.join('')); b.style.minHeight = b.style.width = ''; return false; } // 멈추면 글은 끝까지 채워 둬요(돌아왔을 때 반쪽 글 안 남게)
   }
   b.style.minHeight = b.style.width = ''; return true;
 }
@@ -503,6 +505,7 @@ phone.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'), g = e.target.closest('[data-go]');
   if (a?.dataset.act === 'menu') { phone.classList.add('open'); fillPast(); } // 25단계: 열 때마다 진짜 대화로 다시
   if (a?.dataset.act === 'close') phone.classList.remove('open');
+  if (a?.dataset.act === 'newchat') { phone.classList.remove('open'); buzz(); newChat(); }
   if (a?.dataset.act === 'back') show(1);
   if (a?.dataset.act === 'look') { buzz(); show(6); }
   if (g && g.matches('.tab,.past')) { phone.classList.remove('open'); const n = +g.dataset.go; show(n); } // 카드 단추(data-go="ok" 등)는 여기서 안 받아요
@@ -1360,8 +1363,7 @@ async function attMarkTrip(s, field) {
 }
 // 제안을 누르면: 대화 화면으로 넘어가 바로 시작
 async function startSug(s) {
-  token++; const tok = token; clearTimers(); lastWho = ''; curScreen = 5;
-  frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+  const tok = chatFrame(); // 두고 온 대화가 있으면 그 아래로 이어서
   add('me', `${s.emo} ${esc(s.title)}`);
   await s.run(tok);
 }
@@ -1412,6 +1414,62 @@ async function saveConvo() {
 }
 const keepConvo = () => { if (CONVO) CONVO.keep = true; };
 const convoId = () => { keepConvo(); return CONVO?.id || ''; };
+
+// 💬 탭을 옮겨도 대화 그대로 (v0.27.2, 사용자 요청 2026-12-19)
+// 전에는 다른 탭에 갔다 오면 대화 화면을 처음부터 다시 그려서(브리핑 다시 모으기) 기다려야 했어요.
+// 이제는 대화 화면을 떠날 때 #main 안의 말풍선·카드를 그대로 떼어 두었다가(CHATS), 돌아오면 다시 붙여요.
+//  · 🏫/🏠 모드마다 따로 둬요(대화방이 모드마다 달라서). 날짜가 바뀌었거나 다른 계정이면 새로 시작(아침 브리핑).
+//  · 차례 번호(token)도 그때 것으로 되돌려서, 기다리던 카드 단추([허락] 등)와 오던 AI 대답이 이어서 돼요.
+//  · ☰ 서랍 「✨ 새 대화 시작하기」를 누르면 새로 시작해요(지금 대화는 보관함에 남아요).
+const SUGBAR = '<button class="sugbar" id="sugbar" hidden></button>';
+const CHATS = {}; let chatLive = false, BACKW = [];
+const chatKey = () => window.DGMode?.cur() || '';
+function stashChat() {
+  const m = main(); if (!chatLive || !m || !CONVO || DEMO) return;
+  const k = CONVO.mode ?? chatKey();
+  CHATS[k] = { m, convo: CONVO, tok: token, who: lastWho, top: m.scrollTop, end: m.scrollHeight - m.scrollTop - m.clientHeight < 60, day: ymd(), uid: user?.id || '' };
+  pruneBack();
+}
+function takeChat() {
+  const k = chatKey(), s = CHATS[k]; delete CHATS[k];
+  const ok = s && s.day === ymd() && s.uid === (user?.id || '')
+    && (s.m.querySelector('#briefCard,.row.me,.replay,.vbrief')); // 브리핑을 다 모으기 전에 떠났으면 새로
+  if (!ok) { pruneBack(); return null; }
+  return s;
+}
+function dropChat() { delete CHATS[chatKey()]; pruneBack(); }
+function restoreChat(st) {
+  token = st.tok; lastWho = st.who;
+  frame({ head: headChat(), between: SUGBAR, foot: `<div class="foot">${inputBar()}${tabs(0)}</div>`, rec: false });
+  const m = main(), kids = [...st.m.childNodes];
+  kids.forEach(k => k.classList?.add('still')); // 다시 붙일 때 말풍선·카드가 하나씩 다시 튀어 오르지 않게(motion.css .still, 계속 붙여 둠)
+  m.append(...kids);
+  if (st.end) m.scrollTop = m.scrollHeight; else { m.scrollTop = st.top; awayFromEnd = true; }
+  startConvo(st.convo.screen, st.convo); chatLive = true; curScreen = 1;
+  sugBar(token);
+  pruneBack(); // 기다리던 AI 대답·단추를 깨워요
+}
+// 다른 탭에 가 있는 동안 AI 대답이 오면: 대화 탭으로 돌아올 때까지 기다렸다가 이어서 보여 줘요
+// (그 대화를 아예 버렸으면 false)
+const stashedTok = t => Object.values(CHATS).some(s => s.tok === t);
+function backTo(tok) {
+  if (tok === token) return Promise.resolve(true);
+  if (!stashedTok(tok)) return Promise.resolve(false);
+  return new Promise(res => BACKW.push({ tok, res }));
+}
+function pruneBack() { BACKW = BACKW.filter(w => { const ok = w.tok === token; if (ok || !stashedTok(w.tok)) { w.res(ok); return false; } return true; }); }
+// 대화 화면으로 넘어가기(다른 탭의 「딸기에게 부탁」·둘러보기 제안): 두고 온 대화가 있으면 그 아래로, 없으면 빈 대화
+function chatFrame() {
+  stashChat(); chatLive = false;
+  flushConvo(); convoObs?.disconnect(); convoObs = null; CONVO = null;
+  newTok(); clearTimers(); lastWho = ''; curScreen = 1; phone.classList.remove('open');
+  const st = takeChat();
+  if (st) restoreChat(st);
+  else { frame({ head: headChat(), between: SUGBAR, foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` }); chatLive = true; sugBar(token); }
+  return token;
+}
+// ☰ 「✨ 새 대화 시작하기」
+function newChat() { chatLive = false; dropChat(); show(1, { fresh: true }); }
 
 // 📷 사진·📄 파일을 보관함에 (20MB까지, 이 기기 안에만)
 async function saveFile(f) {
@@ -1528,18 +1586,20 @@ async function openVaultItem(x) {
 async function openConvo(id) {
   const c = await IDB.get('convos', id).catch(() => null);
   if (!c) return toast('그 대화를 찾지 못했어요');
-  token++; const tok = token; clearTimers(); lastWho = ''; ctl.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+  chatLive = false; dropChat(); const tok = newTok(); clearTimers(); lastWho = ''; ctl.querySelectorAll('button').forEach(b => b.classList.remove('on'));
   frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>`, rec: false });
   main().innerHTML = `<div class="rp-note">📦 보관함에서 연 지난 대화 · ${md(new Date(c.at))}</div><div class="replay">${c.html}</div>`;
   await fillImgs(main());
   main().scrollTop = main().scrollHeight;
-  startConvo(c.screen, { id: c.id, at: c.at, screen: c.screen, title: c.title, keep: true });
+  startConvo(c.screen, { id: c.id, at: c.at, screen: c.screen, title: c.title, keep: true, mode: c.mode || window.DGMode?.cur() || '' });
+  chatLive = true; curScreen = 1; // 이 대화가 이제 「지금 대화」 — 탭을 옮겨도 남아요
   return tok;
 }
 // 지난 날 브리핑 (그날 적어 둔 것)
 function openBriefDay(x) {
-  token++; clearTimers(); lastWho = '';
+  chatLive = false; dropChat(); newTok(); clearTimers(); lastWho = '';
   frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+  chatLive = true; curScreen = 1;
   const b = x.b;
   main().innerHTML = `<div class="rp-note">📦 보관함 · ${md(new Date(x.day + 'T00:00:00'))} 브리핑</div>`;
   addCard(`<div class="card vbrief"><b>☀️ ${md(new Date(x.day + 'T00:00:00'))}</b><p>${esc(b.sum || '')}</p>
@@ -1830,7 +1890,8 @@ const SCREENS = {
 
   // 1. 아침 브리핑 (10단계: 로그인하면 AI 비서의 진짜 자료, 아니면 예시)
   1: { name: '☀️ 브리핑', async run(tok) {
-    frame({ head: headChat(), between: '<button class="sugbar" id="sugbar" hidden></button>', foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+    frame({ head: headChat(), between: SUGBAR, foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+    chatLive = true; // 탭을 옮겨도 이 대화를 두고 가요(CHATS)
     sugBar(tok); // H4: 🧭 맡겨 볼 만한 일 → 위 한 줄 카드
     const h = new Date().getHours();
     const hello = h < 11 ? '좋은 아침이에요!' : h < 17 ? '좋은 오후예요!' : h < 21 ? '오늘 하루 수고 많았어요!' : '늦게까지 수고 많아요!';
@@ -2343,6 +2404,7 @@ async function aiReply(tok, v) {
   setState('think');
   const typing = add('bot', `<div class="bubble typing"><i></i><i></i><i></i></div>`, { raw: true });
   let r = await aiAsk(v);
+  if (tok !== token) await backTo(tok); // 다른 탭에 가 있었으면 돌아올 때까지 기다렸다 보여 줘요
   typing.remove(); lastWho = '';
   if (tok !== token) return;
   if (r.stop === 'ask') {
@@ -2582,13 +2644,16 @@ const SEC_READY = (async () => {
 })();
 let curScreen = 0, curPrev = 0;
 async function show(n, opt) {
+  stashChat(); chatLive = false; // 💬 지금 대화는 지우지 않고 잠깐 두고 가요 (v0.27.2)
   flushConvo(); convoObs?.disconnect(); convoObs = null; CONVO = null; curScreen = n;
-  token++; const tok = token; clearTimers(); lastWho = ''; phone.classList.remove('open');
+  let tok = newTok(); clearTimers(); lastWho = ''; phone.classList.remove('open');
   phone.classList.remove('scr-in', 'scr-back'); void phone.offsetWidth; phone.classList.add('scr-in'); if (opt?.back != null || n < curPrev) phone.classList.add('scr-back'); curPrev = n; // 23단계: 0.3초 전환
   setTimeout(() => { if (tok === token) phone.classList.remove('scr-in', 'scr-back'); }, 450);
   ctl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.n == n));
+  const st = n === 1 && !opt?.fresh ? takeChat() : null; // 💬 대화 탭으로 돌아오면 두고 간 대화를 그대로
+  if (st) tok = st.tok;
   later(() => { if (tok === token) afterShow(n, tok); }, 700); // 19단계: 시간대 딸기 · 진행 막대
-  await SCREENS[n].run(tok, opt);
+  if (st) restoreChat(st); else await SCREENS[n].run(tok, opt);
   return tok === token;
 }
 // H4: 뒤에 읽히는 파일(today.js의 화면 9·10)까지 다 읽은 뒤 시작해요
