@@ -1735,6 +1735,7 @@ function meHtml(D) {
     <div class="set" data-set="cost"><span>💰 비용</span><small>모두 무료 · 구독·결제 없음</small></div>
     <div class="set" data-set="dev"><span>📱 연결된 기기</span><small>PC ${D.workers.length}대 · 폰 ${D.phone.length}대</small></div>
     <div class="set" data-set="priv"><span>🔒 개인정보</span><small>무엇을 어디에 두나요</small></div>
+    <div class="set" data-set="upd"><span>🔄 앱 업데이트</span><small>지금 ${$('.ttl small')?.textContent || ''} · 눌러서 새 버전 받기</small></div>
     <div class="set danger" data-set="del"><span>🗑️ 계정 삭제</span><small></small></div>`)}
   <p class="muted me-foot">딸기 ${$('.ttl small')?.textContent || ''} · ${user ? esc(user.email || '') : '로그인 안 함'}</p>` };
 }
@@ -1750,6 +1751,7 @@ async function openSet(k, D, redraw) {
   buzz(); const p = prefs();
   if (window.H2_SET?.[k]) return H2_SET[k](D, redraw); // H2: AI·구글·PC 일꾼·폰 캘린더·날씨·학교·백업 (settings.js)
   if (k === 'cost') return costSheet();
+  if (k === 'upd') return window.verCheck?.(true); // 🔄 앱 업데이트 단추 (v0.28.2)
   if (k === 'log') return logSheet();
   if (k === 'fz') {
     const el = sheet(`<div class="sh-h">🔤 <b>글자 크기</b></div><div class="seg">${FZ.map(([l, v]) => `<button class="${v === p.fz ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>
@@ -2704,20 +2706,40 @@ document.addEventListener('DOMContentLoaded', async () => {
     setTimeout(() => toast(`🔄 새 버전(${now})으로 바꿨어요`, 3000), 1500);
   }
   let busy = false, lastAt = 0;
-  async function check() {
-    if (busy || !now || Date.now() - lastAt < 30e3) return; busy = true; lastAt = Date.now();
+  // manual = 🙋 나 → 🔄 앱 업데이트 단추로 눌렀을 때 (v0.28.2): 30초 기다림 없이, 결과를 알려 줘요
+  async function check(manual) {
+    if (manual === true) { if (busy) return; toast('🔄 새 버전이 있는지 보고 있어요…'); }
+    else if (busy || !now || Date.now() - lastAt < 30e3) return;
+    busy = true; lastAt = Date.now();
     try {
       const r = await fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' });
       const ver = r.ok ? ((await r.text()).match(/class="ttl"[^]*?<small>(v[\d.]+)<\/small>/) || [])[1] : '';
-      if (!ver || ver === now) return;
+      if (manual === true && !ver) { toast('인터넷이 안 돼서 확인하지 못했어요'); return; }
+      if (!ver || ver === now) { if (manual === true) toast(`✅ 지금이 새 버전이에요 (${now})`); return; }
       let tried = ''; try { tried = sessionStorage.getItem(VKEY) || ''; } catch (e) {}
-      if (tried === ver) return; // 한 번 해 봤는데도 옛것이면(서버가 아직 안 바뀜) 되풀이하지 않아요
-      if ($('#msg')?.value.trim()) return; // 쓰던 글이 있으면 다음에
+      if (tried === ver && manual !== true) return; // 한 번 해 봤는데도 옛것이면(서버가 아직 안 바뀜) 되풀이하지 않아요
+      if ($('#msg')?.value.trim() && manual !== true) return; // 쓰던 글이 있으면 다음에
       try { sessionStorage.setItem(VKEY, ver); } catch (e) {}
       const s = SCREENS[curScreen] && ![0, 6].includes(curScreen) ? curScreen : 1;
       location.replace(`${location.pathname}?s=${s}&_v=${encodeURIComponent(ver)}`);
     } catch (e) { /* 인터넷이 없으면 다음에 */ } finally { busy = false; }
   }
+  window.verCheck = check; // 🙋 나 → 🔄 앱 업데이트
   setTimeout(check, 2500); // 첫 화면이 다 뜬 뒤에
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+})();
+
+// ───────── 📱 폰 화면 높이 맞추기 (v0.28.2) ─────────
+// 안드로이드(특히 홈 화면에 설치한 앱)는 다른 앱에 갔다 오거나 자판을 열었다 닫으면 100dvh가 옛 높이로 남아
+// 아래 탭이 화면 밖으로 밀릴 때가 있었어요. 진짜 창 높이(innerHeight)를 --app-h로 넣고, 밀린 페이지는 맨 위로 되돌려요.
+(() => {
+  const fit = () => {
+    document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+    if (window.scrollY || document.documentElement.scrollTop || document.body?.scrollTop) { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; if (document.body) document.body.scrollTop = 0; }
+  };
+  const later = () => { fit(); setTimeout(fit, 120); setTimeout(fit, 450); }; // 주소창·자판이 다 움직인 뒤 한 번 더
+  fit();
+  addEventListener('resize', fit); addEventListener('orientationchange', later); addEventListener('pageshow', later);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') later(); });
+  document.addEventListener('focusout', () => setTimeout(fit, 300)); // 자판이 닫힌 뒤
 })();
