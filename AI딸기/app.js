@@ -108,10 +108,30 @@ function bot({ size = 44, id = '', look = LOOK } = {}) {
   </g></svg>`;
 }
 // 딸기 목소리 (휴대폰·브라우저에 들어 있는 무료 읽어 주기)
+// 🎚️ 목소리 모양 (v0.28.3): 폰에 목소리가 하나뿐이어도 딸기 안에서 높낮이·빠르기로 다르게 들려요
+const VSTYLE = [
+  { k: 'base', n: '🍓 딸기', d: '밝고 또렷하게', pitch: 1.25, rate: 1.02 },
+  { k: 'bright', n: '✨ 또랑또랑', d: '더 높고 신나게', pitch: 1.55, rate: 1.1 },
+  { k: 'calm', n: '🍵 차분하게', d: '낮고 천천히', pitch: 0.95, rate: 0.9 },
+  { k: 'baby', n: '🐣 아기 딸기', d: '아주 높게', pitch: 1.9, rate: 1.0 },
+  { k: 'robot', n: '🤖 로봇', d: '낮고 또박또박', pitch: 0.55, rate: 0.85 },
+  { k: 'fast', n: '⚡ 빠르게', d: '바쁠 때 빨리', pitch: 1.2, rate: 1.35 },
+];
+const vstyle = (look = LOOK) => VSTYLE.find(x => x.k === look.vstyle) || VSTYLE[0];
+// 안드로이드 크롬은 목소리 목록을 늦게 줘요(처음엔 빈 목록). 올 때까지 잠깐 기다려요.
+function voicesReady(ms = 2000) {
+  if (!('speechSynthesis' in window)) return Promise.resolve([]);
+  const now = speechSynthesis.getVoices(); if (now.length) return Promise.resolve(now);
+  return new Promise(res => {
+    const done = () => { clearTimeout(t); speechSynthesis.removeEventListener?.('voiceschanged', done); res(speechSynthesis.getVoices()); };
+    const t = setTimeout(done, ms); speechSynthesis.addEventListener?.('voiceschanged', done);
+  });
+}
 function sayAloud(text, look = LOOK, el, opt = {}) {
   if (!('speechSynthesis' in window)) return false;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.pitch = 1.25; u.rate = 1.02;
+  const st = vstyle(look);
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.pitch = st.pitch; u.rate = st.rate;
   const v = speechSynthesis.getVoices().find(x => x.name === look.voice); if (v) { u.voice = v; u.lang = v.lang; }
   if (opt.volume != null) u.volume = opt.volume;
   u.onstart = () => setState('talk', el); u.onend = u.onerror = () => { setState('', el); opt.done?.(); };
@@ -1728,7 +1748,7 @@ function meHtml(D) {
   ${sec('⚙️ 진행 중인 일', run.length ? run.map(t => `<div class="me-row press" data-go3="1"><span>${t.kind === 'watch' ? '👀' : '🖥️'} ${esc(t.spec?.what || t.title)}</span><small class="${t.status === 'need_ok' ? 'warn' : ''}">${t.status === 'need_ok' ? '허락 기다림' : esc(t.step || (t.status === 'queued' ? '기다리는 중' : '하는 중'))}</small></div>`).join('') : '<p class="muted">지금 하는 일이 없어요.</p>')}
   ${sec('🛠️ 설정', `${window.h2Rows ? h2Rows(D) : ''}
     <div class="set" data-set="noti"><span>🔔 알림</span><small>아침 브리핑 ${br.on ? br.time || '07:30' : '꺼짐'} · 알림 받는 기기 ${D.subs.length}대</small></div>
-    <div class="set" data-set="voice"><span>🗣️ 목소리</span><small>${esc((LOOK.voice || '기본 목소리').replace(/^(Microsoft|Google)\s+/, ''))}</small></div>
+    <div class="set" data-set="voice"><span>🗣️ 목소리</span><small>${esc(vstyle().n.replace(/^\S+\s/, ''))} · ${esc((LOOK.voice || '기본 목소리').replace(/^(Microsoft|Google)\s+/, ''))}</small></div>
     <div class="set" data-set="fz"><span>🔤 글자 크기</span><small>${(FZ.find(f => f[1] === p.fz) || FZ[1])[0]}</small></div>
     <div class="set" data-set="theme"><span>🌗 다크 모드</span><small>${THEMES.find(t => t[0] === p.theme)[1]}</small></div>
     <div class="set" data-set="log"><span>📜 딸기가 한 일</span><small>모두 기록 · 언제든 열어 봐요</small></div>
@@ -1764,15 +1784,27 @@ async function openSet(k, D, redraw) {
     el.querySelector('.seg').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; buzz(); savePrefs({ theme: b.dataset.v }); el.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); redraw(); };
   }
   if (k === 'voice') {
-    const all = 'speechSynthesis' in window ? speechSynthesis.getVoices() : [], ko = all.filter(v => /^ko/i.test(v.lang)), list = ko.length ? ko : all;
-    const el = sheet(`<div class="sh-h">🗣️ <b>목소리</b></div><p class="muted">휴대폰·브라우저에 들어 있는 무료 목소리예요.</p>
-      ${list.length ? `<div class="vlist">${[{ name: '' }, ...list].map(v => `<button class="${(LOOK.voice || '') === v.name ? 'on' : ''}" data-v="${esc(v.name)}">${v.name ? esc(v.name.replace(/^(Microsoft|Google)\s+/, '')) : '기본 목소리'}</button>`).join('')}</div>` : '<p>이 브라우저는 읽어 주기가 없어요.</p>'}
+    // 🗣️ 목소리: 위는 딸기 안에서 고르는 목소리 모양(높낮이·빠르기), 아래는 폰에 들어 있는 목소리 (v0.28.3)
+    const el = sheet(`<div class="sh-h">🗣️ <b>목소리</b></div>
+      <p class="muted">🎚️ 목소리 모양 — 눌러서 바로 들어 봐요</p>
+      <div class="vgrid">${VSTYLE.map(v => `<button class="${vstyle().k === v.k ? 'on' : ''}" data-vs="${v.k}"><b>${v.n}</b><small>${v.d}</small></button>`).join('')}</div>
+      <p class="muted">📱 폰 목소리</p><div id="vBox"><p class="muted">목소리를 불러오고 있어요…</p></div>
       <div class="btns"><button class="btn white" data-play="1">🔊 들어 보기</button><button class="btn berry" data-close="1">다 됐어요</button></div>`);
     const hello = () => { if (!sayAloud(`안녕하세요! 저는 ${LOOK.name || '딸기'}${iyeyo(LOOK.name || '딸기')}.`, LOOK)) toast('이 브라우저는 읽어 주기가 없어요'); };
+    const save = () => { saveLook(); keep('ddalgi.lookAt', Date.now()); syncUp(); redraw(); };
+    voicesReady().then(all => {
+      const box = el.querySelector('#vBox'); if (!box) return;
+      const ko = all.filter(v => /^ko/i.test(v.lang)), list = ko.length ? ko : all;
+      box.innerHTML = !('speechSynthesis' in window) ? '<p>이 브라우저는 읽어 주기가 없어요.</p>'
+        : list.length ? `<div class="vlist">${[{ name: '' }, ...list].map(v => `<button class="${(LOOK.voice || '') === v.name ? 'on' : ''}" data-v="${esc(v.name)}">${v.name ? esc(v.name.replace(/^(Microsoft|Google)\s+/, '')) : '기본 목소리'}</button>`).join('')}</div>${list.length < 2 ? '<p class="muted" style="font-size:var(--fs-xs)">폰 목소리가 하나뿐이에요. 위의 목소리 모양으로 바꿔 보세요. (폰 설정 → 텍스트 음성 변환에서 다른 목소리를 받으면 여기에도 나올 수 있어요)</p>' : ''}`
+        : '<p class="muted">폰 목소리 목록을 못 받았어요. 기본 목소리로 읽어요. 위의 목소리 모양은 그대로 돼요.</p>';
+    });
     el.onclick = e => {
       if (e.target.closest('[data-play]')) return hello();
+      const vs = e.target.closest('[data-vs]');
+      if (vs) { buzz(); LOOK.vstyle = vs.dataset.vs; el.querySelectorAll('[data-vs]').forEach(x => x.classList.toggle('on', x === vs)); hello(); save(); return; }
       const b = e.target.closest('.vlist [data-v]'); if (!b) return; buzz();
-      LOOK.voice = b.dataset.v; saveLook(); keep('ddalgi.lookAt', Date.now()); syncUp(); el.querySelectorAll('.vlist button').forEach(x => x.classList.toggle('on', x === b)); hello(); redraw();
+      LOOK.voice = b.dataset.v; el.querySelectorAll('.vlist button').forEach(x => x.classList.toggle('on', x === b)); hello(); save();
     };
   }
   if (k === 'noti') {
