@@ -2689,3 +2689,35 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (voice) setTimeout(() => openVoice(), 900); // 홈 화면 「🎤 딸기와 말하기」
   }
 });
+
+// ───────── 🔄 새 버전 저절로 받기 (v0.27.3, 사용자 요청 2026-12-19) ─────────
+// GitHub Pages는 폰에 옛 파일을 10분쯤 남겨 둬서, 고친 뒤에도 홈 화면 딸기가 옛 버전으로 열릴 때가 있었어요.
+// 앱을 열 때, 그리고 다른 앱에 갔다가 돌아올 때 index.html을 「저장본 말고 새로」 받아 판 번호(.ttl small)를 비교해요.
+// 다르면 주소 끝에 새 판 번호를 붙여 다시 열어요(주소가 달라야 옛 저장본을 안 써요). 입력칸에 쓰던 글이 있으면 기다려요.
+(() => {
+  if (DEMO) return;
+  const now = ($('.ttl small')?.textContent || '').trim(); // 예: v0.27.3
+  const VKEY = 'ddalgi.verTry';
+  if (Q.get('_v')) { // 새 판으로 다시 열린 직후: 주소를 깨끗이 하고 알려 줘요
+    const p = new URLSearchParams(location.search); p.delete('_v');
+    history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
+    setTimeout(() => toast(`🔄 새 버전(${now})으로 바꿨어요`, 3000), 1500);
+  }
+  let busy = false, lastAt = 0;
+  async function check() {
+    if (busy || !now || Date.now() - lastAt < 30e3) return; busy = true; lastAt = Date.now();
+    try {
+      const r = await fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' });
+      const ver = r.ok ? ((await r.text()).match(/class="ttl"[^]*?<small>(v[\d.]+)<\/small>/) || [])[1] : '';
+      if (!ver || ver === now) return;
+      let tried = ''; try { tried = sessionStorage.getItem(VKEY) || ''; } catch (e) {}
+      if (tried === ver) return; // 한 번 해 봤는데도 옛것이면(서버가 아직 안 바뀜) 되풀이하지 않아요
+      if ($('#msg')?.value.trim()) return; // 쓰던 글이 있으면 다음에
+      try { sessionStorage.setItem(VKEY, ver); } catch (e) {}
+      const s = SCREENS[curScreen] && ![0, 6].includes(curScreen) ? curScreen : 1;
+      location.replace(`${location.pathname}?s=${s}&_v=${encodeURIComponent(ver)}`);
+    } catch (e) { /* 인터넷이 없으면 다음에 */ } finally { busy = false; }
+  }
+  setTimeout(check, 2500); // 첫 화면이 다 뜬 뒤에
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+})();
