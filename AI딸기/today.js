@@ -173,8 +173,7 @@
   }
   // 대화 화면으로 넘어가 딸기에게 말하기 (send=false면 입력칸에만 넣어 둬요)
   function toChat(text, send, shown) {
-    token++; const tok = token; clearTimers(); lastWho = ''; curScreen = 1;
-    frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+    const tok = chatFrame(); // v0.27.2: 지금 대화가 있으면 그 아래로 이어서
     if (send) { add('me', shown || esc(text)); (window.agentReply || aiReply)(tok, text); }
     else { const m = $('#msg'); if (m) { m.value = text; m.dispatchEvent(new Event('input')); m.focus(); } }
   }
