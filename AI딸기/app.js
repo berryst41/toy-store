@@ -358,10 +358,11 @@ function vListen() {
   try { rec.start(); } catch (e) { toast('말로 이야기를 시작하지 못했어요'); closeVoice(); }
 }
 // 딸기가 대답해요: 대화창에 글로 남기고, 소리를 켜 뒀으면 읽어 줘요
-function vSay(text) {
+function vSay(text, after = '') {
   return new Promise(res => {
     if (!vAlive()) return res();
     const v = VO; vMode('talk', '말하고 있어요'); $('#vText').textContent = text; add('bot', esc(text));
+    if (after) addEl(after); // 딸기가 한 일(✅/⚠️)은 대답 바로 아래 작은 글로 (v0.28.0)
     const wait = Math.max(1200, text.length * 110);
     if (v.mute || !sayAloud(text, LOOK, $('#vBot'), { volume: v.loud ? 1 : 0.6, done: () => res() })) { setState('talk', $('#vBot')); setTimeout(res, wait); }
   });
@@ -376,9 +377,23 @@ async function vHear(t) {
     closeVoice(); chatRoute(t, tok); return;
   }
   const cmd = await doCmd(t); if (!vAlive()) return;
-  let a = cmd ? cmd.say.replace(/^[⏰🧠⚠️]\s*/u, '') : voiceAnswer(t);
+  let a = cmd ? cmd.say.replace(/^[⏰🧠⚠️]\s*/u, '') : voiceAnswer(t), after = '';
+  // 🗣️ 말로 일 시키기 (v0.28.0): 대화창(agent.js)과 같은 AI — 일정·할 일·기억 넣기/고치기 등
+  if (!a && window.agentVoice) {
+    const g = await agentVoice(t).catch(() => null); if (!vAlive()) return;
+    if (g?.stop) a = g.say.replace(/[🍓💰]/gu, '');
+    else if (g) {
+      const bad = g.done.filter(x => x.startsWith('⚠️')).length;
+      a = aiPlain(g.say) + (bad ? ` 그런데 ${bad}개는 못 했어요. 까닭은 대화창에 적어 둘게요.` : '');
+      if (g.done.length) { after = `<div class="muted ag-done pop">${g.done.map(esc).join('<br>')}</div>`; buzz(bad ? 'fail' : 'ok'); }
+      if (g.wait.length) { // 🛡️ 허락이 필요한 일(지우기·구글 일정·메일 보내기 등)은 화면을 닫고 대화창 카드로
+        await vSay(a + ' 허락이 필요한 일은 대화창에 카드로 띄워 드릴게요.', after); if (!vAlive()) return;
+        const tok = token; closeVoice(); window.agentCard(tok, g.wait); return;
+      }
+    }
+  }
   if (!a) { const r = await aiAsk(t); if (!vAlive()) return; a = r.text ? aiPlain(r.text) : r.stop === 'ask' ? '오늘 무료 AI 한도에 거의 다 와서 멈췄어요. 대화창에 글로 물어보시면 더 쓸지 골라 드릴게요.' : aiStopMsg(r).replace(/[🍓💰]/g, ''); }
-  await vSay(a); if (!vAlive()) return;
+  await vSay(a, after); if (!vAlive()) return;
   v.busy = false; vListen();
 }
 function closeVoice(manual) {

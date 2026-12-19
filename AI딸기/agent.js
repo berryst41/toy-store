@@ -298,6 +298,34 @@
     };
   }
 
+  // ── 대화창·🎤 말하기 화면이 같이 쓰는 것 ──
+  const stopMsg = r => aiStopMsg(r).replace('AI 비서 ⚙️ 설정에', '🙋 나 → 🤖 AI 설정에').replace('AI 비서에 넣어 둔', '🙋 나 → 🤖 AI에 넣어 둔').replace('AI 비서 ⚙️에서', '🙋 나 → 🤖 AI에서');
+  // 🔎 찾아보기(드라이브·유튜브)면 결과를 붙여 AI에게 한 번 더 물어요
+  async function lookMore(contents, r) {
+    if (!r.out?.actions?.some(a => LOOKS.has(a.type))) return r;
+    const found = []; for (const a of r.out.actions.filter(a => LOOKS.has(a.type)).slice(0, 3)) found.push(await doLook(a));
+    const more = [...contents, { role: 'model', parts: [{ text: JSON.stringify(r.out) }] }, { role: 'user', parts: [{ text: `[찾아본 결과]\n${found.join('\n\n')}\n\n이걸로 처음 물음에 대답해 줘.` }] }];
+    const r2 = await ask(more, { force: true }); return r2.out ? r2 : r;
+  }
+  // 대화 기억에 남겨요 (일 시키기용 AG_HIST + 수다용 AI_HIST)
+  function remember(v, o) {
+    const hist = (window.AG_HIST ||= []);
+    hist.push({ role: 'user', parts: [{ text: v }] }, { role: 'model', parts: [{ text: o.reply || '' }] }); if (hist.length > 16) hist.splice(0, hist.length - 16);
+    AI_HIST.push({ role: 'user', parts: [{ text: v }] }, { role: 'model', parts: [{ text: o.reply || '' }] });
+  }
+  // AI가 준 일 하기: 바로 해도 되는 건 하고(done), 🛡️ 허락이 필요한 건 모아요(wait)
+  async function runActs(o, v) {
+    const acts = (o.actions || []).filter(a => TYPES.includes(a.type) && !LOOKS.has(a.type));
+    const done = [], wait = [];
+    for (const a of acts) {
+      const d = describe(a); if (!d) continue;
+      if (NEED_OK.has(a.type) || a.propose) { wait.push({ a, d }); continue; }
+      try { const t = await applyNow(a, v); if (t) done.push(t); } catch (e) { done.push('⚠️ ' + d + ' — ' + (e.message || e)); }
+    }
+    if (done.length) X_AT = 0;
+    return { done, wait };
+  }
+
   // ── 대화창 대답 (chatRoute 마지막에 불려요) ──
   window.agentReply = async function (tok, v) {
     if (DEMO || !await whoAmI()) return aiReply(tok, v);
@@ -316,27 +344,16 @@
       if (!go) return botSays(tok, '알겠어요. 내일 다시 넉넉해지면 물어봐 주세요 🍓', { think: 200 });
       setState('think'); r = await ask(contents, { force: true });
     }
-    // 🔎 찾아보기면 결과를 붙여 한 번 더
-    if (r.out?.actions?.some(a => LOOKS.has(a.type))) {
-      const found = []; for (const a of r.out.actions.filter(a => LOOKS.has(a.type)).slice(0, 3)) found.push(await doLook(a));
-      contents = [...contents, { role: 'model', parts: [{ text: JSON.stringify(r.out) }] }, { role: 'user', parts: [{ text: `[찾아본 결과]\n${found.join('\n\n')}\n\n이걸로 처음 물음에 대답해 줘.` }] }];
-      const r2 = await ask(contents, { force: true }); if (r2.out) r = r2;
-    }
+    r = await lookMore(contents, r); // 🔎 찾아보기면 결과를 붙여 한 번 더
     if (tok !== token) await backTo(tok); // 대답이 오는 동안 다른 탭에 갔으면, 대화 탭으로 돌아올 때 이어서 보여 줘요 (v0.27.2)
     typing.remove(); lastWho = '';
     if (tok !== token) return;
-    if (!r.out) return botSays(tok, aiStopMsg(r).replace('AI 비서 ⚙️ 설정에', '🙋 나 → 🤖 AI 설정에').replace('AI 비서에 넣어 둔', '🙋 나 → 🤖 AI에 넣어 둔').replace('AI 비서 ⚙️에서', '🙋 나 → 🤖 AI에서'), { think: 200 });
-    const o = r.out, acts = (o.actions || []).filter(a => TYPES.includes(a.type) && !LOOKS.has(a.type));
-    hist.push({ role: 'user', parts: [{ text: v }] }, { role: 'model', parts: [{ text: o.reply || '' }] }); if (hist.length > 16) hist.splice(0, hist.length - 16);
-    AI_HIST.push({ role: 'user', parts: [{ text: v }] }, { role: 'model', parts: [{ text: o.reply || '' }] });
+    if (!r.out) return botSays(tok, stopMsg(r), { think: 200 });
+    const o = r.out;
+    remember(v, o);
     if (!await botSays(tok, aiHtml(o.reply || '알겠어요!'), { think: 150 })) return;
-    const done = [], wait = [];
-    for (const a of acts) {
-      const d = describe(a); if (!d) continue;
-      if (NEED_OK.has(a.type) || a.propose) { wait.push({ a, d }); continue; }
-      try { const t = await applyNow(a, v); if (t) done.push(t); } catch (e) { done.push('⚠️ ' + d + ' — ' + (e.message || e)); }
-    }
-    if (done.length) { addEl(`<div class="muted ag-done pop">${done.map(esc).join('<br>')}</div>`); buzz(done.some(t => t.startsWith('⚠️')) ? 'fail' : 'ok'); X_AT = 0; }
+    const { done, wait } = await runActs(o, v);
+    if (done.length) { addEl(`<div class="muted ag-done pop">${done.map(esc).join('<br>')}</div>`); buzz(done.some(t => t.startsWith('⚠️')) ? 'fail' : 'ok'); }
     if (wait.length) {
       // 무료 모델이 허락 전인데 "넣어 뒀어요"라고 말할 때가 있어서, 허락이 필요한 일은 따로 한 줄로 분명히 (v0.23.1)
       if (!/허락/.test(o.reply || '')) addEl(`<div class="muted ag-done pop">✋ 아래 ${wait.length}개는 아직 안 했어요. 확인하고 [허락]을 눌러 주세요.</div>`);
@@ -348,6 +365,24 @@
       c.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; c.remove(); const t = next[+b.dataset.n]; add('me', esc(t)); chatRoute(t, token); };
     }
   };
+  // ── 🎤 말하기 화면 대답 (v0.28.0) ──
+  // 대화창과 똑같이 일을 시킬 수 있어요. 그림(카드) 없이 읽어 줄 대답 + 한 일 + 허락 기다리는 일만 돌려줘요.
+  // 로그인 전·예시 화면이면 null → 말하기 화면이 예전처럼 수다(aiAsk)로 대답해요.
+  window.agentVoice = async function (v) {
+    if (DEMO || !await whoAmI()) return null;
+    try { await ctx(); } catch (e) {}
+    const hist = (window.AG_HIST ||= []);
+    // 소리로 읽기 좋게: 짧게, 목록·표 없이
+    const contents = [...hist.slice(-8), { role: 'user', parts: [{ text: `(말로 하는 대화예요. reply는 소리 내어 읽기 좋게 한두 문장으로 짧게, 목록·표·이모지 없이.)\n${v}` }] }];
+    let r = await ask(contents);
+    if (r.stop === 'ask') return { stop: true, say: '오늘 무료 AI 한도에 거의 다 와서 멈췄어요. 대화창에 글로 물어보시면 더 쓸지 골라 드릴게요.' };
+    r = await lookMore(contents, r);
+    if (!r.out) return { stop: true, say: stopMsg(r) };
+    const o = r.out; remember(v, o);
+    const { done, wait } = await runActs(o, v);
+    return { say: o.reply || '알겠어요!', done, wait };
+  };
+  window.agentCard = okCard; // 말하기 화면을 닫고 대화창에 🛡️ 허락 카드를 띄울 때
   window.agentCtx = ctx; // 시험·다른 화면에서 쓰려고
   window.AG = { ctx, gcall, phoneEvents, runOk, invalidate: () => { X_AT = 0; } }; // H4 📋 오늘 화면이 같이 써요
 })();
