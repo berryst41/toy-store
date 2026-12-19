@@ -306,7 +306,10 @@ function openVoice() {
 // 뒤로 퍼지는 분홍빛: 마이크 소리 크기(읽을 수 있으면) · 딸기가 말할 땐 출렁임
 async function voiceMeter() {
   const v = VO; if (!v) return;
-  try {
+  // 📱 폰(안드로이드·아이폰)은 마이크를 한 곳만 쓸 수 있어요. 소리 크기를 재려고 마이크를 잡으면
+  // 말 알아듣기가 소리를 못 받아 「말이 안 들려요」가 돼요 (v0.28.1 고침). 폰에서는 알아들은 말에 맞춰 출렁여요.
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+  if (!mobile) try {
     v.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     if (VO !== v) { v.stream.getTracks().forEach(t => t.stop()); return; }
     v.ctx = new (window.AudioContext || window.webkitAudioContext)(); v.an = v.ctx.createAnalyser(); v.an.fftSize = 256;
@@ -318,8 +321,9 @@ async function voiceMeter() {
     let lv = 0;
     if (v.mode === 'talk') lv = 0.3 + 0.25 * Math.sin(t / 110) * Math.sin(t / 290);
     else if (v.mode === 'listen' && v.an) { v.an.getByteTimeDomainData(buf); let m = 0; for (const x of buf) m = Math.max(m, Math.abs(x - 128)); lv = Math.min(1, m / 60); }
+    else if (v.mode === 'listen' && v.heard) { const a = t - v.heard; lv = a < 700 ? 0.55 * (1 - a / 700) + 0.25 * Math.abs(Math.sin(t / 90)) : 0; } // 폰: 말이 들어올 때마다 출렁
     v.lv += (lv - v.lv) * 0.35;
-    el.style.setProperty('--lv', Math.max(0, v.lv).toFixed(3)); el.classList.toggle('lv', !!v.an || v.mode === 'talk');
+    el.style.setProperty('--lv', Math.max(0, v.lv).toFixed(3)); el.classList.toggle('lv', !!v.an || v.mode === 'talk' || (v.mode === 'listen' && !!v.heard && t - v.heard < 900));
     v.raf = requestAnimationFrame(tick);
   };
   v.raf = requestAnimationFrame(tick);
@@ -337,6 +341,7 @@ function vListen() {
   rec.lang = 'ko-KR'; rec.interimResults = true; v.rec = rec;
   rec.onresult = e => {
     const t = Array.from(e.results).map(r => r[0].transcript).join('');
+    v.heard = performance.now(); // 분홍빛 출렁 (폰)
     $('#vText').textContent = t; if (e.results[e.results.length - 1].isFinal) final = t;
   };
   rec.onerror = e => {
@@ -358,10 +363,11 @@ function vListen() {
   try { rec.start(); } catch (e) { toast('말로 이야기를 시작하지 못했어요'); closeVoice(); }
 }
 // 딸기가 대답해요: 대화창에 글로 남기고, 소리를 켜 뒀으면 읽어 줘요
-function vSay(text) {
+function vSay(text, after = '') {
   return new Promise(res => {
     if (!vAlive()) return res();
     const v = VO; vMode('talk', '말하고 있어요'); $('#vText').textContent = text; add('bot', esc(text));
+    if (after) addEl(after); // 딸기가 한 일(✅/⚠️)은 대답 바로 아래 작은 글로 (v0.28.0)
     const wait = Math.max(1200, text.length * 110);
     if (v.mute || !sayAloud(text, LOOK, $('#vBot'), { volume: v.loud ? 1 : 0.6, done: () => res() })) { setState('talk', $('#vBot')); setTimeout(res, wait); }
   });
@@ -376,9 +382,23 @@ async function vHear(t) {
     closeVoice(); chatRoute(t, tok); return;
   }
   const cmd = await doCmd(t); if (!vAlive()) return;
-  let a = cmd ? cmd.say.replace(/^[⏰🧠⚠️]\s*/u, '') : voiceAnswer(t);
+  let a = cmd ? cmd.say.replace(/^[⏰🧠⚠️]\s*/u, '') : voiceAnswer(t), after = '';
+  // 🗣️ 말로 일 시키기 (v0.28.0): 대화창(agent.js)과 같은 AI — 일정·할 일·기억 넣기/고치기 등
+  if (!a && window.agentVoice) {
+    const g = await agentVoice(t).catch(() => null); if (!vAlive()) return;
+    if (g?.stop) a = g.say.replace(/[🍓💰]/gu, '');
+    else if (g) {
+      const bad = g.done.filter(x => x.startsWith('⚠️')).length;
+      a = aiPlain(g.say) + (bad ? ` 그런데 ${bad}개는 못 했어요. 까닭은 대화창에 적어 둘게요.` : '');
+      if (g.done.length) { after = `<div class="muted ag-done pop">${g.done.map(esc).join('<br>')}</div>`; buzz(bad ? 'fail' : 'ok'); }
+      if (g.wait.length) { // 🛡️ 허락이 필요한 일(지우기·구글 일정·메일 보내기 등)은 화면을 닫고 대화창 카드로
+        await vSay(a + ' 허락이 필요한 일은 대화창에 카드로 띄워 드릴게요.', after); if (!vAlive()) return;
+        const tok = token; closeVoice(); window.agentCard(tok, g.wait); return;
+      }
+    }
+  }
   if (!a) { const r = await aiAsk(t); if (!vAlive()) return; a = r.text ? aiPlain(r.text) : r.stop === 'ask' ? '오늘 무료 AI 한도에 거의 다 와서 멈췄어요. 대화창에 글로 물어보시면 더 쓸지 골라 드릴게요.' : aiStopMsg(r).replace(/[🍓💰]/g, ''); }
-  await vSay(a); if (!vAlive()) return;
+  await vSay(a, after); if (!vAlive()) return;
   v.busy = false; vListen();
 }
 function closeVoice(manual) {
