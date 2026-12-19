@@ -573,3 +573,5 @@ html.school[data-theme=dark] .tab.on{background:#1e3350;color:#74b4ff}
 .td-fold summary::before{content:'▸ ';}
 .td-fold[open] summary::before{content:'▾ ';}
 .td-fold-in{background:var(--card);border-radius:14px;padding:4px 12px;opacity:.65}
+/* 🎚️ 목소리 모양 고르기 (v0.28.3) */
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 10px}.vgrid button{text-align:left;padding:9px 11px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--text);display:flex;flex-direction:column;gap:2px}.vgrid button b{font-size:var(--fs-body)}.vgrid button small{font-size:var(--fs-xs);color:var(--gray)}.vgrid button.on{border-color:var(--berry);background:var(--soft,#fff4f6)}.vgrid button.on b{color:var(--berry)}
