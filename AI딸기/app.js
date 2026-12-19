@@ -306,7 +306,10 @@ function openVoice() {
 // 뒤로 퍼지는 분홍빛: 마이크 소리 크기(읽을 수 있으면) · 딸기가 말할 땐 출렁임
 async function voiceMeter() {
   const v = VO; if (!v) return;
-  try {
+  // 📱 폰(안드로이드·아이폰)은 마이크를 한 곳만 쓸 수 있어요. 소리 크기를 재려고 마이크를 잡으면
+  // 말 알아듣기가 소리를 못 받아 「말이 안 들려요」가 돼요 (v0.28.1 고침). 폰에서는 알아들은 말에 맞춰 출렁여요.
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+  if (!mobile) try {
     v.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     if (VO !== v) { v.stream.getTracks().forEach(t => t.stop()); return; }
     v.ctx = new (window.AudioContext || window.webkitAudioContext)(); v.an = v.ctx.createAnalyser(); v.an.fftSize = 256;
@@ -318,8 +321,9 @@ async function voiceMeter() {
     let lv = 0;
     if (v.mode === 'talk') lv = 0.3 + 0.25 * Math.sin(t / 110) * Math.sin(t / 290);
     else if (v.mode === 'listen' && v.an) { v.an.getByteTimeDomainData(buf); let m = 0; for (const x of buf) m = Math.max(m, Math.abs(x - 128)); lv = Math.min(1, m / 60); }
+    else if (v.mode === 'listen' && v.heard) { const a = t - v.heard; lv = a < 700 ? 0.55 * (1 - a / 700) + 0.25 * Math.abs(Math.sin(t / 90)) : 0; } // 폰: 말이 들어올 때마다 출렁
     v.lv += (lv - v.lv) * 0.35;
-    el.style.setProperty('--lv', Math.max(0, v.lv).toFixed(3)); el.classList.toggle('lv', !!v.an || v.mode === 'talk');
+    el.style.setProperty('--lv', Math.max(0, v.lv).toFixed(3)); el.classList.toggle('lv', !!v.an || v.mode === 'talk' || (v.mode === 'listen' && !!v.heard && t - v.heard < 900));
     v.raf = requestAnimationFrame(tick);
   };
   v.raf = requestAnimationFrame(tick);
@@ -337,6 +341,7 @@ function vListen() {
   rec.lang = 'ko-KR'; rec.interimResults = true; v.rec = rec;
   rec.onresult = e => {
     const t = Array.from(e.results).map(r => r[0].transcript).join('');
+    v.heard = performance.now(); // 분홍빛 출렁 (폰)
     $('#vText').textContent = t; if (e.results[e.results.length - 1].isFinal) final = t;
   };
   rec.onerror = e => {
