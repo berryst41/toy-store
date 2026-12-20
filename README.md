@@ -23,7 +23,7 @@
 | 📌 | [저장 정리 비서](저장-정리-비서) | 인스타에 저장해 둔 릴스·피드를 여러 개 골라 AI가 맛집·레시피·여행·쇼핑으로 정리해 주는 폰 웹앱 | [살펴보기](저장-정리-비서/README.md) · [📌 열기 v0.1.0](https://berryst41.github.io/toy-store/%EC%A0%80%EC%9E%A5-%EC%A0%95%EB%A6%AC-%EB%B9%84%EC%84%9C/) |
 | 📎 | [클로드 공부 노트](클로드-공부-노트) | 인스타·블로그에서 본 클로드 관련 글을 핵심만 정리해서 카드로 쌓아두는 공부 노트 | [살펴보기](클로드-공부-노트/README.md) · [📎 열기](https://berryst41.github.io/toy-store/%ED%81%B4%EB%A1%9C%EB%93%9C-%EA%B3%B5%EB%B6%80-%EB%85%B8%ED%8A%B8/) |
 | 🍓 | [AI 딸기](AI딸기) | 정리·주문을 맡기고 할 일을 챙겨 주는 나만의 AI 에이전트. 딸기 로봇과 대화하고, 브리핑·할 일·일정·메일·🏫 학교(학급·노트·회의록)까지 — AI 비서를 모두 합친 최종판 | [살펴보기](AI딸기/README.md) · [🍓 열기 v0.28.3](https://berryst41.github.io/toy-store/AI%EB%94%B8%EA%B8%B0/) |
-| 🕹️ | [오락실 MT 퀴즈쇼](오락실-MT-퀴즈) | 교사 게임 동아리 MT용 퀴즈 발표 화면. 롤 퀴즈·노래와 게임 BGM 맞히기(유튜브 0.5초~10초 재생)·교사 밸런스 게임·몸으로 말해요·오락실 퀴즈, 팀 점수판·진행자 화면·마지막 시상식까지 | [살펴보기](오락실-MT-퀴즈/README.md) · [🕹️ 열기 v0.4.6](https://berryst41.github.io/toy-store/%EC%98%A4%EB%9D%BD%EC%8B%A4-MT-%ED%80%B4%EC%A6%88/) |
+| 🕹️ | [오락실 MT 퀴즈쇼](오락실-MT-퀴즈) | 교사 게임 동아리 MT용 퀴즈 발표 화면. 롤 퀴즈·노래와 게임 BGM 맞히기(유튜브 0.5초~10초 재생)·교사 밸런스 게임·몸으로 말해요·오락실 퀴즈, 팀 점수판·진행자 화면·마지막 시상식까지 | [살펴보기](오락실-MT-퀴즈/README.md) · [🕹️ 열기 v0.4.7](https://berryst41.github.io/toy-store/%EC%98%A4%EB%9D%BD%EC%8B%A4-MT-%ED%80%B4%EC%A6%88/) |
 | 🤖 | [AI 비서](AI-비서) | (옛 버전 — 이제 🍓 AI 딸기로 합쳤어요. 고장만 고쳐요) 일정·할 일 관리, 쿨메신저 할 일 챙기기, 궁금한 것까지 말로 시키는 폰·PC 겸용 AI 비서 | [살펴보기](AI-비서/README.md) · [🍓 열기 v0.40.5](https://berryst41.github.io/toy-store/ai/) · [📱 캘린더 다리 ⬇️ 받기 v0.5.0](https://github.com/berryst41/toy-store/releases/download/calendar-bridge/calendar-bridge.apk) |
 
 <br>
