@@ -76,8 +76,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 
 /* 표지 */
 .cover{gap:clamp(10px,1.8vh,20px)}
-.cover-logo{margin:8px 0 10px;line-height:0}
-.cover-logo img{display:block;width:min(86vw,calc(clamp(200px,100vh - 555px,58vh) * 1600 / 1132));height:auto;border:6px solid #fff;outline:6px solid var(--pink);border-radius:28px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.cabinet{background:var(--bg);border:8px solid #fff;outline:8px solid var(--pink);border-radius:36px;margin:8px 0;padding:clamp(12px,2.4vh,30px) clamp(20px,5vw,60px);gap:clamp(8px,1.4vh,14px);box-shadow:0 18px 50px rgba(0,0,0,.6);animation:none}
+.cover-logo{margin:0;line-height:0}
+.cover-logo img{display:block;width:min(100%,calc(clamp(174px,100vh - 634px,56vh) * 1500 / 970));height:auto;margin:auto}
 .cover-sub{font-size:clamp(32px,min(5vw,8vh),64px);text-shadow:3px 3px 0 var(--pink)}
 .blink{font-family:var(--pixel);color:var(--gold);font-size:clamp(11px,1.4vw,16px);animation:blink 1.1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
@@ -488,9 +489,12 @@ function render(){
 
   if (s.type==='cover'){
     v.classList.add('cover');
-    v.innerHTML = `<h1 class="cover-logo"><img src="img/logo_oraksil.webp" width="1600" height="1132" alt="오락실"></h1>
-      <p class="big cover-sub">MT 퀴즈쇼</p>
-      <div class="blink">PRESS START</div>
+    v.innerHTML = `<div class="cabinet slide">
+        <div class="eyebrow">TEACHERS' GAME CLUB</div>
+        <h1 class="cover-logo"><img src="img/logo_letters.webp" width="1500" height="970" alt="오락실"></h1>
+        <p class="big cover-sub">MT 퀴즈쇼</p>
+        <div class="blink">PRESS START</div>
+      </div>
       <div class="menu">${PARTS.map(p=>`<button data-p="${p.id}"><small>${p.no}${p.noScore?' · 점수 없음':''}</small><b>${p.title}</b><small>${p.desc}</small></button>`).join('')}</div>
       <p class="note">→ 키나 스페이스로 다음, ← 키로 이전. 시작 전에 <b>팀 설정</b>에서 팀 이름을 정하세요.</p>`;
     v.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>go(slides.findIndex(x=>x.type==='part'&&x.part===b.dataset.p)));
