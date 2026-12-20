@@ -75,10 +75,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .textans{font-family:var(--display);font-size:clamp(36px,6vw,84px);color:var(--gold);margin:0}
 
 /* 표지 */
-.cover{gap:clamp(10px,1.8vh,20px)}
-.cabinet{background:var(--bg);border:8px solid #fff;outline:8px solid var(--pink);border-radius:36px;margin:8px 0;padding:clamp(12px,2.4vh,30px) clamp(20px,5vw,60px);gap:clamp(8px,1.4vh,14px);box-shadow:0 18px 50px rgba(0,0,0,.6);animation:none}
-.cover-logo{margin:0;line-height:0}
-.cover-logo img{display:block;width:min(100%,calc(clamp(174px,100vh - 634px,56vh) * 1500 / 970));height:auto;margin:auto}
+.cover{gap:clamp(8px,1.4vh,16px);margin:-12px auto}
+.cabinet{background:var(--bg);border:8px solid #fff;outline:8px solid var(--pink);border-radius:36px;margin:8px 0;padding:clamp(10px,1.6vh,20px) clamp(16px,4vw,60px);gap:clamp(6px,1.2vh,14px);box-shadow:0 18px 50px rgba(0,0,0,.6);animation:none}
+/* --h 글자 높이, --gap 글자 사이 간격(높이에 대한 비율) */
+.cover-logo{--h:clamp(180px,min(100vh - 530px,40vw),560px);--gap:.11;margin:0;line-height:0;display:flex;justify-content:center;gap:calc(var(--h) * var(--gap))}
+.cover-logo img{display:block;height:var(--h);width:auto;flex:none}
+@media (max-width:700px){.cover-logo{--h:38vw}}
 .cover-sub{font-size:clamp(32px,min(5vw,8vh),64px);text-shadow:3px 3px 0 var(--pink)}
 .blink{font-family:var(--pixel);color:var(--gold);font-size:clamp(11px,1.4vw,16px);animation:blink 1.1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
@@ -88,7 +90,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .menu button:hover{border-color:var(--cyan)}
 .menu b{font-family:var(--display);font-size:26px}
 .menu small{color:var(--dim);font-size:14px}
-@media (min-width:1000px){.cover .menu{grid-template-columns:repeat(5,1fr);gap:12px;max-width:none}.cover .menu button{padding:12px 14px;gap:4px}.cover .menu b{font-size:22px}.cover .menu small{font-size:13px;word-break:keep-all}}
+@media (min-width:1000px){.cover .menu{grid-template-columns:repeat(5,1fr);gap:12px;max-width:none}.cover .menu button{padding:12px 14px;gap:4px}.cover .menu b{font-size:22px}.cover .menu small{font-size:13px;word-break:keep-all}.cover .menu b+small{display:none}}
+@media (max-height:850px) and (min-width:1000px){.cover .blink{display:none}.cover-logo{--h:clamp(180px,min(100vh - 486px,40vw),560px)}}
 
 /* 모자이크 */
 .mosaic{height:min(44vh,480px);max-width:100%;aspect-ratio:308/560;border-radius:16px;border:3px solid var(--cyan);background:#000;image-rendering:pixelated}
@@ -490,8 +493,8 @@ function render(){
   if (s.type==='cover'){
     v.classList.add('cover');
     v.innerHTML = `<div class="cabinet slide">
-        <div class="eyebrow">TEACHERS' GAME CLUB</div>
-        <h1 class="cover-logo"><img src="img/logo_letters.webp" width="1500" height="970" alt="오락실"></h1>
+        <div class="eyebrow">TEACHER'S PLAY-GROUND</div>
+        <h1 class="cover-logo"><img src="img/logo_1.webp" width="520" height="1000" alt="오"><img src="img/logo_2.webp" width="606" height="1000" alt="락"><img src="img/logo_3.webp" width="646" height="1000" alt="실"></h1>
         <p class="big cover-sub">MT 퀴즈쇼</p>
         <div class="blink">PRESS START</div>
       </div>
