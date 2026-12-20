@@ -30,7 +30,7 @@
 [hidden]{display:none!important}
 .q,.big,.winner,.textans,.skillname,.songans .t,.lyric{font-weight:400;font-synthesis:none}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;
   background-image:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.06) 0%,transparent 65%),linear-gradient(rgba(0,0,0,.35) 2px,transparent 2px),linear-gradient(90deg,rgba(0,0,0,.35) 2px,transparent 2px);
   background-size:auto,96px 96px,96px 96px}
 .tape{height:14px;background:repeating-linear-gradient(-45deg,var(--gold) 0 18px,#14151b 18px 36px)}
@@ -67,10 +67,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 
 /* 정답 카드 */
 .answers{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;max-width:1100px}
-.chip{display:flex;flex-direction:column;align-items:center;gap:6px;width:clamp(78px,8.5vw,110px)}
-.chip img{width:100%;aspect-ratio:1;border-radius:12px;border:3px solid var(--gold);background:#000}
-.chip span{font-weight:700;font-size:clamp(14px,1.4vw,19px)}
-.chip.small{width:clamp(64px,6.5vw,84px)}
+.chip{display:flex;flex-direction:column;align-items:center;gap:6px;--w:clamp(64px,min(8.5vw,11vh),110px);min-width:var(--w)}
+.chip img{width:var(--w);aspect-ratio:1;border-radius:12px;border:3px solid var(--gold);background:#000}
+.chip span{white-space:nowrap;font-weight:700;font-size:clamp(14px,1.4vw,19px)}
+.chip.small{--w:clamp(52px,min(6.5vw,9vh),84px)}
 .chip.small span{font-size:clamp(12px,1.1vw,15px)}
 .note{color:var(--dim);font-size:15px}
 .textans{font-family:var(--display);font-size:clamp(36px,6vw,84px);color:var(--gold);margin:0}
@@ -819,7 +819,7 @@ function qText(s){
   return s.type==='final' ? '최종 순위' : '처음 화면';
 }
 function aText(s){
-  if (s.type==='list') return s.ans.map(a=>a[1]).join(', ');
+  if (s.type==='list') return s.ans.map(a=>a[1].replace(/ /g,"\u00a0")).join(', ');
   if (s.type==='mosaic') return s.name;
   if (s.type==='skill') return `${s.name} (${s.key})`;
   if (s.type==='song'){ const x=song(s.i); return `${x.a} - ${x.t} (${x.y})` }
