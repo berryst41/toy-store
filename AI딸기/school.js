@@ -765,12 +765,16 @@ function attDatesOf(s0) {
   return R;
 }
 window.attDatesOf = attDatesOf;
-function addAttByAI(a) {
+// (v0.28.4) 선생님들은 "교외"만 말해도 교외체험학습이에요 — "28일 민수 교외" → 교외체험학습(출석인정)
+const attGyo = x => String(x || '').replace(/교외(?!\s*체험)(\s*학습)?/g, '교외체험학습');
+function addAttByAI(a0) {
+  const a = { ...a0, title: attGyo(a0.title), text: attGyo(a0.text) };
+  if (/체험/.test(a.title) && !/인정|체험|대회|경조|학교장|공결|현장/.test(a.text)) a.text = '출석인정'; // AI가 사유를 '기타'로 줘도 체험학습은 출석인정
   const r = roster(); if (!r.length) return ['⚠️ 출결: 학급 탭에 명렬표가 없어서 못 넣었어요 — 📋 명렬표를 먼저 넣어 주세요'];
   const k = ATT_K.includes(a.mode) ? a.mode : '결석', why = attWhyOf(a), memo = String(a.title || '').trim();
   const okD = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
   // (v0.39.1) 사용자가 한 말(_said)을 먼저 믿어요 — AI가 이름·날짜를 꼬아 줘도 틀리지 않게
-  const said = String(a._said || '');
+  const said = attGyo(a._said);
   const has = (x, s) => !!s.name && (x.includes(s.name) || (s.name.length >= 3 && x.includes(s.name.slice(1)) && r.filter(y => y.name.slice(1) === s.name.slice(1)).length === 1));
   const aiN = (a.values || []).map(s => (String(s).match(/[가-힣]{2,5}/) || [''])[0]).filter(Boolean);
   let inSaid = r.filter(s => has(said, s));
