@@ -28,7 +28,7 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-.q,.big,.winner,.textans,.skillname,.songans .t,.lyric,.btn,.menu b,.dlg h2{font-weight:400;font-synthesis:none}
+.q,.big,.winner,.textans,.skillname,.songans .t,.lyric{font-weight:400;font-synthesis:none}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;
   background-image:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.06) 0%,transparent 65%),linear-gradient(rgba(0,0,0,.35) 2px,transparent 2px),linear-gradient(90deg,rgba(0,0,0,.35) 2px,transparent 2px);
@@ -56,7 +56,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .q em{font-style:normal;color:var(--gold)}
 .sub{color:var(--dim);font-size:clamp(15px,1.6vw,22px);margin:0;text-wrap:balance}
 .big{font-family:var(--display);font-size:clamp(48px,10vw,140px);line-height:1.05;margin:0;text-shadow:4px 4px 0 var(--pink)}
-.btn{font-family:var(--display);font-size:clamp(18px,2vw,26px);padding:12px 26px;border-radius:14px;border:3px solid #fff;background:var(--pink);color:#fff;box-shadow:0 6px 0 #3f2a75}
+.part-ttl{font-family:var(--body);font-weight:900;font-size:clamp(44px,9vw,124px);line-height:1.15;word-break:keep-all}
+.btn{font-family:var(--body);font-weight:700;font-size:clamp(18px,2vw,26px);padding:12px 26px;border-radius:14px;border:3px solid #fff;background:var(--pink);color:#fff;box-shadow:0 6px 0 #3f2a75}
 .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #3f2a75}
 .btn.cyan{background:var(--cyan);color:#001a20;box-shadow:0 6px 0 #0b8ea0}
 .btn.gold{background:var(--gold);color:#221a00;box-shadow:0 6px 0 #a88200}
@@ -88,7 +89,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;width:100%;max-width:900px}
 .menu button{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:20px;text-align:left;display:flex;flex-direction:column;gap:6px}
 .menu button:hover{border-color:var(--cyan)}
-.menu b{font-family:var(--display);font-size:26px}
+.menu b{font-family:var(--body);font-weight:700;font-size:26px}
 .menu small{color:var(--dim);font-size:14px}
 @media (min-width:1000px){.cover .menu{grid-template-columns:repeat(5,1fr);gap:12px;max-width:none}.cover .menu button{padding:12px 14px;gap:4px}.cover .menu b{font-size:22px}.cover .menu small{font-size:13px;word-break:keep-all}.cover .menu b+small{display:none}}
 @media (max-height:850px) and (min-width:1000px){.cover .blink{display:none}.cover-logo{--h:clamp(180px,min(100vh - 486px,40vw),560px)}}
@@ -159,7 +160,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 dialog{background:var(--panel);color:var(--fg);border:2px solid var(--cyan);border-radius:18px;padding:0;width:min(720px,94vw);max-height:88vh}
 dialog::backdrop{background:rgba(0,0,0,.7)}
 .dlg{padding:22px;display:flex;flex-direction:column;gap:14px;max-height:88vh;overflow:auto}
-.dlg h2{font-family:var(--display);font-weight:400;margin:0;font-size:28px}
+.dlg h2{font-family:var(--body);font-weight:700;margin:0;font-size:28px}
 .dlg label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dim)}
 .dlg input,.dlg select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px;font-size:16px;font-family:inherit}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
@@ -183,11 +184,11 @@ body.mode-view #stage .slide{animation:none}
 .host .box{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:18px 20px}
 .host .lbl{font-weight:700;font-size:13px;color:var(--cyan);letter-spacing:.1em;margin-bottom:8px}
 .host .hq{font-size:clamp(18px,2.4vw,26px);font-weight:700;white-space:pre-line}
-.host .ha{font-family:var(--display);font-weight:400;font-size:clamp(28px,4.4vw,52px);color:var(--gold);line-height:1.25}
+.host .ha{font-family:var(--body);font-weight:700;font-size:clamp(28px,4.4vw,52px);color:var(--gold);line-height:1.25}
 .host .ha.small{font-family:var(--body);font-weight:700;font-size:clamp(16px,2vw,22px);line-height:1.6}
 .host .nx{color:var(--dim);font-size:16px;white-space:pre-line}
 .sheet{width:min(860px,100%);margin:0 auto;display:flex;flex-direction:column;gap:10px;text-align:left}
-.sheet h2{font-family:var(--display);font-weight:400;font-size:26px;margin:18px 0 4px;color:var(--gold)}
+.sheet h2{font-family:var(--body);font-weight:700;font-size:26px;margin:18px 0 4px;color:var(--gold)}
 .sheet .it{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:3.2em 1fr;gap:4px 10px}
 .sheet .no{font-family:var(--pixel);font-size:12px;color:var(--cyan);padding-top:3px}
 .sheet .qq{white-space:pre-line}
@@ -506,7 +507,7 @@ function render(){
   else if (s.type==='part'){
     const p = PARTS.find(p=>p.id===s.part);
     v.innerHTML = `<div class="eyebrow">STAGE ${PARTS.indexOf(p)+1}</div>
-      <h1 class="big">${p.no}<br>${p.title}</h1>
+      <h1 class="big part-ttl">${p.no}<br>${p.title}</h1>
       <p class="sub">${p.desc}</p>
       <div class="trophy">${p.noScore?'점수 없이 쉬어 가요':'🏆 점수는 맨 마지막 시상식에서 합쳐요'}</div>`;
   }
