@@ -82,7 +82,7 @@
 .main > .card:nth-of-type(3),.main > .sec:nth-of-type(3){animation-delay:.1s}
 .main > .card:nth-of-type(n+4),.main > .sec:nth-of-type(n+4){animation-delay:.14s}
 /* v0.27.2 탭을 옮겼다 돌아와 다시 붙인 말풍선·카드는 다시 튀어 오르지 않게 (지우기 bye·깜빡 hint는 그대로) */
-.main > .still:not(.bye):not(.hint){animation:none}
+.main > .still:not(.bye):not(.hint),.replay > .still:not(.bye):not(.hint){animation:none}
 @keyframes riseBlur{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
 
 /* 움직임 줄이기를 켠 기기는 움직임을 거의 없애요 */
