@@ -169,7 +169,8 @@ const inputBar = () => `<div class="reply-bar" id="replyBar"><span></span><butto
   <div class="inp"><button class="plus" aria-label="더하기">${ic('plus')}</button>
   <input id="msg" placeholder="딸기에게 부탁하기" autocomplete="off"><button class="go" id="go" aria-label="말하기">${ic('mic', 20)}</button></div>`;
 const drawer = () => `<div class="scrim" data-act="close"></div><aside class="drawer"><h3>🍓 지난 대화</h3>
-  <div class="past press newchat" data-act="newchat">✨ 새 대화 시작하기<small>지금 대화는 보관함에 남아요</small></div>
+  <div class="past press newchat" data-act="tomain">💬 메인 대화<small>늘 이어지는 대화예요</small></div>
+  <div class="past press newchat" data-act="newchat">✨ 새 대화 시작하기<small>잠깐 따로 이야기하고 메인 대화로 돌아와요</small></div>
   <div id="pastList">${[['오늘', '아침 브리핑'], ['오늘', '겨울방학 준비물 주문'], ['어제', '운동화 가격 지켜보기'], ['12월 6일', '동학년 회식 약속'], ['12월 5일', '결석 서류 챙기기']]
     .map(([d, t]) => `<div class="past press" data-act="close">${t}<small>${d}</small></div>`).join('')}</div><div class="acct" id="acct"></div></aside><div class="toast" id="toast"></div>`;
 
@@ -222,14 +223,15 @@ function scrollDown(isNew = true) {
 // 말풍선 넣기
 let lastWho = '';
 function add(who, html, { avatar = '', raw = false } = {}) {
-  if (!main().querySelector('.day')) main().insertAdjacentHTML('afterbegin', `<div class="day">${md()}</div>`); // 날짜 줄
+  const ds = main().querySelectorAll('.day'), dl = `<div class="day">${md()}</div>`; // 날짜 줄 — 메인 대화는 며칠씩 이어지니 날이 바뀌면 한 줄 더
+  if (!ds.length) main().insertAdjacentHTML('afterbegin', dl); else if (ds[ds.length - 1].textContent !== md()) main().insertAdjacentHTML('beforeend', dl);
   const row = document.createElement('div');
   row.className = `row ${who === 'me' ? 'me' : 'bot'} pop ${lastWho === who ? 'tight' : ''}`;
   row.innerHTML = (who !== 'me' && avatar ? `<span class="mini-av">${avatar}</span>` : '') +
     (raw ? html : `<div class="bubble">${html}</div>`) +
     (who === 'me' && avatar ? `<span class="mini-av">${avatar}</span>` : '');
   main().appendChild(row); lastWho = who; scrollDown();
-  if (who === 'me') keepConvo(); // 내가 말하면 이 대화는 보관해요
+  if (who === 'me') { keepConvo(); saveSoon(150); } // 내가 말하면 이 대화는 보관해요
   return row;
 }
 function addCard(html) {
@@ -546,15 +548,16 @@ phone.addEventListener('click', e => {
   if (a?.dataset.act === 'menu') { phone.classList.add('open'); fillPast(); } // 25단계: 열 때마다 진짜 대화로 다시
   if (a?.dataset.act === 'close') phone.classList.remove('open');
   if (a?.dataset.act === 'newchat') { phone.classList.remove('open'); buzz(); newChat(); }
+  if (a?.dataset.act === 'tomain') { phone.classList.remove('open'); buzz(); goMain(); }
   if (a?.dataset.act === 'back') show(1);
   if (a?.dataset.act === 'look') { buzz(); show(6); }
-  if (g && g.matches('.tab,.past')) { phone.classList.remove('open'); const n = +g.dataset.go; show(n); } // 카드 단추(data-go="ok" 등)는 여기서 안 받아요
+  if (g && g.matches('.tab,.past')) { phone.classList.remove('open'); const n = +g.dataset.go; if (n === 1 && curScreen === 1 && CONVO?.side) goMain(); else show(n); } // 카드 단추(data-go="ok" 등)는 여기서 안 받아요
   const pp = e.target.closest('[data-past]'); if (pp) { phone.classList.remove('open'); openConvo(pp.dataset.past); }
   const vg = e.target.closest('[data-vgo]'); if (vg) { buzz(); show(1); }
 });
 
 const today = new Date();
-const md = (d = today) => `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
+const md = (d = new Date()) => `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
 const plus = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
 
 // ───────── 10단계 아침 브리핑 — AI 비서 자료를 읽어 딸기식 카드로 ─────────
@@ -727,10 +730,12 @@ function wireBrief(card, B) {
 }
 // 📦 다시 연 대화의 브리핑 카드 살리기 (v0.28.5)
 // 저장된 대화는 글자만 남아 단추가 안 눌려요 → 오늘 카드는 지금 자료로 다시 그려 단추를 잇고, 지난 날 카드는 누르면 까닭을 알려 줘요.
+const oldBrief = card => { card.removeAttribute('id'); card.onclick = () => toast('지난 날 브리핑이라 여기서는 체크할 수 없어요'); };
 function reviveBriefs(root) {
   root.querySelectorAll('.brief').forEach(card => {
-    card.classList.remove('live', 'reload'); // 저장할 때 남은 표시는 지워요
-    if (card.querySelector('.bf-h b')?.textContent !== md(new Date())) { card.onclick = () => toast('지난 날 브리핑이라 여기서는 체크할 수 없어요'); return; }
+    card.classList.remove('live', 'reload'); card.removeAttribute('id'); // 저장할 때 남은 표시는 지워요
+    if (card.querySelector('.bf-h b')?.textContent !== md()) { oldBrief(card); return; }
+    card.id = 'briefCard';
     const wake = async () => {
       card.classList.add('reload');
       const B = await loadBrief().catch(() => null);
@@ -741,6 +746,7 @@ function reviveBriefs(root) {
       }
       const draw = () => { markNew(B); card.innerHTML = briefInner(B); saveBrief(B); };
       draw(); card.classList.add('live'); wireBrief(card, B);
+      if (card.isConnected && !awayFromEnd) main().scrollTop = main().scrollHeight; // 카드 높이가 바뀌어도 맨 아래 그대로
       addGoogle(B).then(g => { if (g) draw(); });
     };
     wake();
@@ -1444,12 +1450,19 @@ const IDB = (() => {
 const saving = () => !!(user && !DEMO); // 로그인했을 때만 보관해요 (둘러보기·자동 재생은 안 남겨요)
 
 // 💬 대화록: 화면이 바뀔 때마다 새 대화. 내가 한 말이 하나라도 있으면 저절로 저장 (말이 바뀌면 1.2초 뒤)
-let CONVO = null, convoObs = null, convoT = 0;
+let CONVO = null, convoObs = null, convoT = 0, convoDue = 0;
+// 말이 바뀌면 조금 뒤 저장. 글이 계속 흘러나와도 2.5초 넘게는 안 미뤄요. 내가 한 말은 바로(0.15초) — 앱을 금방 꺼도 남게 (v0.29.0)
+function saveSoon(ms = 1200) {
+  const now = Date.now(); if (!convoT) convoDue = now + 2500;
+  convoDue = Math.min(convoDue, ms < 1200 ? now + ms : convoDue);
+  clearTimeout(convoT); convoT = setTimeout(saveConvo, Math.max(0, Math.min(ms, convoDue - now)));
+}
 function startConvo(screen, old) {
   flushConvo(); convoObs?.disconnect(); convoObs = null;
   CONVO = old || { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(), screen, title: '', keep: false, mode: window.DGMode?.cur() || '' }; // H5: 🏫/🏠 대화방 꼬리표
+  CONVO.room = window.DGMode?.cur() || '';
   const m = main(); if (!m) return;
-  convoObs = new MutationObserver(() => { clearTimeout(convoT); convoT = setTimeout(saveConvo, 1200); });
+  convoObs = new MutationObserver(() => saveSoon());
   convoObs.observe(m, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
 }
 function flushConvo() { if (convoT) { clearTimeout(convoT); convoT = 0; saveConvo(); } }
@@ -1467,46 +1480,137 @@ function convoHtml() {
 }
 async function saveConvo() {
   convoT = 0;
-  if (!CONVO || !saving() || !CONVO.keep) return;
+  if (!CONVO || !saving() || !CONVO.keep || CONVO.pending) return; // pending: 메인 대화를 아직 불러오는 중
   const first = main()?.querySelector('.row.me .bubble');
   if (!CONVO.title && first) { const q = first.cloneNode(true); q.querySelector('.quote')?.remove(); CONVO.title = q.textContent.trim().slice(0, 40) || '대화'; }
   const meN = main()?.querySelectorAll('.row.me').length || 0;
-  try { await IDB.put('convos', { id: CONVO.id, uid: user.id, at: CONVO.at, up: Date.now(), title: CONVO.title || '대화', screen: CONVO.screen, mode: CONVO.mode || '', n: meN, html: convoHtml() }); } catch (e) {}
+  try { await IDB.put('convos', { id: CONVO.id, uid: user.id, at: CONVO.at, up: Date.now(), title: CONVO.title || '대화', screen: CONVO.screen, mode: CONVO.mode || '', n: meN, bday: CONVO.bday || '', ag: CONVO.ag?.slice(-16), ai: CONVO.ai?.slice(-16), html: convoHtml() }); } catch (e) {}
 }
+// 앱을 닫거나 다른 앱으로 갈 때 마지막 말까지 바로 저장
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushConvo(); });
+addEventListener('pagehide', () => flushConvo());
 const keepConvo = () => { if (CONVO) CONVO.keep = true; };
 const convoId = () => { keepConvo(); return CONVO?.id || ''; };
 
 // 💬 탭을 옮겨도 대화 그대로 (v0.27.2, 사용자 요청 2026-12-19)
 // 전에는 다른 탭에 갔다 오면 대화 화면을 처음부터 다시 그려서(브리핑 다시 모으기) 기다려야 했어요.
 // 이제는 대화 화면을 떠날 때 #main 안의 말풍선·카드를 그대로 떼어 두었다가(CHATS), 돌아오면 다시 붙여요.
-//  · 🏫/🏠 모드마다 따로 둬요(대화방이 모드마다 달라서). 날짜가 바뀌었거나 다른 계정이면 새로 시작(아침 브리핑).
+//  · 🏫/🏠 모드마다 따로 둬요(대화방이 모드마다 달라서). 다른 계정이면 새로 시작.
 //  · 차례 번호(token)도 그때 것으로 되돌려서, 기다리던 카드 단추([허락] 등)와 오던 AI 대답이 이어서 돼요.
-//  · ☰ 서랍 「✨ 새 대화 시작하기」를 누르면 새로 시작해요(지금 대화는 보관함에 남아요).
+// 💬 메인 대화 (v0.29.0, 사용자 요청 2026-12-22): 모드마다 하나씩, 앱을 껐다 켜거나 날이 바뀌어도 늘 같은 대화창.
+//  · 이 기기 보관함(convos)에서 다시 불러오고(attachMain), 어느 대화가 메인인지는 ddalgi.main {계정|모드: 대화 id}에 적어요.
+//  · 날이 바뀌면 새 창이 아니라 그 아래에 날짜 줄 + 오늘 브리핑이 붙어요(briefFlow, CONVO.bday).
+//  · 「✨ 새 대화」와 지난 대화 열기는 곁가지(CONVO.side) — 메인은 그대로 두고 잠깐 써요. ↩️ 줄·대화 탭·앱 다시 열기로 메인에 돌아와요.
 const SUGBAR = '<button class="sugbar" id="sugbar" hidden></button>';
 const CHATS = {}; let chatLive = false, BACKW = [];
 const chatKey = () => window.DGMode?.cur() || '';
+const SIDEBAR = '<button class="sugbar" data-act="tomain"><span>↩️ 메인 대화로 돌아가기</span><small>잠깐 쓰는 대화</small></button>';
+const sideKey = k => k + '*side';
 function stashChat() {
   const m = main(); if (!chatLive || !m || !CONVO || DEMO) return;
-  const k = CONVO.mode ?? chatKey();
-  CHATS[k] = { m, convo: CONVO, tok: token, who: lastWho, top: m.scrollTop, end: m.scrollHeight - m.scrollTop - m.clientHeight < 60, day: ymd(), uid: user?.id || '' };
+  const k = CONVO.room ?? chatKey();
+  CHATS[CONVO.side ? sideKey(k) : k] = { m, convo: CONVO, tok: token, who: lastWho, top: m.scrollTop, end: m.scrollHeight - m.scrollTop - m.clientHeight < 60, day: ymd(), uid: user?.id || '' };
   pruneBack();
 }
+// 곁가지 대화가 있으면 그걸(오늘 것만), 없으면 메인 대화를
 function takeChat() {
-  const k = chatKey(), s = CHATS[k]; delete CHATS[k];
-  const ok = s && s.day === ymd() && s.uid === (user?.id || '')
-    && (s.m.querySelector('#briefCard,.row.me,.replay,.vbrief')); // 브리핑을 다 모으기 전에 떠났으면 새로
-  if (!ok) { pruneBack(); return null; }
+  const k = chatKey(), uid = user?.id || '', sd = CHATS[sideKey(k)];
+  delete CHATS[sideKey(k)];
+  if (sd && sd.day === ymd() && sd.uid === uid) return sd;
+  const s = CHATS[k]; delete CHATS[k];
+  if (!s || s.uid !== uid) { pruneBack(); return null; }
   return s;
 }
-function dropChat() { delete CHATS[chatKey()]; pruneBack(); }
+// 곁가지로 넘어가기 전: 메인 대화는 두고, 쓰던 곁가지는 저장만 하고 치워요
+function leaveForSide() {
+  if (!CONVO?.side) stashChat();
+  chatLive = false; delete CHATS[sideKey(chatKey())];
+  flushConvo(); convoObs?.disconnect(); convoObs = null; CONVO = null;
+  pruneBack();
+}
+function goMain() {
+  if (curScreen === 1 && chatLive && CONVO && !CONVO.side) { main().scrollTop = main().scrollHeight; return; }
+  if (CONVO?.side) chatLive = false;
+  delete CHATS[sideKey(chatKey())]; return show(1);
+}
+// 딸기가 기억하는 앞말(AI에게 함께 보내는 것)도 대화마다 따로
+function useHist(c) { window.AG_HIST = c.ag ||= []; AI_HIST = c.ai ||= []; }
+const MAINK = 'ddalgi.main';
+const mainId = mode => store(MAINK, {})[`${user?.id}|${mode}`];
+const isMainId = id => Object.values(store(MAINK, {})).includes(id);
+// 지금 막 그린 대화 화면에 메인 대화를 이어 붙여요 (그 사이 쓴 말이 있으면 그 위로)
+async function attachMain() {
+  const c = CONVO, m = main(); if (DEMO || !c) return;
+  c.pending = true;
+  try {
+    if (!await whoAmI()) return;
+    const id = mainId(c.mode), rec = id ? await IDB.get('convos', id) : null; // 읽기 오류면 catch로 — 메인 자리를 덮어쓰지 않아요
+    if (rec && rec.uid === user.id) {
+      const box = document.createElement('div'); box.className = 'replay'; box.innerHTML = rec.html;
+      await trimMain(box, rec);
+      [...box.children].forEach(x => x.classList.add('still'));
+      const ds = box.querySelectorAll('.day'), nd = m.querySelector('.day');
+      if (nd && ds.length && ds[ds.length - 1].textContent === nd.textContent) nd.remove(); // 같은 날짜 줄이 두 번 안 나오게
+      m.prepend(box); fillImgs(box); reviveBriefs(box);
+      c.id = rec.id; c.at = rec.at; c.bday = rec.bday || '';
+      c.ag.unshift(...(rec.ag || [])); c.ai.unshift(...(rec.ai || []));
+      if (m.isConnected) m.scrollTop = m.scrollHeight;
+    } else keep(MAINK, { ...store(MAINK, {}), [`${user.id}|${c.mode}`]: c.id });
+    c.title = '메인 대화'; c.keep = true;
+  } catch (e) { /* 보관함을 못 읽으면 이번만 새 대화로 */ }
+  finally { c.pending = false; if (CONVO === c && c.keep) saveSoon(); }
+}
+// 메인 대화가 너무 길어지면 오래된 앞쪽 절반을 보관함으로 옮겨요 (지우지 않아요)
+async function trimMain(box, rec) {
+  const kids = [...box.children]; if (kids.length <= 400 && rec.html.length < 1.2e6) return;
+  const old = document.createElement('div'); kids.slice(0, kids.length >> 1).forEach(k => old.append(k.cloneNode(true)));
+  const ds = old.querySelectorAll('.day'), last = ds[ds.length - 1]?.textContent || '';
+  try {
+    await IDB.put('convos', { ...rec, id: rec.id + '-' + Date.now().toString(36), up: rec.up, title: `지난 메인 대화${last ? ` (~${last})` : ''}`, bday: '', n: old.querySelectorAll('.row.me').length, html: old.innerHTML });
+    kids.slice(0, kids.length >> 1).forEach(k => k.remove());
+    if (last && !box.querySelector('.day')) box.insertAdjacentHTML('afterbegin', `<div class="day">${last}</div>`);
+  } catch (e) {}
+}
+// ☀️ 오늘 브리핑을 지금 대화 아래에 (하루 한 번, 메인 대화에만)
+async function briefFlow(tok) {
+  const c = CONVO; if (!c || c.side || c.busy || c.bday === ymd()) return;
+  c.busy = true;
+  try {
+    main().querySelectorAll('[data-hi]').forEach(x => x.remove()); // 모으다 만 인사는 치우고 다시
+    main().querySelectorAll('.brief').forEach(oldBrief);
+    const h = new Date().getHours();
+    const hello = h < 11 ? '좋은 아침이에요!' : h < 17 ? '좋은 오후예요!' : h < 21 ? '오늘 하루 수고 많았어요!' : '늦게까지 수고 많아요!';
+    const say = botSays(tok, `${hello} 오늘 챙길 것을 모아 볼게요 ☀️`, { think: 700, state: 'work' })
+      .then(ok => { if (ok && tok === token) { const rs = main().querySelectorAll('.row.bot'); rs[rs.length - 1]?.setAttribute('data-hi', '1'); } return ok; });
+    const [ok, B] = await Promise.all([say, DEMO ? SAMPLE() : loadBrief()]);
+    if (!ok || tok !== token) return;
+    markNew(B);
+    const card = addCard(`<div class="card brief" id="briefCard">${briefInner(B)}</div>`);
+    main().querySelectorAll('[data-hi]').forEach(x => x.removeAttribute('data-hi'));
+    wireBrief(card, B); saveBrief(B); c.bday = ymd();
+    // 구글 일정·메일은 조금 늦게 와요 → 오면 카드를 다시 그려요
+    if (B.real) addGoogle(B).then(g => { if (g && tok === token) { markNew(B); card.innerHTML = briefInner(B); saveBrief(B); } });
+    await sleep(800); if (tok !== token) return;
+    await tellDeliveries(tok); if (tok !== token) return;
+    await tellConn(tok); if (tok !== token) return;
+    await suggest(tok, B);
+  } finally { c.busy = false; }
+}
+// 앱을 켜 둔 채 날이 바뀌었으면, 돌아왔을 때 오늘 브리핑을 이어 붙여요
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !DEMO && curScreen === 1 && chatLive && CONVO?.bday && !CONVO.pending) briefFlow(token); });
+// 다시 불러온 대화 속 옛 단추(허락·고르기)는 이어서 할 수 없어요 → 아무 일도 없는 대신 까닭을 알려 줘요 (브리핑 카드는 따로 살려요)
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('.replay button, .replay a.btn'); if (!b || b.closest('.brief')) return;
+  e.preventDefault(); e.stopPropagation(); toast('지난 단추라 안 눌려요. 다시 말해 주시면 할게요');
+}, true);
 function restoreChat(st) {
   token = st.tok; lastWho = st.who;
-  frame({ head: headChat(), between: SUGBAR, foot: `<div class="foot">${inputBar()}${tabs(0)}</div>`, rec: false });
+  frame({ head: headChat(), between: st.convo.side ? SIDEBAR : SUGBAR, foot: `<div class="foot">${inputBar()}${tabs(0)}</div>`, rec: false });
   const m = main(), kids = [...st.m.childNodes];
   kids.forEach(k => k.classList?.add('still')); // 다시 붙일 때 말풍선·카드가 하나씩 다시 튀어 오르지 않게(motion.css .still, 계속 붙여 둠)
   m.append(...kids);
   if (st.end) m.scrollTop = m.scrollHeight; else { m.scrollTop = st.top; awayFromEnd = true; }
-  startConvo(st.convo.screen, st.convo); chatLive = true; curScreen = 1;
+  startConvo(st.convo.screen, st.convo); useHist(st.convo); chatLive = true; curScreen = 1;
   sugBar(token);
   pruneBack(); // 기다리던 AI 대답·단추를 깨워요
 }
@@ -1526,11 +1630,11 @@ function chatFrame() {
   newTok(); clearTimers(); lastWho = ''; curScreen = 1; phone.classList.remove('open');
   const st = takeChat();
   if (st) restoreChat(st);
-  else { frame({ head: headChat(), between: SUGBAR, foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` }); chatLive = true; sugBar(token); }
+  else { frame({ head: headChat(), between: SUGBAR, foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` }); useHist(CONVO); chatLive = true; sugBar(token); attachMain(); }
   return token;
 }
-// ☰ 「✨ 새 대화 시작하기」
-function newChat() { chatLive = false; dropChat(); show(1, { fresh: true }); }
+// ☰ 「✨ 새 대화 시작하기」 — 메인 대화는 그대로 두고 잠깐 따로
+function newChat() { leaveForSide(); show(1, { side: true }); }
 
 // 📷 사진·📄 파일을 보관함에 (20MB까지, 이 기기 안에만)
 async function saveFile(f) {
@@ -1618,7 +1722,7 @@ async function openVaultItem(x) {
   buzz();
   if (x.sample) return toast('로그인하면 누르자마자 그 대화로 가요');
   if (x.convo && (x.k === 'chat' || x.k === 'receipt' || x.k === 'book')) return openConvo(x.convo);
-  if (x.k === 'brief') { if (x.day === ymd()) return show(1); return openBriefDay(x); }
+  if (x.k === 'brief') { if (x.day === ymd()) { delete CHATS[sideKey(chatKey())]; return show(1, { brief: true }); } return openBriefDay(x); }
   if (x.k === 'receipt') {
     const o = x.o, S = SHOPS[o.shop] || { name: o.shop };
     return sheet(`<div class="sh-h">🧾 <b>${esc(S.name)} 주문</b></div><div class="kv"><span>주문한 날</span><b>${md(new Date(o.at))}</b></div>
@@ -1647,21 +1751,25 @@ async function openVaultItem(x) {
 async function openConvo(id) {
   const c = await IDB.get('convos', id).catch(() => null);
   if (!c) return toast('그 대화를 찾지 못했어요');
-  chatLive = false; dropChat(); const tok = newTok(); clearTimers(); lastWho = ''; ctl.querySelectorAll('button').forEach(b => b.classList.remove('on'));
-  frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>`, rec: false });
+  if (isMainId(id)) { // 메인 대화를 고르면 곁가지로 열지 않고 메인으로
+    if (c.mode && window.DGMode && c.mode !== DGMode.cur()) DGMode.flip();
+    return goMain();
+  }
+  leaveForSide(); const tok = newTok(); clearTimers(); lastWho = ''; ctl.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+  curScreen = 1; frame({ head: headChat(), between: SIDEBAR, foot: `<div class="foot">${inputBar()}${tabs(0)}</div>`, rec: false });
   main().innerHTML = `<div class="rp-note">📦 보관함에서 연 지난 대화 · ${md(new Date(c.at))}</div><div class="replay">${c.html}</div>`;
   await fillImgs(main());
   main().scrollTop = main().scrollHeight;
-  startConvo(c.screen, { id: c.id, at: c.at, screen: c.screen, title: c.title, keep: true, mode: c.mode || window.DGMode?.cur() || '' });
+  startConvo(c.screen, { id: c.id, at: c.at, screen: c.screen, title: c.title, keep: true, side: true, bday: c.bday, ag: c.ag, ai: c.ai, mode: c.mode || window.DGMode?.cur() || '' }); useHist(CONVO);
   reviveBriefs(main()); // ☀️ 브리핑 체크가 다시 눌리게
-  chatLive = true; curScreen = 1; // 이 대화가 이제 「지금 대화」 — 탭을 옮겨도 남아요
+  chatLive = true; // 곁가지 대화 — 메인으로 돌아갈 때까지 탭을 옮겨도 남아요
   return tok;
 }
 // 지난 날 브리핑 (그날 적어 둔 것)
 function openBriefDay(x) {
-  chatLive = false; dropChat(); newTok(); clearTimers(); lastWho = '';
-  frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
-  chatLive = true; curScreen = 1;
+  leaveForSide(); newTok(); clearTimers(); lastWho = ''; curScreen = 1;
+  frame({ head: headChat(), between: SIDEBAR, foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+  CONVO.side = true; useHist(CONVO); chatLive = true;
   const b = x.b;
   main().innerHTML = `<div class="rp-note">📦 보관함 · ${md(new Date(x.day + 'T00:00:00'))} 브리핑</div>`;
   addCard(`<div class="card vbrief"><b>☀️ ${md(new Date(x.day + 'T00:00:00'))}</b><p>${esc(b.sum || '')}</p>
@@ -1671,7 +1779,7 @@ function openBriefDay(x) {
 // ☰ 지난 대화 목록 (로그인하면 진짜 대화)
 async function fillPast() {
   const el = $('#pastList'); if (!el || !saving()) return;
-  const cs = (await IDB.all('convos').catch(() => [])).filter(c => c.uid === user.id && (!c.mode || !window.DGMode || c.mode === DGMode.cur())).sort((a, b) => (b.up || b.at) - (a.up || a.at)).slice(0, 8); // H5: 지금 모드 대화만
+  const cs = (await IDB.all('convos').catch(() => [])).filter(c => c.uid === user.id && !isMainId(c.id) && (!c.mode || !window.DGMode || c.mode === DGMode.cur())).sort((a, b) => (b.up || b.at) - (a.up || a.at)).slice(0, 8); // H5: 지금 모드 대화만
   el.innerHTML = cs.length ? cs.map(c => `<div class="past press" data-past="${c.id}">${esc(c.title)}<small>${dayHead(c.up || c.at)}</small></div>`).join('') + '<div class="past press" data-go="7">📦 보관함에서 모두 보기</div>'
     : '<div class="past muted">아직 지난 대화가 없어요</div>';
 }
@@ -1877,7 +1985,8 @@ async function openSet(k, D, redraw) {
     el.querySelector('#wipe').onclick = async e => {
       const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 비워요'; return; }
       if (saving()) { for (const st of ['convos', 'files']) for (const x of await IDB.all(st).catch(() => [])) if (x.uid === user.id) await IDB.del(st, x.id).catch(() => {}); }
-      ['ddalgi.briefs', 'ddalgi.orders', TCKEY].forEach(k => localStorage.removeItem(k));
+      Object.keys(CHATS).forEach(k => delete CHATS[k]); pruneBack(); // 두고 온 대화도 함께 비워요
+      ['ddalgi.briefs', 'ddalgi.orders', TCKEY, MAINK].forEach(k => localStorage.removeItem(k));
       await window.Store?.clear().catch(() => {}); if (user) window.Store?.start(); // H1: 이 기기에 받아 둔 자료도 비우고 서버에서 다시 받아요
       $('.sh-scrim')?.remove(); toast('이 기기 보관함을 비웠어요'); redraw(true);
     };
@@ -1965,23 +2074,18 @@ const SCREENS = {
   } },
 
   // 1. 아침 브리핑 (10단계: 로그인하면 AI 비서의 진짜 자료, 아니면 예시)
-  1: { name: '☀️ 브리핑', async run(tok) {
-    frame({ head: headChat(), between: SUGBAR, foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
+  1: { name: '☀️ 브리핑', async run(tok, opt = {}) {
+    const foot = `<div class="foot">${inputBar()}${tabs(0)}</div>`;
+    if (opt.side) { // ✨ 새 대화: 메인 대화는 두고 잠깐 따로 (브리핑 없이 빈 창)
+      frame({ head: headChat(), between: SIDEBAR, foot }); CONVO.side = true; useHist(CONVO); chatLive = true;
+      await botSays(tok, '새 대화예요. 무엇을 도와드릴까요? 🍓', { think: 300 }); return;
+    }
+    frame({ head: headChat(), between: SUGBAR, foot }); useHist(CONVO);
     chatLive = true; // 탭을 옮겨도 이 대화를 두고 가요(CHATS)
     sugBar(tok); // H4: 🧭 맡겨 볼 만한 일 → 위 한 줄 카드
-    const h = new Date().getHours();
-    const hello = h < 11 ? '좋은 아침이에요!' : h < 17 ? '좋은 오후예요!' : h < 21 ? '오늘 하루 수고 많았어요!' : '늦게까지 수고 많아요!';
-    const [ok, B] = await Promise.all([botSays(tok, `${hello} 오늘 챙길 것을 모아 볼게요 ☀️`, { think: 700, state: 'work' }), DEMO ? SAMPLE() : loadBrief()]);
-    if (!ok || tok !== token) return;
-    markNew(B);
-    const card = addCard(`<div class="card brief" id="briefCard">${briefInner(B)}</div>`);
-    wireBrief(card, B); saveBrief(B);
-    // 구글 일정·메일은 조금 늦게 와요 → 오면 카드를 다시 그려요
-    if (B.real) addGoogle(B).then(g => { if (g && tok === token) { markNew(B); card.innerHTML = briefInner(B); saveBrief(B); } });
-    await sleep(800); if (tok !== token) return;
-    await tellDeliveries(tok); if (tok !== token) return;
-    await tellConn(tok); if (tok !== token) return;
-    await suggest(tok, B);
+    await attachMain(); if (tok !== token) return; // 💬 늘 이어지는 메인 대화 (v0.29.0)
+    if (CONVO.bday === ymd()) { await tellDeliveries(tok); return; }
+    await briefFlow(tok);
     await sleep(1500);
     if (DEMO && tok === token) { openLp($('#main .row.bot .bubble')); await sleep(1800); closeLp(); } // 길게 누르기 메뉴 보여 주기
   } },
@@ -2719,6 +2823,12 @@ const SEC_READY = (async () => {
   }
 })();
 let curScreen = 0, curPrev = 0;
+// ☀️ 알림·보관함에서 오늘 브리핑을 열면 그 카드가 보이게
+async function toBrief(tok) {
+  for (let i = 0; i < 20 && tok === token && !$('#briefCard'); i++) await sleep(200);
+  const c = $('#briefCard'); if (tok !== token || !c) return;
+  awayFromEnd = true; c.scrollIntoView({ block: 'start' });
+}
 async function show(n, opt) {
   stashChat(); chatLive = false; // 💬 지금 대화는 지우지 않고 잠깐 두고 가요 (v0.27.2)
   flushConvo(); convoObs?.disconnect(); convoObs = null; CONVO = null; curScreen = n;
@@ -2726,10 +2836,12 @@ async function show(n, opt) {
   phone.classList.remove('scr-in', 'scr-back'); void phone.offsetWidth; phone.classList.add('scr-in'); if (opt?.back != null || n < curPrev) phone.classList.add('scr-back'); curPrev = n; // 23단계: 0.3초 전환
   setTimeout(() => { if (tok === token) phone.classList.remove('scr-in', 'scr-back'); }, 450);
   ctl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.n == n));
-  const st = n === 1 && !opt?.fresh ? takeChat() : null; // 💬 대화 탭으로 돌아오면 두고 간 대화를 그대로
+  const st = n === 1 && !opt?.side ? takeChat() : null; // 💬 대화 탭으로 돌아오면 두고 간 대화를 그대로
   if (st) tok = st.tok;
   later(() => { if (tok === token) afterShow(n, tok); }, 700); // 19단계: 시간대 딸기 · 진행 막대
-  if (st) restoreChat(st); else await SCREENS[n].run(tok, opt);
+  const run = st ? (restoreChat(st), st.convo.pending ? null : briefFlow(tok)) : SCREENS[n].run(tok, opt);
+  if (opt?.brief) toBrief(tok);
+  await run;
   return tok === token;
 }
 // H4: 뒤에 읽히는 파일(today.js의 화면 9·10)까지 다 읽은 뒤 시작해요
@@ -2740,7 +2852,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const start = SCREENS[Q.get('s')] ? +Q.get('s') : 0; // 주소에 ?s= 가 없으면 첫 실행부터
     const ans = Q.get('ans'), voice = Q.get('voice');
     if (ans || voice || Q.get('brief')) history.replaceState(null, '', location.pathname + '?s=' + start); // 새로 고침해도 또 하지 않게
-    show(start).then(() => {});
+    show(start, Q.get('brief') ? { brief: true } : undefined).then(() => {});
     if (ans === 'yes' || ans === 'no') setTimeout(() => answerFromPush(ans), 900); // 알림의 [허락]/[안 함]
     if (voice) setTimeout(() => openVoice(), 900); // 홈 화면 「🎤 딸기와 말하기」
   }
