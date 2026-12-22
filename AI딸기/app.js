@@ -725,6 +725,27 @@ function wireBrief(card, B) {
     if (bl) talkAbout(B, B.lines[+bl.dataset.bl], redraw);
   };
 }
+// 📦 다시 연 대화의 브리핑 카드 살리기 (v0.28.5)
+// 저장된 대화는 글자만 남아 단추가 안 눌려요 → 오늘 카드는 지금 자료로 다시 그려 단추를 잇고, 지난 날 카드는 누르면 까닭을 알려 줘요.
+function reviveBriefs(root) {
+  root.querySelectorAll('.brief').forEach(card => {
+    card.classList.remove('live', 'reload'); // 저장할 때 남은 표시는 지워요
+    if (card.querySelector('.bf-h b')?.textContent !== md(new Date())) { card.onclick = () => toast('지난 날 브리핑이라 여기서는 체크할 수 없어요'); return; }
+    const wake = async () => {
+      card.classList.add('reload');
+      const B = await loadBrief().catch(() => null);
+      card.classList.remove('reload');
+      if (!B?.real || B.errors.length) { // 못 읽었으면 옛 카드를 그대로 두고, 누르면 다시 해 봐요
+        card.onclick = () => { toast('⚠️ 브리핑을 다시 읽는 중이에요. 잠시 뒤 눌러 주세요'); wake(); };
+        return;
+      }
+      const draw = () => { markNew(B); card.innerHTML = briefInner(B); saveBrief(B); };
+      draw(); card.classList.add('live'); wireBrief(card, B);
+      addGoogle(B).then(g => { if (g) draw(); });
+    };
+    wake();
+  });
+}
 // 할 일 체크 → AI 비서(ai_items) / 쿨메신저(ai_cool)에도 그대로
 async function toggleTodo(B, x, redraw) {
   const was = !!x.done; x.done = !was; redraw();
@@ -1632,6 +1653,7 @@ async function openConvo(id) {
   await fillImgs(main());
   main().scrollTop = main().scrollHeight;
   startConvo(c.screen, { id: c.id, at: c.at, screen: c.screen, title: c.title, keep: true, mode: c.mode || window.DGMode?.cur() || '' });
+  reviveBriefs(main()); // ☀️ 브리핑 체크가 다시 눌리게
   chatLive = true; curScreen = 1; // 이 대화가 이제 「지금 대화」 — 탭을 옮겨도 남아요
   return tok;
 }
