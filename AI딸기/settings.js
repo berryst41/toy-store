@@ -184,7 +184,7 @@
       <div id="sFound" class="chips"></div>
       <p class="muted" id="sNow">${pick ? `지금: ${esc(pick.name)}` : '아직 안 골랐어요'}</p>
       <div class="fr"><label class="fl">학년<input id="sg" type="number" min="1" max="6" value="${esc(String(s.grade || ''))}" class="field"></label><label class="fl">반<input id="sc" value="${esc(String(s.cls || ''))}" placeholder="3 또는 바다" class="field"></label></div>
-      <p class="muted">시간표·급식·학사일정은 🏫 학교 탭(학급 → ☀️ 오늘·📚 시간표)에서 보여요. 학교를 옮기면 🔍로 새 학교만 다시 골라요.</p>
+      <p class="muted">시간표·급식·학사일정은 🏫 학교 탭(학급 → ☀️ 오늘, 📚 수업 → 시간표)에서 보여요. 학교를 옮기면 🔍로 새 학교만 다시 골라요.</p>
       <div class="btns"><button class="btn white" data-close="1">닫기</button><button class="btn berry" id="sSave">저장</button></div>`);
     el.querySelector('#sFind').onclick = async () => {
       const q = el.querySelector('#sq').value.trim(); if (!q) return toast('학교 이름을 넣어 주세요');

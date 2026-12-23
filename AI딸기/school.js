@@ -3439,6 +3439,45 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss5">
 #tool .kgsh{display:inline-block;animation:kgsh .25s infinite alternate}@keyframes kgsh{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
 </style>`);
 
+/* ───────── 🗂️ 학급 메뉴 묶기 (v0.36.0, 사용자 요청 2026-12-23) ─────────
+   단추 17개를 윗줄 묶음 6개 + 아랫줄 그 묶음의 화면으로. 화면 이름표(clsTab)는 그대로라 다른 곳에서 바로 가기(data-ct-go 등)도 그대로 돼요.
+   묶음을 누르면 그 묶음에서 마지막에 보던 화면이 열려요(ls cgLast). 새 화면을 만들면 CGRP에도 넣어요(빠뜨리면 📁 서류에 보여요). */
+const CGRP = [
+  ['day', '☀️ 오늘', ['today', 'kt', 'log']],
+  ['stu', '🧒 학생', ['att', 'counsel', 'chk', 'roster']],
+  ['les', '📚 수업', ['tt', 'prog', 'res', 'tools']],
+  ['evl', '📊 평가', ['eval', 'sgb']],
+  ['doc', '📁 서류', ['files', 'bud', 'pw']],
+  ['fnd', '🔎 조회', ['find']],
+];
+const cgTabs = g => { const known = CGRP.flatMap(x => x[2]); return [...g[2], ...(g[0] === 'doc' ? CTABS.map(x => x[0]).filter(k => !known.includes(k)) : [])].filter(k => CFN[k]); };
+const cgLast = () => { try { return JSON.parse(ls.get('cgLast') || '{}'); } catch (e) { return {}; } }; // ls는 글자만 담아서 JSON으로
+const cgOf = k => CGRP.find(g => cgTabs(g).includes(k)) || CGRP[0];
+{
+  const _r = cRender;
+  cRender = (...a) => {
+    const out = _r(...a), cur = CFN[clsTab] ? clsTab : 'today', g = cgOf(cur), last = cgLast(), tabs = cgTabs(g);
+    if (last[g[0]] !== cur) ls.set('cgLast', JSON.stringify({ ...last, [g[0]]: cur }));
+    const name = k => CTABS.find(x => x[0] === k)?.[1] || k;
+    $('clsSub').innerHTML = `<div class="cg">${CGRP.map(x => `<button class="chip ${x === g ? 'on' : ''}" data-cg="${x[0]}">${x[1]}</button>`).join('')}</div>`
+      + (tabs.length > 1 ? `<div class="cs">${tabs.map(k => `<button class="${k === cur ? 'on' : ''}" data-ct="${k}">${name(k)}</button>`).join('')}</div>` : '');
+    return out;
+  };
+  $('clsSub').addEventListener('click', e => {
+    const b = e.target.closest('[data-cg]'); if (!b) return;
+    const g = CGRP.find(x => x[0] === b.dataset.cg), tabs = cgTabs(g), was = cgLast()[g[0]];
+    clsTab = tabs.includes(was) ? was : tabs[0]; ls.set('clsTab', clsTab); cRender(); $('pClass').scrollTop = 0;
+  });
+}
+document.head.insertAdjacentHTML('beforeend', `<style id="kyCss6">
+#scRoot #clsSub{display:block;padding:0;margin-bottom:10px}
+#scRoot #clsSub .cg{display:flex;flex-wrap:wrap;gap:6px}
+#scRoot #clsSub .cg .chip{font-size:13.5px;padding:7px 12px}
+#scRoot #clsSub .cs{display:flex;flex-wrap:wrap;gap:0 4px;margin-top:6px;border-bottom:1px solid var(--line)}
+#scRoot #clsSub .cs button{border:0;background:none;color:var(--sub);font:inherit;font-size:13px;font-weight:600;padding:8px 9px;margin-bottom:-1px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+#scRoot #clsSub .cs button.on{color:var(--main);border-color:var(--main);font-weight:800}
+</style>`);
+
 /* ===================== 딸기에 붙이기 (tools/school-tab.js) ===================== */
 // 딸기에 붙이기: 「🏫 학교」 탭(화면 10) · 🏫⇄🏠 모드 · 서버 설정 받기 (build-school.js가 school.js 맨 끝에 붙여요)
 // school.js·class.js의 이름(cRender, nRender, goAtt, MAUTO, maRender, maWire, scPull, neisRefresh …)을 그대로 써요.
@@ -3520,6 +3559,7 @@ function applyMode() {
     window.dispatchEvent(new Event('dgmode')); // H6: 📋 오늘 탭이 다른 모드 것을 다시 접어요(today.js)
   }
   dgLastMode = md;
+  scTTShow(); // 모드가 바뀌면 📚 시간표 단추도 보이기·숨기기
 }
 // 💬 대화 화면 머리 오른쪽 빈자리에 🏫/🏠 단추 (frame을 살짝 감싸요)
 {
@@ -3528,21 +3568,76 @@ function applyMode() {
     _frame(o);
     if (curScreen === 1 || curScreen === 5) { const g = document.querySelector('#phone .head .round.ghost:last-child'); if (g) g.outerHTML = modeBtn(); }
     const inp = document.getElementById('msg'); if (inp && isSchool()) inp.placeholder = '학교 일 부탁하기 (예: 민수 오늘 결석)';
-    // 📚 학교 모드 대화 화면 위: 학교 탭 시간표로 바로 가는 단추 (사용자 요청 2026-12-23)
-    if (curScreen === 1 && isSchool()) { const h = document.querySelector('#phone .head'); if (h && !document.getElementById('scTT')) h.insertAdjacentHTML('afterend', scTTBtn()); }
+    scTTShow(); // 📚 학교 모드면 어느 화면에서나 시간표 단추 (사용자 요청 2026-12-23)
   };
 }
-function scTTBtn() {
-  const d = today(), tt = ttFor(d), np = nowPeriod(), n = tt.filter(Boolean).length;
-  const now = !schoolDay(d) ? '오늘은 쉬는 날' : np >= 0 && tt[np] ? `지금 ${np + 1}교시 <b>${esc(tt[np])}</b>` : n ? `오늘 ${n}교시` : '';
-  return `<button class="sugbar" id="scTT" data-sctt="1"><span>📚 시간표 보기</span>${now ? `<small>${now}</small>` : ''}</button>`;
+// ── 📚 시간표 바로 보기 (v0.36.0): 학교 모드의 모든 화면 머리 아래 단추 → 그 자리에서 쪽지로 열려요 ──
+const ttMins = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+function scTTNow() { // 지금 몇 교시인지 · 쉬는 시간이면 다음 교시
+  const d = today(); if (!schoolDay(d)) return '오늘은 쉬는 날';
+  const tt = ttFor(d), ps = ttCfg().periods, np = nowPeriod(), n = tt.filter(Boolean).length; if (!n) return '';
+  if (np >= 0 && tt[np]) return `지금 ${np + 1}교시 <b>${esc(tt[np])}</b>`;
+  const t = new Date(), now = t.getHours() * 60 + t.getMinutes(), nx = tt.findIndex((x, i) => x && ttMins((ps[i] || '').split('-')[0]) > now);
+  return nx >= 0 ? `다음 ${nx + 1}교시 <b>${esc(tt[nx])}</b>` : '오늘 수업 끝';
 }
-document.addEventListener('click', e => {
-  if (!e.target.closest('[data-sctt]')) return;
-  e.preventDefault(); if (typeof buzz === 'function') buzz();
-  clsTab = 'tt'; ls.set('clsTab', 'tt'); kyView = 'week'; ls.set('kyView', 'week'); kyMon = kyStart(); kyDay = kyToday();
-  SC_PAGE = 'pClass'; ls.set('dgScPage', 'pClass'); show(10);
-});
+const scTTBtn = () => { const now = scTTNow(); return `<button class="sugbar" id="scTT" data-sctt="1"><span>📚 시간표 보기</span>${now ? `<small>${now}</small>` : ''}</button>`; };
+function scTTShow() {
+  const old = document.getElementById('scTT'), h = document.querySelector('#phone > .head');
+  if (!isSchool() || !h || curScreen === 0 || curScreen === 6) return old?.remove(); // 첫 화면·꾸미기는 빼요
+  if (old) { const n = scTTBtn(); if (old.outerHTML !== n) old.outerHTML = n; } else h.insertAdjacentHTML('afterend', scTTBtn());
+}
+setInterval(() => { if (!document.hidden) scTTShow(); }, 30e3); // 교시가 바뀌면 글자도 바꿔요
+let ttPopDay = '', ttPopView = ls.get('ttPop', 'day');
+function ttPopHtml() {
+  const ps = ttCfg().periods, t = today(), np = nowPeriod(), wk = ttPopView === 'week', mon = monOf(ttPopDay);
+  const head = `<div class="sh-h"><b>📚 시간표</b><span class="ttp-v"><button class="chip ${wk ? '' : 'on'}" data-ttv="day">하루</button><button class="chip ${wk ? 'on' : ''}" data-ttv="week">한 주</button></span></div>
+    <div class="ttp-n"><button class="chip" data-ttd="-1" aria-label="앞">‹</button><b>${wk ? `${dLabel(mon)} ~ ${dLabel(addDays(mon, 4))}` : `${dLabel(ttPopDay)}`}</b><button class="chip" data-ttd="0">오늘</button><button class="chip" data-ttd="1" aria-label="뒤">›</button></div>`;
+  let body;
+  if (wk) {
+    const ds = [0, 1, 2, 3, 4].map(i => addDays(mon, i)), tb = ds.map(d => schoolDay(d) ? ttFor(d) : []), n = Math.max(0, ...tb.map(x => x.reduce((m, v, i) => v ? i + 1 : m, 0)));
+    body = n ? `<table class="ttp-w"><tr><th></th>${ds.map((d, i) => `<th class="${d === t ? 'on' : ''}">${'월화수목금'[i]}</th>`).join('')}</tr>${Array.from({ length: n }, (_, i) => `<tr><th>${i + 1}</th>${tb.map((x, k) => `<td class="${ds[k] === t ? 'on' : ''}${ds[k] === t && i === np ? ' now' : ''}">${esc(x[i] || '')}</td>`).join('')}</tr>`).join('')}</table>` : '';
+  } else {
+    const tt = schoolDay(ttPopDay) ? ttFor(ttPopDay) : [], notes = LSN(ttPopDay)?.n || {};
+    body = tt.map((x, i) => x ? `<div class="ttp-r ${ttPopDay === t && i === np ? 'now' : ''}"><i>${i + 1}</i><div><b>${esc(x)}</b>${notes[i] ? `<small>${esc(notes[i])}</small>` : ''}</div><span>${esc(ps[i] || '')}</span></div>` : '').join('');
+    if (!body && !schoolDay(ttPopDay)) body = '<p class="muted" style="text-align:center;padding:18px 0">수업이 없는 날이에요</p>';
+  }
+  return head + (body || '<p class="muted" style="text-align:center;padding:18px 0">시간표가 아직 없어요. 아래 단추로 넣어 주세요</p>')
+    + '<div class="btns"><button class="btn white" data-close="1">닫기</button><button class="btn berry" data-ttgo="1">✏️ 메모·고치기</button></div>';
+}
+function openTTPop() {
+  ttPopDay = today(); if (ttPopView === 'week' && [0, 6].includes(dowOf(ttPopDay))) ttPopDay = kyStart();
+  const el = sheet(ttPopHtml()); el.classList.add('ttp');
+  el.onclick = e => {
+    const v = e.target.closest('[data-ttv]')?.dataset.ttv, n = e.target.closest('[data-ttd]')?.dataset.ttd;
+    if (v) { ttPopView = v; ls.set('ttPop', v); }
+    else if (n != null) {
+      if (n === '0') ttPopDay = today();
+      else if (ttPopView === 'week') ttPopDay = addDays(ttPopDay, 7 * n);
+      else do ttPopDay = addDays(ttPopDay, +n); while ([0, 6].includes(dowOf(ttPopDay))); // 주말은 건너뛰어요
+    } else if (e.target.closest('[data-ttgo]')) {
+      document.querySelector('.sh-scrim')?.remove();
+      clsTab = 'tt'; ls.set('clsTab', 'tt'); kyView = 'week'; ls.set('kyView', 'week'); kyMon = kyStart(); kyDay = kyToday();
+      if (![0, 6].includes(dowOf(ttPopDay))) { kyMon = monOf(ttPopDay); kyDay = ttPopDay; }
+      SC_PAGE = 'pClass'; ls.set('dgScPage', 'pClass'); return show(10);
+    } else return;
+    el.innerHTML = ttPopHtml();
+  };
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-sctt]')) { e.preventDefault(); if (typeof buzz === 'function') buzz(); openTTPop(); } });
+document.head.insertAdjacentHTML('beforeend', `<style id="scTTCss">
+.ttp .sh-h b{flex:1}.ttp-v{display:flex;gap:6px}.ttp .chip{min-height:34px}.ttp .chip.on{background:var(--berry);color:#fff;border-color:var(--berry)}
+.ttp-n{display:flex;align-items:center;gap:6px;margin-bottom:8px}.ttp-n b{flex:1}
+.ttp-r{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;border-bottom:1px solid var(--line)}
+.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0}.ttp-r b{font-size:var(--fs-tm)}.ttp-r small{display:block;color:var(--gray);font-size:var(--fs-cap)}.ttp-r span{color:var(--gray);font-size:var(--fs-xs)}
+.ttp-r.now{background:var(--berry);border-color:transparent}.ttp-r.now *{color:#fff}
+.ttp-w{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center}.ttp-w tr>:first-child{width:24px}
+.ttp-w th{font-size:var(--fs-cap);color:var(--gray);padding:4px 0}.ttp-w th.on{color:var(--berry)}
+.ttp-w td{background:var(--pink50);border-radius:8px;padding:10px 2px;font-size:var(--fs-cap);font-weight:700;word-break:keep-all;overflow-wrap:anywhere}.ttp-w td.on{box-shadow:inset 0 0 0 1.5px var(--berry)}.ttp-w td.now{background:var(--berry);color:#fff}
+@media (display-mode:standalone) and (min-width:820px){
+  .phone > #scTT{width:760px;margin:0 0 8px;align-self:center}
+  .sh-scrim:has(.ttp){align-items:center;justify-content:center}.csheet.ttp{width:460px;border-radius:22px}
+}
+</style>`);
 // 새 일정·할 일엔 지금 모드 꼬리표 + 분류(⭐·업무·회의…) — AI 비서 put()과 같게
 {
   const _put = Store.put;
