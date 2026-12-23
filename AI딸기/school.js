@@ -3487,7 +3487,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss5">
 
 /* ───────── 🗂️ 학급 메뉴 묶기 (v0.36.0, 사용자 요청 2026-12-23) ─────────
    단추 17개를 윗줄 묶음 6개 + 아랫줄 그 묶음의 화면으로. 화면 이름표(clsTab)는 그대로라 다른 곳에서 바로 가기(data-ct-go 등)도 그대로 돼요.
-   묶음을 누르면 그 묶음에서 마지막에 보던 화면이 열려요(ls cgLast). 새 화면을 만들면 CGRP에도 넣어요(빠뜨리면 📁 서류에 보여요). */
+   단추를 누르면 늘 그 아래 항목 중 맨 앞이 열려요(사용자 요청 v0.38.7, 전엔 마지막에 보던 화면). 새로 보기(하위 단추)를 만들면 cgFirst에도 넣어요. 새 화면을 만들면 CGRP에도 넣어요(빠뜨리면 📁 서류에 보여요). */
 const CGRP = [
   ['day', '☀️ 오늘', ['today', 'kt', 'log']],
   ['stu', '🧒 학생', ['att', 'counsel', 'chk', 'roster']],
@@ -3497,22 +3497,22 @@ const CGRP = [
   ['fnd', '🔎 조회', ['find']],
 ];
 const cgTabs = g => { const known = CGRP.flatMap(x => x[2]); return [...g[2], ...(g[0] === 'doc' ? CTABS.map(x => x[0]).filter(k => !known.includes(k)) : [])].filter(k => CFN[k]); };
-const cgLast = () => { try { return JSON.parse(ls.get('cgLast') || '{}'); } catch (e) { return {}; } }; // ls는 글자만 담아서 JSON으로
+// 화면 안의 보기를 모두 맨 앞으로 (날짜·학생 고르기는 그대로 둬요). 바로 가기(data-ct-go·조회 결과)는 이걸 안 거쳐서 가리킨 곳이 그대로 열려요
+function cgFirst() { kyView = 'week'; kpView = 'prog'; ktView = 'todo'; csView = 'list'; evView = 'list'; kaView = 'day'; evOpen = ''; ckOpen = ''; rsF = ''; for (const [k, v] of [['kyView', 'week'], ['kpView', 'prog'], ['ktView', 'todo'], ['csView', 'list'], ['evView', 'list']]) ls.set(k, v); }
 const cgOf = k => CGRP.find(g => cgTabs(g).includes(k)) || CGRP[0];
 {
   const _r = cRender;
   cRender = (...a) => {
-    const out = _r(...a), cur = CFN[clsTab] ? clsTab : 'today', g = cgOf(cur), last = cgLast(), tabs = cgTabs(g);
-    if (last[g[0]] !== cur) ls.set('cgLast', JSON.stringify({ ...last, [g[0]]: cur }));
+    const out = _r(...a), cur = CFN[clsTab] ? clsTab : 'today', g = cgOf(cur), tabs = cgTabs(g);
     const name = k => CTABS.find(x => x[0] === k)?.[1] || k;
     $('clsSub').innerHTML = `<div class="cg">${CGRP.map(x => `<button class="chip ${x === g ? 'on' : ''}" data-cg="${x[0]}">${x[1]}</button>`).join('')}</div>`
       + (tabs.length > 1 ? `<div class="cs">${tabs.map(k => `<button class="${k === cur ? 'on' : ''}" data-ct="${k}">${name(k)}</button>`).join('')}</div>` : '');
     return out;
   };
+  $('clsSub').addEventListener('click', e => { if (e.target.closest('[data-ct]')) cgFirst(); }, true); // 아랫줄 단추: 화면을 그리기 전에 먼저
   $('clsSub').addEventListener('click', e => {
     const b = e.target.closest('[data-cg]'); if (!b) return;
-    const g = CGRP.find(x => x[0] === b.dataset.cg), tabs = cgTabs(g), was = cgLast()[g[0]];
-    clsTab = tabs.includes(was) ? was : tabs[0]; ls.set('clsTab', clsTab); cRender(); $('pClass').scrollTop = 0;
+    cgFirst(); clsTab = cgTabs(CGRP.find(x => x[0] === b.dataset.cg))[0]; ls.set('clsTab', clsTab); cRender(); $('pClass').scrollTop = 0;
   });
 }
 document.head.insertAdjacentHTML('beforeend', `<style id="kyCss6">
@@ -3549,7 +3549,10 @@ function scGo(p) {
   if (curScreen === 10 && document.contains(SC_ROOT)) return scShowPage(p);
   SC_PAGE = p; show(10);
 }
-$('scPills').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { if (typeof buzz === 'function') buzz(); scShowPage(b.dataset.p); } };
+$('scPills').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; if (typeof buzz === 'function') buzz();
+  if (b.dataset.p === 'pClass') { cgFirst(); clsTab = 'today'; ls.set('clsTab', clsTab); } // 누르면 늘 맨 앞 항목부터 (v0.38.7)
+  if (b.dataset.p === 'pNote' && !REC) { flushNote(); noteOpen = ''; noteF = 'all'; ls.set('noteF', noteF); } // 녹음 중이면 그 노트를 그대로
+  scShowPage(b.dataset.p); };
 
 const modeBtn = () => `<button class="round modeb" data-dgmode="1" title="눌러서 🏫 학교 ⇄ 🏠 일상 바꾸기" aria-label="모드 바꾸기">${isSchool() ? '🏫' : '🏠'}</button>`;
 SCREENS[10] = { name: '🏫 학교', async run(tok) {

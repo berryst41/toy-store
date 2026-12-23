@@ -16,7 +16,10 @@ function scGo(p) {
   if (curScreen === 10 && document.contains(SC_ROOT)) return scShowPage(p);
   SC_PAGE = p; show(10);
 }
-$('scPills').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { if (typeof buzz === 'function') buzz(); scShowPage(b.dataset.p); } };
+$('scPills').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; if (typeof buzz === 'function') buzz();
+  if (b.dataset.p === 'pClass') { cgFirst(); clsTab = 'today'; ls.set('clsTab', clsTab); } // 누르면 늘 맨 앞 항목부터 (v0.38.7)
+  if (b.dataset.p === 'pNote' && !REC) { flushNote(); noteOpen = ''; noteF = 'all'; ls.set('noteF', noteF); } // 녹음 중이면 그 노트를 그대로
+  scShowPage(b.dataset.p); };
 
 const modeBtn = () => `<button class="round modeb" data-dgmode="1" title="눌러서 🏫 학교 ⇄ 🏠 일상 바꾸기" aria-label="모드 바꾸기">${isSchool() ? '🏫' : '🏠'}</button>`;
 SCREENS[10] = { name: '🏫 학교', async run(tok) {
