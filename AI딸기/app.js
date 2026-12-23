@@ -653,6 +653,7 @@ function saveBrief(B) {
   st[ymd()] = { keys: [...B.events, ...B.todos].map(x => x.key), sum: briefSum(B), events: B.events.map(e => [e.time, e.title]), todos: B.todos.map(x => [x.title, x.due, !!x.done]), at: Date.now() };
   Object.keys(st).sort().slice(0, -30).forEach(k => delete st[k]); // 30일치만
   try { localStorage.setItem(BKEY, JSON.stringify(st)); } catch (e) {}
+  window.VSync?.soon();
 }
 const openTodos = B => B.todos.filter(x => !x.done);
 const nextEvent = B => B.events.find(e => (hm2m(e.time) ?? -1) > nowM());
@@ -679,7 +680,7 @@ function briefInner(B) {
   const dTag = x => !x.due ? '' : `<span class="tag ${dDiff(x.due) <= 0 ? 'red' : ''}">${dueTxt(x.due)}</span>`;
   const MAX = B.showAll ? 99 : 6;
   const tds = B.todos.slice(0, MAX).map(x => { const i = L({ type: 'todo', x });
-    return `<div class="li td ${x.done ? 'done' : ''}" data-bl="${i}"><button class="ck" data-ck="${i}" aria-label="${x.done ? '다시 할 일로' : '끝냄'}">${ic('check', 13, 3.4)}</button><span class="tx">${x.src === 'cool' ? '📨 ' : ''}${esc(x.title)}${x.isNew ? ' ✨' : ''}</span>${x.done ? '' : dTag(x)}</div>`; }).join('')
+    return `<div class="li td ${x.done ? 'done' : ''}${x === B.popNow ? ' now' : ''}" data-bl="${i}"><button class="ck" data-ck="${i}" aria-label="${x.done ? '다시 할 일로' : '끝냄'}">${ic('check', 13, 3.4)}</button><span class="tx">${x.src === 'cool' ? '📨 ' : ''}${esc(x.title)}${x.isNew ? ' ✨' : ''}</span>${x.done ? '' : dTag(x)}</div>`; }).join('')
     + (B.todos.length > MAX ? `<button class="more" data-bf="all">그 밖에 ${B.todos.length - MAX}개 더 보기 ⌄</button>` : B.showAll && B.todos.length > 6 ? '<button class="more" data-bf="all">접기 ⌃</button>' : '');
   const M = B.mail, cnt = M?.cnt || {};
   const pills = Object.keys(MAILCAT).filter(k => cnt[k]).map(k => `<span class="mp">${MAILCAT[k]} ${cnt[k]}</span>`).join('');
@@ -748,7 +749,8 @@ function reviveBriefs(root) {
 }
 // 할 일 체크 → AI 비서(ai_items) / 쿨메신저(ai_cool)에도 그대로
 async function toggleTodo(B, x, redraw) {
-  const was = !!x.done; x.done = !was; redraw();
+  const was = !!x.done; x.done = !was;
+  B.popNow = x; redraw(); B.popNow = null; // 카드를 통째로 다시 그려도 방금 누른 칸만 움직이게
   if (x.done) { setState('happy'); buzz('ok'); later(() => setState(''), 1200); } else buzz();
   if (!B.real) { toast(x.done ? '끝! 🎉 (둘러보기라 저장은 안 해요)' : '다시 할 일로 돌렸어요'); return true; }
   let error = null;
@@ -1000,7 +1002,7 @@ async function shopFlow(tok, L) {
     const data = { id, title: `📦 ${S.name} 주문 도착 확인 (${items[0].n}${items.length > 1 ? ` 외 ${items.length - 1}개` : ''})`, due: order.arrive, made: ymd(), done: false, shopOrder: order.id, shop: ship.shop, items: items.map(x => x.n), orderedAt: order.at };
     try { const { error } = await sb.from('ai_items').upsert({ id, kind: 'todo', data, deleted: false, user_id: user.id }); if (!error) order.todo = id; } catch (e) {}
   }
-  const orders = store('ddalgi.orders', []); orders.unshift(order); keep('ddalgi.orders', orders.slice(0, 100));
+  const orders = store('ddalgi.orders', []); orders.unshift(order); keep('ddalgi.orders', orders.slice(0, 100)); window.VSync?.soon();
   const drawDone = () => card.innerHTML = `<div class="ord-h"><span class="ok">${ic('check', 16, 3)}</span><b>주문 완료!</b></div>${thumbsHtml(names())}
     <div class="kv"><span>쇼핑몰</span><b>${S.name}</b></div><div class="kv"><span>품목</span><b>${items.length}개</b></div>
     <div class="kv"><span>도착 예정</span><b>${when.getMonth() + 1}월 ${when.getDate()}일쯤</b></div>
@@ -1012,7 +1014,7 @@ async function shopFlow(tok, L) {
     const a = e.target.closest('[data-act2]')?.dataset.act2; if (!a) return; buzz();
     if (a === 'track') { window.open(S.track, '_blank', 'noopener'); return; }
     const t = token; card.onclick = null;
-    const os = store('ddalgi.orders', []), o = os.find(y => y.id === order.id); if (o) { o.status = 'canceled'; keep('ddalgi.orders', os); }
+    const os = store('ddalgi.orders', []), o = os.find(y => y.id === order.id); if (o) { o.status = 'canceled'; keep('ddalgi.orders', os); window.VSync?.soon(); }
     if (order.todo) { try { await sb.from('ai_items').update({ deleted: true }).eq('id', order.todo); } catch (e) {} }
     card.querySelector('.ord-h').innerHTML = '<b>🚫 주문 취소로 적어 뒀어요</b>'; card.querySelector('.btns').remove(); card.classList.add('faded');
     await botSays(t, `쇼핑몰 주문도 꼭 취소해 주세요. 주문 내역을 열어 드릴게요.`, { think: 400 }) && actChips([[`🧾 ${S.name} 주문 내역`, async () => { window.open(S.track, '_blank', 'noopener'); }]]);
@@ -1063,7 +1065,7 @@ async function checkDeliveries() {
     f.todo.data = data; ok.push(f);
     if (f.note.id.startsWith('mail:')) usedMail.push(f.note.id);
     else { const r = rows.find(x => x.id === f.note.id); await sb.from('ai_items').update({ data: { ...r.data, used: f.todo.id } }).eq('id', f.note.id); }
-    const os = store('ddalgi.orders', []), o = os.find(y => y.id === data.shopOrder); if (o) { o.status = 'delivered'; o.deliveredAt = f.note.at; keep('ddalgi.orders', os); }
+    const os = store('ddalgi.orders', []), o = os.find(y => y.id === data.shopOrder); if (o) { o.status = 'delivered'; o.deliveredAt = f.note.at; keep('ddalgi.orders', os); window.VSync?.soon(); }
   }
   keep('ddalgi.delivMail', usedMail.slice(-100));
   // 30일 지난 폰 배송 알림은 정리
@@ -1430,7 +1432,7 @@ async function startSug(s) {
 }
 
 // ───────── 16단계 보관함 — 딸기가 만든 것 모음 ─────────
-// 이 기기 안(IndexedDB, 무료·서버 안 씀)에 대화록·사진·파일을 두고, 브리핑(ddalgi.briefs)·주문(ddalgi.orders)·예약(ai_tasks)을 함께 모아 보여 줘요.
+// 이 기기 안(IndexedDB)에 먼저 두고 sync.js가 서버와 맞춰요(v0.35.0). 대화록·사진·파일을 두고, 브리핑(ddalgi.briefs)·주문(ddalgi.orders)·예약(ai_tasks)을 함께 모아 보여 줘요.
 const IDB = (() => {
   let p;
   const db = () => p ||= new Promise((res, rej) => {
@@ -1465,13 +1467,24 @@ function convoHtml() {
   if (h.length > 1.5e6) h = h.replace(/src="data:image\/[^"]+"/g, ''); // 너무 크면 일꾼 화면 사진은 빼요
   return h;
 }
-async function saveConvo() {
+let SAVEQ = Promise.resolve();
+function saveConvo() {
   convoT = 0;
   if (!CONVO || !saving() || !CONVO.keep) return;
   const first = main()?.querySelector('.row.me .bubble');
   if (!CONVO.title && first) { const q = first.cloneNode(true); q.querySelector('.quote')?.remove(); CONVO.title = q.textContent.trim().slice(0, 40) || '대화'; }
-  const meN = main()?.querySelectorAll('.row.me').length || 0;
-  try { await IDB.put('convos', { id: CONVO.id, uid: user.id, at: CONVO.at, up: Date.now(), title: CONVO.title || '대화', screen: CONVO.screen, mode: CONVO.mode || '', n: meN, html: convoHtml() }); } catch (e) {}
+  const C = CONVO, uid = user.id, n = main()?.querySelectorAll('.row.me').length || 0;
+  if (C.opened && n <= C.n0) return; // 지난 대화를 열어 보기만 했으면 그대로 둬요
+  C.opened = false;
+  const html = convoHtml();
+  // 차례대로 하나씩 저장 (v0.35.0). 그사이 다른 기기에서 이 대화를 이어 갔거나 지웠으면(up이 달라요) 서로 덮지 않게 새 대화로 남겨요
+  return SAVEQ = SAVEQ.then(async () => {
+    const cur = await IDB.get('convos', C.id).catch(() => null);
+    if (C.last != null && cur?.up !== C.last) { if (n <= C.n0) return; C.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+    const up = Date.now();
+    await IDB.put('convos', { id: C.id, uid, at: C.at, up, title: C.title || '대화', screen: C.screen, mode: C.mode || '', n, html });
+    C.last = up; C.n0 = n; window.VSync?.soon();
+  }).catch(() => {});
 }
 const keepConvo = () => { if (CONVO) CONVO.keep = true; };
 const convoId = () => { keepConvo(); return CONVO?.id || ''; };
@@ -1532,19 +1545,19 @@ function chatFrame() {
 // ☰ 「✨ 새 대화 시작하기」
 function newChat() { chatLive = false; dropChat(); show(1, { fresh: true }); }
 
-// 📷 사진·📄 파일을 보관함에 (20MB까지, 이 기기 안에만)
+// 📷 사진·📄 파일을 보관함에 (20MB까지, 이 기기에 먼저 두고 sync.js가 서버에도 올려요)
 async function saveFile(f) {
   if (!saving() || f.size > 20 * 1024 * 1024) return '';
   const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  try { await IDB.put('files', { id, uid: user.id, at: Date.now(), name: f.name || (f.type.startsWith('image/') ? '사진' : '파일'), type: f.type || '', size: f.size, blob: f, convo: convoId() }); return id; } catch (e) { return ''; }
+  try { await IDB.put('files', { id, uid: user.id, at: Date.now(), name: f.name || (f.type.startsWith('image/') ? '사진' : '파일'), type: f.type || '', size: f.size, blob: f, convo: convoId() }); window.VSync?.soon(1000); return id; } catch (e) { return ''; }
 }
 const blobUrls = {};
-async function fileUrl(id) { if (blobUrls[id]) return blobUrls[id]; const r = await IDB.get('files', id).catch(() => null); return r ? (blobUrls[id] = URL.createObjectURL(r.blob)) : ''; }
-async function fillImgs(root) { for (const i of root.querySelectorAll('img[data-file]')) { const u = await fileUrl(i.dataset.file); if (u) i.src = u; else i.alt = '(지운 사진)'; } }
+async function fileUrl(id) { if (blobUrls[id]) return blobUrls[id]; const r = await IDB.get('files', id).catch(() => null), b = r && (r.blob || await window.VSync?.fetchFile(id).catch(() => null)); return b ? (blobUrls[id] = URL.createObjectURL(b)) : ''; } // 다른 기기에서 넣은 것은 볼 때 받아요
+async function fillImgs(root) { for (const i of root.querySelectorAll('img[data-file]')) { const u = await fileUrl(i.dataset.file); if (u) i.src = u; else i.alt = '(지웠거나 못 받은 사진)'; } }
 
 // 예약 일과 대화 잇기 (일꾼은 안 고치고 이 기기에 적어 둬요)
 const TCKEY = 'ddalgi.taskConvo';
-function linkTask(id) { if (!id || !saving()) return; const m = store(TCKEY, {}); m[id] = convoId(); const ks = Object.keys(m); ks.slice(0, -200).forEach(k => delete m[k]); keep(TCKEY, m); }
+function linkTask(id) { if (!id || !saving()) return; const m = store(TCKEY, {}); m[id] = convoId(); const ks = Object.keys(m); ks.slice(0, -200).forEach(k => delete m[k]); keep(TCKEY, m); window.VSync?.soon(); }
 
 // 모으기
 const VKIND = { all: '전체', chat: '💬 대화', brief: '☀️ 브리핑', book: '👀 지켜보기', receipt: '🧾 영수증', photo: '📷 사진', doc: '📄 문서' };
@@ -1633,33 +1646,40 @@ async function openVaultItem(x) {
   if (x.k === 'photo' || x.k === 'doc') {
     const u = await fileUrl(x.f.id);
     const el = sheet(`<div class="sh-h">${x.emo} <b>${esc(x.title)}</b><span class="tag" style="margin-left:auto">${x.sub}</span></div>
-      ${x.k === 'photo' && u ? `<img class="shot" src="${u}" alt="">` : ''}<p class="muted">이 기기 안에만 있어요 · ${md(new Date(x.at))}</p>
+      ${x.k === 'photo' && u ? `<img class="shot" src="${u}" alt="">` : ''}<p class="muted">${window.VSync?.on && VSync.synced(x.f.id) ? '내 기기 모두에서 보여요' : '아직 이 기기에만 있어요'} · ${md(new Date(x.at))}</p>
       <div class="btns"><button class="btn white" data-vdel="1">🗑️ 지우기</button>${u ? `<a class="btn white" href="${u}" download="${esc(x.title)}">⬇️ 저장</a>` : ''}${x.convo ? `<button class="btn berry" data-vconvo="1">💬 그 대화로</button>` : ''}</div>`);
     el.onclick = async e => {
       if (e.target.closest('[data-vconvo]')) { $('.sh-scrim')?.remove(); openConvo(x.convo); }
       const d = e.target.closest('[data-vdel]'); if (!d) return;
       if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = '한 번 더 누르면 지워요'; return; }
-      await IDB.del('files', x.f.id).catch(() => {}); $('.sh-scrim')?.remove(); toast('지웠어요'); show(7);
+      await IDB.del('files', x.f.id).catch(() => {}); window.VSync?.del('file', x.f.id); $('.sh-scrim')?.remove(); toast('지웠어요'); show(7);
     };
   }
 }
 // 지난 대화 다시 열기 (그 아래로 이어서 말할 수 있어요)
+const leaveConvo = () => { flushConvo(); convoObs?.disconnect(); convoObs = null; CONVO = null; }; // 화면을 바꾸기 전에 지금 대화부터 저장 (바꾼 뒤 저장하면 다른 대화 내용이 덮여요)
 async function openConvo(id) {
+  flushConvo(); await SAVEQ; await window.VSync?.wait(1500); // 다른 기기에서 이어 말한 것까지 받아서 열어요
   const c = await IDB.get('convos', id).catch(() => null);
   if (!c) return toast('그 대화를 찾지 못했어요');
-  chatLive = false; dropChat(); const tok = newTok(); clearTimers(); lastWho = ''; ctl.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+  leaveConvo(); chatLive = false; dropChat(); const tok = newTok(); clearTimers(); lastWho = ''; ctl.querySelectorAll('button').forEach(b => b.classList.remove('on'));
   frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>`, rec: false });
-  main().innerHTML = `<div class="rp-note">📦 보관함에서 연 지난 대화 · ${md(new Date(c.at))}</div><div class="replay">${c.html}</div>`;
-  await fillImgs(main());
+  main().innerHTML = `<div class="rp-note">📦 보관함에서 연 지난 대화 · ${md(new Date(c.at))} <button class="cv-del" style="font:inherit;color:inherit;text-decoration:underline;padding:4px 6px;background:none;border:0">🗑️ 지우기</button></div><div class="replay">${c.html}</div>`;
+  main().querySelector('.cv-del').onclick = async e => {
+    const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = window.VSync?.on ? '한 번 더 누르면 모든 기기에서 지워요' : '한 번 더 누르면 지워요'; return; }
+    clearTimeout(convoT); convoT = 0; const gone = CONVO?.id || id; CONVO = null; await SAVEQ;
+    await IDB.del('convos', gone).catch(() => {}); window.VSync?.del('convo', gone); toast('대화를 지웠어요'); chatLive = false; dropChat(); show(7);
+  };
+  await fillImgs(main()); if (tok !== token) return;
   main().scrollTop = main().scrollHeight;
-  startConvo(c.screen, { id: c.id, at: c.at, screen: c.screen, title: c.title, keep: true, mode: c.mode || window.DGMode?.cur() || '' });
+  startConvo(c.screen, { id: c.id, at: c.at, screen: c.screen, title: c.title, keep: true, last: c.up, n0: c.n || 0, opened: true, mode: c.mode || window.DGMode?.cur() || '' });
   reviveBriefs(main()); // ☀️ 브리핑 체크가 다시 눌리게
   chatLive = true; curScreen = 1; // 이 대화가 이제 「지금 대화」 — 탭을 옮겨도 남아요
   return tok;
 }
 // 지난 날 브리핑 (그날 적어 둔 것)
 function openBriefDay(x) {
-  chatLive = false; dropChat(); newTok(); clearTimers(); lastWho = '';
+  leaveConvo(); chatLive = false; dropChat(); newTok(); clearTimers(); lastWho = '';
   frame({ head: headChat(), foot: `<div class="foot">${inputBar()}${tabs(0)}</div>` });
   chatLive = true; curScreen = 1;
   const b = x.b;
@@ -1669,8 +1689,9 @@ function openBriefDay(x) {
     ${(b.todos || []).length ? `<div class="vb-h">✅ 할 일</div>${b.todos.map(([n, d, done]) => `<div class="kv"><span>${done ? '✔️' : '○'} ${esc(n)}</span><b>${d ? `${+d.slice(5, 7)}/${+d.slice(8)} 마감` : ''}</b></div>`).join('')}` : ''}</div>`);
 }
 // ☰ 지난 대화 목록 (로그인하면 진짜 대화)
-async function fillPast() {
+async function fillPast(again) {
   const el = $('#pastList'); if (!el || !saving()) return;
+  if (!again) window.VSync?.pull().then(ch => ch && fillPast(true)); // 다른 기기 대화가 새로 왔으면 다시 그려요
   const cs = (await IDB.all('convos').catch(() => [])).filter(c => c.uid === user.id && (!c.mode || !window.DGMode || c.mode === DGMode.cur())).sort((a, b) => (b.up || b.at) - (a.up || a.at)).slice(0, 8); // H5: 지금 모드 대화만
   el.innerHTML = cs.length ? cs.map(c => `<div class="past press" data-past="${c.id}">${esc(c.title)}<small>${dayHead(c.up || c.at)}</small></div>`).join('') + '<div class="past press" data-go="7">📦 보관함에서 모두 보기</div>'
     : '<div class="past muted">아직 지난 대화가 없어요</div>';
@@ -1725,19 +1746,17 @@ const lvOf = xp => { let lv = 1, need = 50, base = 0; while (xp >= base + need) 
 const LVNAME = ['', '새싹 딸기', '초록 딸기', '발그레 딸기', '빨간 딸기', '달콤 딸기', '왕딸기', '딸기 박사', '전설의 딸기'];
 const lvName = lv => LVNAME[Math.min(lv, LVNAME.length - 1)] + (lv >= LVNAME.length ? ` ${lv - LVNAME.length + 2}` : '');
 
-// 기기마다 모은 경험치를 더해 어느 기기에서나 같은 레벨 (v0.34.2)
-// 대화록·주문·사진·브리핑은 그 기기에만 있어서, 기기별 점수를 서버 settings.ddalgi.xp = { 기기이름표: 점수 } 에 모아요.
-// 지켜보기(book)는 서버 자료라 모든 기기에서 똑같이 보여요 → 한 번만 더해요. 보관함을 비워도 모은 점수는 안 줄어요.
+// 레벨 점수 (v0.35.0): 대화·브리핑·주문·사진이 모든 기기에서 같아져서 그냥 한 번 세면 돼요.
+// 지워도 점수가 줄지 않게 가장 높았던 점수를 서버 settings.ddalgi.xpT에 적어요. (xp 칸은 v0.34.2의 기기별 점수 — 그때 점수보다 낮아지지 않게 읽기만)
 const xpOf = l => l.reduce((s, x) => s + (XP_OF[x.k] || 0), 0);
-const devId = () => { let d = store('ddalgi.dev.id', ''); if (!d) keep('ddalgi.dev.id', d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)); return d; };
 async function xpAll(items, prof) {
-  const id = devId(), all = { ...(prof?.ddalgi?.xp || {}) }, was = all[id] || 0;
-  all[id] = Math.max(was, xpOf(items.filter(x => x.k !== 'book')));
-  if (all[id] > was) try { // 다른 기기 점수를 덮지 않게 바로 전에 다시 읽고 내 칸만 바꿔요
+  const d = prof?.ddalgi || {}, old = Object.values(d.xp || {}).reduce((s, v) => s + (+v || 0), 0);
+  const best = Math.max(+d.xpT || 0, old, xpOf(items.filter(x => x.k !== 'book')));
+  if (best > (+d.xpT || 0)) try {
     const { data } = await sb.from('ai_profile').select('settings').maybeSingle();
-    if (data) { const sv = data.settings || {}, dd = sv.ddalgi || {}; Object.assign(all, dd.xp || {}, { [id]: all[id] }); await sb.from('ai_profile').update({ settings: { ...sv, ddalgi: { ...dd, xp: all } } }).eq('user_id', user.id); }
+    if (data) { const sv = data.settings || {}, dd = sv.ddalgi || {}; await sb.from('ai_profile').update({ settings: { ...sv, ddalgi: { ...dd, xpT: Math.max(best, +dd.xpT || 0) } } }).eq('user_id', user.id); }
   } catch (e) {}
-  return Object.values(all).reduce((s, v) => s + (+v || 0), 0) + xpOf(items.filter(x => x.k === 'book'));
+  return best + xpOf(items.filter(x => x.k === 'book')); // 지켜보기는 서버 일에서 세요
 }
 
 // 예약해 둔 일·진행 중인 일·기억 읽기 (AI 비서와 같은 자리)
@@ -1886,11 +1905,17 @@ async function openSet(k, D, redraw) {
   if (k === 'priv') {
     const el = sheet(`<div class="sh-h">🔒 <b>개인정보</b></div>
       <p class="lead">무엇을 어디에 두나요</p>
-      <div class="kv"><span>📱 이 기기 안에만</span><b>대화록 · 사진 · 파일 · 브리핑 기록 · 주문 기록</b></div>
-      <div class="kv"><span>☁️ AI 비서 서버(내 계정만 봐요)</span><b>할 일 · 일정 · 기억 · 지켜보기 일 · 딸기 모습·설정</b></div>
+      <div class="kv"><span>📱 이 기기 안에만</span><b>${window.VSync?.on ? '배송지 · 배송 메시지(잠가 둬요)' : '대화록 · 사진 · 파일 · 브리핑 기록 · 주문 기록'}</b></div>
+      <div class="kv"><span>☁️ AI 비서 서버(내 계정만 봐요)</span><b>할 일 · 일정 · 기억 · 지켜보기 일 · 딸기 모습·설정${window.VSync?.on ? ' · 대화록 · 사진 · 파일 · 브리핑 · 주문 기록' : ''}</b></div>
       <p>딸기는 돈을 쓰지 않고, 결제·개인정보 보내기는 늘 먼저 물어봐요(예약은 하지 않아요). 비밀번호는 저장하지 않아요.</p>
-      <div class="btns"><button class="btn white" id="wipe">🧹 이 기기 보관함 비우기</button></div>`);
+      <div class="btns"><button class="btn white" id="wipe">🧹 ${window.VSync?.on ? '보관함 모두 비우기' : '이 기기 보관함 비우기'}</button></div>`);
     el.querySelector('#wipe').onclick = async e => {
+      if (window.VSync?.on) { // v0.35.0: 다른 기기에서도 함께 지워져요
+        $('.sh-scrim')?.remove();
+        if (!await guard({ title: '보관함 모두 비우기', rows: [['지우는 것', '대화록 · 사진 · 파일 · 브리핑 · 주문 기록'], ['남는 것', '할 일 · 일정 · 기억 · 학급 자료']], warn: 'PC와 폰 모두에서 지워지고 되돌릴 수 없어요.', danger: true, ok: '꾹 눌러 지우기' })) return;
+        clearTimeout(convoT); convoT = 0; CONVO = null; Object.keys(CHATS).forEach(k => delete CHATS[k]); await SAVEQ;
+        toast(await VSync.wipeAll() ? '보관함을 모두 비웠어요' : '⚠️ 다 지우지 못했어요. 인터넷이 되면 다시 눌러 주세요'); redraw(true); return;
+      }
       const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 비워요'; return; }
       if (saving()) { for (const st of ['convos', 'files']) for (const x of await IDB.all(st).catch(() => [])) if (x.uid === user.id) await IDB.del(st, x.id).catch(() => {}); }
       ['ddalgi.briefs', 'ddalgi.orders', TCKEY].forEach(k => localStorage.removeItem(k));
@@ -1904,7 +1929,8 @@ async function openSet(k, D, redraw) {
       <p class="muted">그래서 지금은 딸기에서 바로 지우지 않아요. 딸기만 그만 쓰려면 아래 단추로 이 기기의 딸기 자료를 지우고 로그아웃해요.</p>
       <div class="btns"><button class="btn white" data-close="1">그만두기</button><button class="btn berry" id="bye">딸기 자료 지우고 로그아웃</button></div>`);
     el.querySelector('#bye').onclick = async e => {
-      if (!await guard({ title: '딸기 자료 지우고 로그아웃', rows: [['지우는 것', '이 기기의 딸기 보관함·설정'], ['남는 것', 'AI 비서 자료·계정']], warn: '이 기기의 대화록·사진·파일은 되돌릴 수 없어요.', danger: true, ok: '꾹 눌러 지우기' })) return; // 🛡️
+      flushConvo(); await SAVEQ; if (window.VSync?.on) await VSync.sync(); const left = window.VSync?.on ? await VSync.pending() : -1; // 나가기 전에 서버에 올려 둬요
+      if (!await guard({ title: '딸기 자료 지우고 로그아웃', rows: [['지우는 것', '이 기기의 딸기 보관함·설정'], ['남는 것', left < 0 ? 'AI 비서 자료·계정' : 'AI 비서 자료·계정 · 서버에 올린 대화·사진']], warn: left < 0 ? '이 기기의 대화록·사진·파일은 되돌릴 수 없어요.' : left ? `아직 서버에 못 올린 ${left}개는 되돌릴 수 없어요.` : '다시 로그인하면 대화·사진이 돌아와요.', danger: true, ok: '꾹 눌러 지우기' })) return; // 🛡️
       actLog('👋 딸기 자료 지우고 로그아웃'); await LOGQ;
       if (saving()) for (const st of ['convos', 'files']) for (const x of await IDB.all(st).catch(() => [])) if (x.uid === user.id) await IDB.del(st, x.id).catch(() => {});
       Object.keys(localStorage).filter(k => k.startsWith('ddalgi.')).forEach(k => localStorage.removeItem(k));
@@ -2225,6 +2251,7 @@ const SCREENS = {
     if (tok !== token) return;
     let f = 'all';
     drawVault(all, f, !real); if (all.length) setState('wave');
+    if (real) window.VSync?.pull(0).then(async ch => { if (!ch || tok !== token) return; const nw = await vaultItems().catch(() => null); if (nw && tok === token) { all = nw; drawVault(all, f, false); } });
     $('#vfil').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; buzz(); f = b.dataset.f; $('#vfil').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); drawVault(all, f, !real); };
     main().onclick = e => { const el = e.target.closest('[data-i]'); if (el) openVaultItem(all[+el.dataset.i]); };
     if (DEMO) { for (const k of ['photo', 'receipt', 'all']) { await sleep(1300); if (tok !== token) return; $(`#vfil [data-f=${k}]`).click(); } }
@@ -2236,6 +2263,7 @@ const SCREENS = {
     main().innerHTML = '<div class="shot-wait">🍓 내 딸기를 불러오는 중...</div>';
     const real = !DEMO && await whoAmI();
     if (real && await syncDown()) { if (tok !== token) return; const hb = $('#headBot'); if (hb) hb.outerHTML = bot({ size: 44, id: 'headBot' }); }
+    if (real) await window.VSync?.wait(2500);
     let D = real ? await loadMe().catch(() => SAMPLE_ME()) : SAMPLE_ME();
     if (tok !== token) return;
     const draw = (first) => {

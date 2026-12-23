@@ -300,7 +300,8 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .li.past{opacity:.45}
 .li.td .ck{flex:none;width:21px;height:21px;border-radius:7px;border:2px solid var(--cheek);display:grid;place-items:center;color:transparent;transition:background .2s,border-color .2s,transform .25s var(--spring)}
 .li.td .ck .ic{width:13px;height:13px}
-.li.td.done .ck{background:var(--ok);border-color:var(--ok);color:#fff;animation:okPop .4s var(--spring)}
+.li.td.done .ck{background:var(--ok);border-color:var(--ok);color:#fff}
+.li.td.done.now .ck{animation:okPop .4s var(--spring)} /* 방금 누른 것만 통 (v0.35.2) */
 .li.td.done .tx{text-decoration:line-through;color:var(--gray)}
 .mps{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 6px}
 .mp{font-size:var(--fs-xs);font-weight:700;background:var(--pink50);color:var(--berry);padding:3px 8px;border-radius:999px}
@@ -434,6 +435,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 }
 /* v0.34.3: PC에서 창을 크게 하면 대화 화면(입력창이 있는 화면)만 가운데 760px로 모아요. 📋 오늘·🏫 학교는 넓게 그대로 */
 @media (display-mode:standalone) and (min-width:820px){
+  .phone > .foot > .tabs{width:min(760px,100%);align-self:center} /* v0.35.1: 아래 탭은 어느 화면에서나 같은 크기·같은 자리 */
   .phone:has(.foot .inp){--side:calc((100vw - 760px)/2)}
   .phone:has(.foot .inp) > .head,.phone:has(.foot .inp) > .foot{padding-left:var(--side);padding-right:var(--side)}
   .phone:has(.foot .inp) > .sugbar{margin-left:var(--side);margin-right:var(--side)}
