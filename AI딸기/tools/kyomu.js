@@ -22,18 +22,27 @@ const kyBase = d => { // 그날만 바꾸기 전 시간표: 나이스 → 쌓아
   if (h && h.some(Boolean) && ttCfg().prefer !== 'me' && !(NC.tt?.[d] || []).some(Boolean)) { const w = dowOf(d); return w && w !== 6 ? h.slice(0, 10) : []; }
   return kyRaw(d);
 };
-let kySynced = false;
-function kyKeepNeis() {
-  if (!kySynced || !NC.tt) return;
+let kyKeepBusy = false;
+async function kyKeepNeis() {
+  if (kyKeepBusy || !NC.tt || !scOwner()) return; // 로그인했을 때만(서버에 쌓아요)
   const by = {};
   for (const d in NC.tt) if (okDate(d) && (NC.tt[d] || []).some(Boolean)) (by[curAY(d)] ||= {})[d] = [...NC.tt[d]].map(x => x || '');
-  for (const ay in by) {
-    const o = CL('tth_' + ay), days = { ...(o?.days || {}) }; let ch = false;
-    for (const d in by[ay]) if (JSON.stringify(days[d]) !== JSON.stringify(by[ay][d])) { days[d] = by[ay][d]; ch = true; }
-    if (ch) put('class', { id: 'tth_' + ay, t: 'tth', ay: +ay, days });
-  }
+  kyKeepBusy = true;
+  try {
+    for (const ay in by) {
+      const o = CL('tth_' + ay);
+      if (Object.keys(by[ay]).every(d => JSON.stringify(o?.days?.[d]) === JSON.stringify(by[ay][d]))) continue;
+      // 서버 것을 먼저 받아 합쳐요 — 이 기기에 아직 안 받은 다른 기기 날짜를 덮어쓰지 않게
+      const { data, error } = await sb.from('ai_items').select('data,deleted').eq('id', 'tth_' + ay).maybeSingle();
+      if (error) continue;
+      const days = { ...(data && !data.deleted ? data.data?.days || {} : {}), ...(o?.days || {}), ...by[ay] };
+      put('class', { id: 'tth_' + ay, t: 'tth', ay: +ay, days });
+    }
+  } catch (e) {}
+  kyKeepBusy = false;
 }
-Store.on(w => { if (!kySynced && ((w === 'state' && Store.state === 'ok') || (w === 'load' && !scOwner()))) { kySynced = true; setTimeout(kyKeepNeis, 500); } });
+let kyKeepAt = 0;
+Store.on(w => { if (w === 'state' && Store.state === 'ok' && Date.now() - kyKeepAt > 6e5) { kyKeepAt = Date.now(); setTimeout(kyKeepNeis, 1500); } });
 { const _nr = neisRefresh; neisRefresh = async (...a) => { const r = await _nr(...a); kyKeepNeis(); return r; }; }
 
 // 그날만 바꾼 과목을 먼저 (school.js ttFor 감싸기)
