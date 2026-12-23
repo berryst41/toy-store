@@ -264,7 +264,7 @@
   - ✅ **나머지도 옮김 (v0.37.1, 사용자 「남은 것도 다 옮겨버리자」):** `AI딸기/pc-일꾼`(+`pc-일꾼.zip`, 설명서 경로 고쳐 다시 묶음)·`AI딸기/pc-팝업`·`AI딸기/calendar-bridge`(자동 빌드 `.github/workflows/calendar-bridge.yml`도 이 경로)·`AI딸기/supabase/functions/ai-google`·`AI딸기/privacy.html`. **이제 이 폴더들이 정본** — 일꾼·팝업·캘린더 다리·서버 함수를 고칠 땐 AI딸기 쪽을 고쳐요(AI-비서 쪽 옛 사본은 AI 비서 정리 때 폴더째 지움). 이미 깔린 일꾼·팝업·폰 앱은 AI-비서 주소를 안 써서 그대로 돼요.
     - 서버 함수 ai-google(버전 26)은 저장소의 **고정 커밋 6e06486** 주소(AI-비서 경로)를 불러와요. 커밋 기록은 폴더를 지워도 남아서 안 끊겨요. 다음에 함수를 고쳐 배포할 땐 AI딸기 경로의 새 커밋으로 바꿔요.
     - 「AI 비서 열기」 링크 → 딸기 안으로: 답장할 메일 → `show(9,{tab:'mail'})`, 글쓰기 일 → 「✍️ 딸기에게 맡기기」(agentReply), 구글 연결 안내 → `?s=8`, 출결 → `show(10)`. 나 탭 ⏰ 알림은 ✕ 두 번으로 지움(`data-rt`, settings.routines에서 빼기). `AI_URL` 상수는 없앰.
-    - 🔗 **구글 연결만 사용자 할 일이 남음:** 구글 클라우드 콘솔 → 클라이언트(AI 비서 앱) → 「승인된 리디렉션 URI」에 `https://berryst41.github.io/toy-store/AI%EB%94%B8%EA%B8%B0/` 추가(지우지 말고 추가) → 그 뒤 settings.js `G_SELF = true`로 바꾸면 딸기가 직접 연결을 끝내요(받는 코드는 settings.js 아래 `?code&state` 처리, 이미 넣어 둠·시험 통과). 그 전까지는 지금처럼 AI 비서를 거쳐요 → **AI 비서 폴더는 G_SELF를 켠 뒤에 지워요.**
+    - ✅ **구글 연결도 딸기에서 직접 (v0.37.2):** 사용자가 구글 콘솔 리디렉션 URI에 `https://berryst41.github.io/toy-store/AI%EB%94%B8%EA%B8%B0/` 추가(확인: 구글 로그인 화면이 오류 없이 열림), settings.js `G_SELF = true`. 옛 `?g=ok` 받는 코드는 남겨 둠(해가 없음). AI 비서 주소도 콘솔에 남아 있어도 괜찮아요. **이제 AI-비서 폴더를 지워도 딸기는 안 깨져요** (단 루트 `ai/` 폴더·`ai/privacy.html`은 구글 앱 심사 주소라 지우지 말 것).
 - ⚠️ 폰에서 school.js를 바로 고쳤던 「교외」(v0.28.4)는 다시 만들면 사라져서 2026-12-23 build-school.js PATCH(school-gyo)로 옮겼어요. **school.js는 꼭 tools/를 고친 뒤 다시 만들어요.**
 
 - 🔄 **대화 목록·보관함 맞추기 (v0.35.0, 사용자 요청: PC 2대 + 폰):** `sync.js` = `window.VSync`. 이 기기(IDB convos·files, localStorage briefs·orders·taskConvo·prices)에 먼저 저장 → 서버 표 `ai_vault`(사용자 허락 2026-12-23, 새로 만듦: kind convo|file|brief|order|meta, RLS 주인만)와 맞춤. 사진·파일 알맹이는 비공개 파일함 `ddalgi/<내 id>/<파일 id>`(20MB), 다른 기기는 볼 때 받음.
@@ -376,3 +376,4 @@
 - 2026-12-23 · (PC) 🗓️ 주간 수업 넓은 화면에서 한 주 표(첵스쿨처럼) (0.37.0)
 - 2026-12-23 · (집 PC) 📦 AI 비서 폴더 없이도 돌아가게 — lib(supabase·xlsx·jszip)와 학교 탭 원본(tools/src)을 딸기 안으로 복사, build-school.js가 src를 읽음. AI 비서에 아직 기대는 것(구글 연결·일꾼·팝업·캘린더 다리·서버 함수 소스) 목록을 지금 상태에 적음 (0.36.3)
 - 2026-12-23 · (집 PC) 📦 남은 것 옮김 — PC 일꾼·PC 팝업·캘린더 다리(자동 빌드 경로)·ai-google 원본·개인정보 안내를 AI딸기로, 「AI 비서 열기」 링크를 딸기 안 기능으로, ⏰ 알림 ✕ 지우기, 구글 연결 딸기에서 직접 끝내기 준비(G_SELF, 구글 콘솔 등록 기다림) (0.37.1)
+- 2026-12-23 · (집 PC) 🔗 구글 연결 딸기에서 직접 끝내기 켬(G_SELF=true, 사용자가 구글 콘솔에 딸기 주소 등록) — AI 비서 폴더 의존 끝 (0.37.2)

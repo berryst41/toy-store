@@ -8,7 +8,7 @@
   const ZIP_URL = 'https://github.com/berryst41/toy-store/raw/main/AI%EB%94%B8%EA%B8%B0/pc-%EC%9D%BC%EA%BE%BC.zip';
   // 🔗 구글 연결: 구글 콘솔 「승인된 리디렉션 URI」에 DG_URL을 더한 뒤 G_SELF = true 로 바꾸면 딸기가 직접 연결을 끝내요(AI 비서를 안 거쳐요).
   const DG_URL = location.origin + '/toy-store/AI%EB%94%B8%EA%B8%B0/';
-  const G_SELF = false;
+  const G_SELF = true; // ✅ 2026-12-23 구글 콘솔에 딸기 주소 등록함 → 딸기가 직접 연결을 끝내요
   const APK_URL = 'https://github.com/berryst41/toy-store/releases/download/calendar-bridge/calendar-bridge.apk';
   const LEVEL_TXT = { calendar: '📅 캘린더만', mail_read: '📬 캘린더 + 메일 읽기', mail_send: '✉️ 캘린더 + 메일 읽기·보내기' };
   const COLORS = [['#5b4fd6', '🟣'], ['#1c7ed6', '🔵'], ['#2f9e44', '🟢'], ['#e8590c', '🟠'], ['#e03131', '🔴'], ['#f08c00', '🟡'], ['#868e96', '⚪']];
