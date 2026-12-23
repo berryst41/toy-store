@@ -1139,7 +1139,7 @@ const cgOf = k => CGRP.find(g => cgTabs(g).includes(k)) || CGRP[0];
   });
 }
 document.head.insertAdjacentHTML('beforeend', `<style id="kyCss6">
-#scRoot .kyr{display:flex;align-items:center;gap:8px;text-align:left;padding:0 3px}#scRoot .kyr b{flex:0 0 3em;font-weight:600;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
+#scRoot .kyr{display:flex;align-items:center;gap:6px;padding:0 3px}#scRoot .kyr b{flex:0 0 3.2em;text-align:center;font-weight:600;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
 #scRoot textarea.kyt{display:block;flex:1;width:auto;min-width:0;min-height:0;margin:0;padding:5px 7px;border:1px dashed var(--line);border-radius:8px;background:transparent;font-size:13px;font-weight:400;line-height:1.4;resize:none;overflow:hidden}
 #scRoot textarea.kyt:placeholder-shown{white-space:nowrap}
 @media (prefers-color-scheme:dark){html.school:not([data-theme=light]) #scRoot .tt th{background:#1e3350;color:var(--text)}}
