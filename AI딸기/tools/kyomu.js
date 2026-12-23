@@ -13,16 +13,13 @@ let kyView = ls.get('kyView', 'week'), kyMon = kyStart(), kyMonth = today().slic
 if (!['week', 'month', 'base'].includes(kyView)) kyView = 'week';
 
 // 그날만 바꾼 과목을 먼저 (school.js ttFor 감싸기)
-{
-  const base = ttFor;
-  ttFor = d => {
-    const l = base(d), o = LSN(d)?.s;
-    if (!o || !l.length && !Object.keys(o).length) return l;
-    const out = l.slice(); for (const p in o) out[+p] = o[p];
-    return out.slice(0, 10);
-  };
-}
-const kyBase = d => { const o = LSN(d); if (!o?.s) return ttFor(d); const { s, ...rest } = o; S.cls.splice(S.cls.indexOf(o), 1, rest); try { return ttFor(d); } finally { S.cls.splice(S.cls.indexOf(rest), 1, o); } };
+const kyBase = ttFor; // 바꾸기 전 시간표(나이스·기본 시간표)
+ttFor = d => {
+  const l = kyBase(d), o = LSN(d)?.s;
+  if (!o) return l;
+  const out = l.slice(); for (const p in o) out[+p] = o[p];
+  return out.slice(0, 10);
+};
 const kyPeriods = d => Math.max(ttCfg().periods.length, ttFor(d).length, 1);
 
 function kySave(d, fn) {
@@ -193,7 +190,6 @@ $('pClass').addEventListener('change', e => {
   else if (t.id === 'kyFile' && t.files?.[0]) { const f = t.files[0]; t.value = ''; kyReadPlan(f); }
 });
 // 메모 칸 높이를 글에 맞춰요
-window.addEventListener('dgKyFit', () => {});
 {
   const _after = window.cAfter;
   window.cAfter = tab => { _after?.(tab); if (tab === 'tt') SC_ROOT.querySelectorAll('textarea.kyn').forEach(t => { if (t.value) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } }); };

@@ -10,7 +10,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 let school = rd('AI-비서/school.js'), klass = rd('AI-비서/class.js');
 const aiHtml = rd('AI-비서/index.html');
-const bridge = rd('AI딸기/tools/school-bridge.js'), tab = rd('AI딸기/tools/school-tab.js');
+const bridge = rd('AI딸기/tools/school-bridge.js'), tab = rd('AI딸기/tools/school-tab.js'), kyomu = rd('AI딸기/tools/kyomu.js');
 
 function patch(src, name, pairs) {
   for (const [a, b] of pairs) {
@@ -81,6 +81,17 @@ school = patch(school, 'school', [
   ["  if (q.get('shared') || q.get('rec') || q.get('note') || q.get('tab') === 'att') history.replaceState(null, '', location.pathname);\n  if (q.get('shared')) takeShare();\n  else if (q.get('rec')) setTimeout(scMeeting, 600);\n  else if (q.get('note')) { newNote('note'); goPage('pNote'); }\n  else if (q.get('tab') === 'att') setTimeout(goAtt, 600);",
    "  if (q.get('shared') || q.get('rec') || q.get('note') || q.get('tab') === 'att') history.replaceState(null, '', location.pathname + (q.get('shared') ? '?s=1' : '?s=10'));\n  const go = () => setTimeout(() => {\n  if (q.get('shared')) takeShare();\n  else if (q.get('rec')) scMeeting();\n  else if (q.get('note')) { newNote('note'); goPage('pNote'); }\n  else if (q.get('tab') === 'att') goAtt();\n  }, 900);\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();"],
 ]);
+// (v0.28.4, 폰에서 school.js에 바로 고쳤던 것 → 여기로 옮김 2026-12-23) 「교외」만 말해도 교외체험학습(출석인정)
+school = patch(school, 'school-gyo', [
+  ['function addAttByAI(a) {\n', [
+    '// (v0.28.4) 선생님들은 "교외"만 말해도 교외체험학습이에요 — "28일 민수 교외" → 교외체험학습(출석인정)',
+    "const attGyo = x => String(x || '').replace(/교외(?!\\s*체험)(\\s*학습)?/g, '교외체험학습');",
+    'function addAttByAI(a0) {',
+    '  const a = { ...a0, title: attGyo(a0.title), text: attGyo(a0.text) };',
+    "  if (/체험/.test(a.title) && !/인정|체험|대회|경조|학교장|공결|현장/.test(a.text)) a.text = '출석인정'; // AI가 사유를 '기타'로 줘도 체험학습은 출석인정",
+    ''].join('\n')],
+  ["  const said = String(a._said || '');\n", '  const said = attGyo(a._said);\n'],
+]);
 // ⚙️ 설정 창에 붙이던 🏫 학교 칸 → 딸기 🙋 나 → 🛠️ 설정 「🏫 학교 (나이스)」가 대신해요
 school = cut(school, '// ⚙️ 설정 창에 🏫 학교 칸\n(() => {', '\n/* ---------- 🏫 학급 탭', '');
 // ⚙️ 설정 창에 붙이던 🏫⇄🏠 모드 나누기 → 딸기 설정 쪽지(school-tab.js)가 같은 칸을 그려요
@@ -104,7 +115,7 @@ const md = grab('function md(src) {', 'const toB64 = ');
 
 const css = baseCss + darkOk(scopeCss(sSty[1])) + darkOk(scopeCss(cSty[1]));
 const ver = (school.match(/\(v0\.\d+[^)]*\)/) || [''])[0];
-const out = `// ⚠️ 만든 파일이에요 — 손으로 고치지 말고 AI딸기/tools/ 의 build-school.js · school-bridge.js · school-tab.js 를 고친 뒤
+const out = `// ⚠️ 만든 파일이에요 — 손으로 고치지 말고 AI딸기/tools/ 의 build-school.js · school-bridge.js · school-tab.js · kyomu.js 를 고친 뒤
 //    toy-store 폴더에서 \`node AI딸기/tools/build-school.js\` 로 다시 만들어요. (만든 날 ${new Date().toISOString().slice(0, 10)})
 // 🏫 AI 딸기 「학교」 탭 = AI 비서 school.js + class.js 를 그대로 옮겨 붙인 것 (H5)
 (() => {
@@ -120,6 +131,8 @@ ${docx}
 ${school}
 /* ===================== AI 비서 class.js ===================== */
 ${klass}
+/* ===================== 📒 교무수첩 (tools/kyomu.js) ===================== */
+${kyomu}
 /* ===================== 딸기에 붙이기 (tools/school-tab.js) ===================== */
 ${tab}
 })();
