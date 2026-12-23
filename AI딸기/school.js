@@ -403,7 +403,7 @@ async function fiCsvText(file) { // 엑셀이 만든 CSV는 EUC-KR(CP949)인 경
   catch (e) { return new TextDecoder('euc-kr').decode(buf); }
 }
 async function fiSheets(file) {
-  const X = await fiLoad('../AI-비서/lib/xlsx.full.min.js', 'XLSX');
+  const X = await fiLoad('lib/xlsx.full.min.js', 'XLSX');
   const ext = fiExt(file);
   const wb = ext === 'csv' || ext === 'tsv' ? X.read(await fiCsvText(file), { type: 'string', raw: true, FS: ext === 'tsv' ? '\t' : undefined }) : X.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellDates: true });
   return wb.SheetNames.map(n => ({ name: n, rows: fiClean(X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '', blankrows: false })) })).filter(t => t.rows.length);
@@ -411,7 +411,7 @@ async function fiSheets(file) {
 
 // 한글 hwpx = zip 안의 Contents/section*.xml. 표(hp:tbl)는 칸 주소(cellAddr)대로 놓아서 합친 칸이 있어도 줄이 안 밀려요
 async function fiHwpx(file) {
-  const Z = await fiLoad('../AI-비서/lib/jszip.min.js', 'JSZip');
+  const Z = await fiLoad('lib/jszip.min.js', 'JSZip');
   let zip;
   try { zip = await Z.loadAsync(await file.arrayBuffer()); } catch (e) { throw new Error('한글(hwpx) 파일을 열지 못했어요. 파일이 깨졌거나 암호가 걸려 있을 수 있어요'); }
   const secs = Object.keys(zip.files).filter(n => /^Contents\/section\d+\.xml$/i.test(n)).sort((a, b) => +a.match(/(\d+)\.xml$/i)[1] - +b.match(/(\d+)\.xml$/i)[1]);

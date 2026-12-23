@@ -5,14 +5,17 @@
 //  · 모양(CSS)은 모두 #scRoot 안으로 가두고, 하얀 바탕은 딸기 카드 색(다크 모드)으로 바꿔요.
 //  · 고칠 곳은 아래 PATCH에 "찾을 글 → 바꿀 글"로 적어요. 찾을 글이 없으면 멈춰요(AI 비서가 바뀐 것).
 // ⚠️ AI딸기/school.js 를 손으로 고치지 말고 여기(또는 school-bridge.js / school-tab.js)를 고친 뒤 다시 만들어요.
+// 📦 v0.36.3부터 원본은 AI딸기/tools/src/ 의 사본(AI 비서 v0.40.x에서 복사)을 읽어요. AI 비서 폴더가 없어도 다시 만들 수 있어요.
+//    도구(lib: supabase·xlsx·jszip)도 AI딸기/lib/ 에 있어요.
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
-let school = rd('AI-비서/school.js'), klass = rd('AI-비서/class.js');
-const aiHtml = rd('AI-비서/index.html');
+const SRC = 'AI딸기/tools/src/';
+let school = rd(SRC + 'school.js'), klass = rd(SRC + 'class.js');
+const aiHtml = rd(SRC + 'index.html');
 const bridge = rd('AI딸기/tools/school-bridge.js'), tab = rd('AI딸기/tools/school-tab.js'), kyomu = rd('AI딸기/tools/kyomu.js');
-// 📂 파일에서 넣기(엑셀·한글 읽기) — 도구(lib)는 AI 비서 폴더 것을 써요
-const filein = patch(rd('AI-비서/filein.js'), 'filein', [[/fiLoad\('lib\//g, "fiLoad('../AI-비서/lib/"]]);
+// 📂 파일에서 넣기(엑셀·한글 읽기) — 도구는 딸기 폴더의 lib/ (filein.js 원래 경로 그대로)
+const filein = rd(SRC + 'filein.js');
 
 function patch(src, name, pairs) {
   for (const [a, b] of pairs) {

@@ -257,6 +257,11 @@
   - v0.36.2 ✏️ 학급 → ☀️ 오늘 시간표에 메모 칸(`kyMemoBox`, textarea.kyn.kyt) — 📚 시간표와 같은 `data-kn`으로 저장(`kyMemoSave`), 앱을 닫을 때 `kyFlush`. **교시 시각(09:00-09:40)은 📚 시간표의 주간 수업·기본 시간표에만 보여요**(사용자 요청, 다른 화면에 넣지 않기). 과목 이름은 보일 때만 `sjShort`로 줄임(자율·자치활동 → 자율, 저장·시수는 원래 이름).
   - v0.37.0 🗓️ 주간 수업: 학급 칸 너비가 820px 이상(`kyWide`)이면 `kyGrid`(월~금 × 교시 표, 과목·메모 바로 적기, data-ks·data-kn 같음), 좁으면 예전 하루씩. 창 크기가 바뀌면 저절로 바뀜.
   - **사용자가 확인할 것:** 실제 계정에서 메모가 다른 기기에도 보이는지, 📷 주간학습안내 사진으로 채우기(AI는 로컬 데모에선 못 불러 봄).
+- 📦 **AI 비서 폴더 없이 돌아가기 (v0.36.3, 사용자 결정 2026-12-23: 「AI 비서는 나중에 정리할 거라 딸기를 완전체로」):**
+  - 도구는 `AI딸기/lib/`(supabase.js·xlsx.full.min.js·jszip.min.js — AI 비서 lib에서 복사). index.html·school.js가 이제 `lib/…`를 써요(전엔 `../AI-비서/lib/`).
+  - 학교 탭 원본은 `AI딸기/tools/src/`(school.js·class.js·filein.js·index.html — AI 비서 v0.40.x 사본). build-school.js가 여기를 읽어요. **AI 비서는 구버전으로 멈춤 → src 사본이 정본**이에요. 학교 탭을 고칠 땐 지금처럼 kyomu.js·school-bridge.js·school-tab.js·PATCH를 고쳐요(src를 직접 고쳐도 되지만 PATCH 쪽이 무엇을 바꿨는지 보기 쉬워요).
+  - 시험: AI-비서 폴더 요청을 모두 404로 막은 서버에서 대화·오늘·학교·나 화면 오류 0, AI-비서 요청 0건.
+  - ⚠️ **아직 AI 비서 폴더에 기대는 것(AI 비서 지우기 전에 옮겨야 함):** ① 🔗 구글 연결 — 구글에 등록된 돌아올 주소가 AI 비서뿐(settings.js `AIB_URL`, AI 비서 finishOAuth). 딸기 주소를 구글 콘솔에 등록하고 딸기가 직접 연결을 끝내게 바꿔야 해요. ② PC 일꾼(pc-일꾼·pc-일꾼.zip)·PC 팝업(pc-팝업)·캘린더 다리(calendar-bridge) 소스·설명이 AI-비서 폴더 안(settings.js ZIP_URL, app.js WORKER_URL 링크). ③ 서버 함수 ai-google 소스(AI-비서/supabase/functions). ④ 「AI 비서 열기」 링크(app.js `AI_URL='../ai/'` → AI 비서로 넘겨 줌, 메일·반복 알림 고치기·구글 더하기 안내). ⑤ 루트 `ai/privacy.html`(구글 연결 동의 화면에 쓰였을 수 있음 — 지우지 말 것).
 - ⚠️ 폰에서 school.js를 바로 고쳤던 「교외」(v0.28.4)는 다시 만들면 사라져서 2026-12-23 build-school.js PATCH(school-gyo)로 옮겼어요. **school.js는 꼭 tools/를 고친 뒤 다시 만들어요.**
 
 - 🔄 **대화 목록·보관함 맞추기 (v0.35.0, 사용자 요청: PC 2대 + 폰):** `sync.js` = `window.VSync`. 이 기기(IDB convos·files, localStorage briefs·orders·taskConvo·prices)에 먼저 저장 → 서버 표 `ai_vault`(사용자 허락 2026-12-23, 새로 만듦: kind convo|file|brief|order|meta, RLS 주인만)와 맞춤. 사진·파일 알맹이는 비공개 파일함 `ddalgi/<내 id>/<파일 id>`(20MB), 다른 기기는 볼 때 받음.
@@ -366,3 +371,4 @@
 - 2026-12-23 · (PC) ✏️ 시간표 단추·한 주 시간표에 수업 메모 (0.36.1)
 - 2026-12-23 · (폰) 「메모 안 보이는데?」 — 서버에 lsn_ 기록이 하나도 없었음(적은 메모가 없음) → ☀️ 오늘에서 바로 적게 (0.36.2)
 - 2026-12-23 · (PC) 🗓️ 주간 수업 넓은 화면에서 한 주 표(첵스쿨처럼) (0.37.0)
+- 2026-12-23 · (집 PC) 📦 AI 비서 폴더 없이도 돌아가게 — lib(supabase·xlsx·jszip)와 학교 탭 원본(tools/src)을 딸기 안으로 복사, build-school.js가 src를 읽음. AI 비서에 아직 기대는 것(구글 연결·일꾼·팝업·캘린더 다리·서버 함수 소스) 목록을 지금 상태에 적음 (0.36.3)
