@@ -98,11 +98,11 @@ function kyWeek() {
     const off = !schoolDay(d), tt = ttFor(d), o = LSN(d) || {}, n = kyPeriods(d);
     h += `<div class="kyday${d === t ? ' now' : ''}${off ? ' off' : ''}"><div class="kyhd">${esc(dLabel(d))}${off ? ` <small>${esc(offName(d) || '쉬는 날')}</small>` : ''}</div>`;
     if (off && !tt.some(Boolean) && !Object.keys(o.n || {}).length) { h += '<div class="none" style="padding:10px 0">쉬는 날</div></div>'; continue; }
-    const ps = ttCfg().periods;
+    const ps = ttCfg().periods, pg = kyPgDay(d, tt);
     for (let p = 0; p < n; p++) {
       const sj = tt[p] || '', pv = o.n?.[p] ? null : kyPrev(d, p, sj), ch = o.s?.[p] != null;
       h += `<div class="kyp"><div class="kyl"><span class="kyno">${p + 1}</span><input class="kys${ch ? ' ch' : ''}" data-ks="${d}:${p}" value="${esc(sj)}" placeholder="과목" title="${ch ? '그날만 바꾼 과목이에요' : '과목 (고치면 그날만 바뀌어요)'}"><small class="kytm">${esc(ps[p] || '')}</small></div>`
-        + `<textarea class="kyn" data-kn="${d}:${p}" rows="2" placeholder="${esc(pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? '수업 메모' : '')}">${esc(o.n?.[p] || '')}</textarea></div>`;
+        + `<textarea class="kyn" data-kn="${d}:${p}" rows="2" placeholder="${esc(pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? '수업 메모' : '')}">${esc(o.n?.[p] || '')}</textarea>${pg[p] ? kyPgHTML(pg[p], d, p) : ''}</div>`;
     }
     h += '</div>';
   }
@@ -203,6 +203,13 @@ $('pClass').addEventListener('click', e => {
   if ((d = g('kyw'))) { if (+d.kyw) { kyMon = addDays(kyMon, 7 * +d.kyw); kyDay = addDays(kyDay, 7 * +d.kyw); } else { kyMon = kyStart(); kyDay = kyToday(); } kyPend = null; return cRender(); }
   if ((d = g('kyday'))) { kyDay = d.kyday; return cRender(); }
   if ((d = g('kym'))) { const [y, m] = kyMonth.split('-').map(Number); kyMonth = +d.kym ? ymd(new Date(y, m - 1 + +d.kym, 1)).slice(0, 7) : today().slice(0, 7); return cRender(); }
+  if ((d = g('kypg'))) { const [id, i, dd, pp] = d.kypg.split('|'), x = CL(id), r = x?.rows?.[+i]; if (!r) return; const was = r.d; pgToggle(id, +i, dd); if (!was && !LSN(dd)?.n?.[pp]) kySetMemo(dd, +pp, [r.u, r.c].filter(Boolean).join(' ') + (r.p ? ` (${r.p}쪽)` : '')); toast(was ? '↩️ 진도 표시를 지웠어요' : '📖 진도표에 했어요로 표시했어요'); return cRender(); }
+  if ((d = g('kpj'))) { kpSubj = d.kpj; if (d.kpv) { kpView = d.kpv; ls.set('kpView', kpView); } return cRender(); }
+  if ((d = g('kpv'))) { kpView = d.kpv; ls.set('kpView', kpView); return cRender(); }
+  if ((d = g('kps'))) { kpSem = d.kps; return cRender(); }
+  if ((d = g('kpm'))) { kpMemo = !kpMemo; return cRender(); }
+  if ((d = g('kpa'))) return kpAct(d.kpa);
+  if ((d = g('kygo'))) { clsTab = 'tt'; ls.set('clsTab', clsTab); kyMon = monOf(d.kygo); kyDay = d.kygo; kyView = 'week'; ls.set('kyView', kyView); cRender(); $('pClass').scrollTop = 0; return; }
   if ((d = g('kyd'))) { kyMon = monOf(d.kyd); kyDay = d.kyd; kyView = 'week'; ls.set('kyView', kyView); return cRender(); }
   if ((d = g('kya'))) {
     if (d.kya === 'photo') { if (kyBusy) return toast('읽는 중이에요… 잠시만요'); return $('kyFile')?.click(); }
@@ -240,6 +247,97 @@ $('pClass').addEventListener('change', e => {
   window.cAfter = tab => { _after?.(tab); if (tab === 'tt') SC_ROOT.querySelectorAll('textarea.kyn').forEach(t => { if (t.value) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } }); };
 }
 
+/* ===================== K2 📖 진도표: 📊 시수 · 📝 수업 기록 · 하루 칸에서 진도 한 번에 ===================== */
+let kpView = ls.get('kpView', 'prog'), kpSem = '', kpSubj = '', kpMemo = false;
+if (!['prog', 'sisu', 'rec'].includes(kpView)) kpView = 'prog';
+function kySems(ay = curAY()) { // 1학기 = 3/1 ~ 여름 방학식, 2학기 = 그다음 날 ~ 2월 끝 (방학식을 모르면 8/15로 나눠요)
+  const sum = (NC.sched || []).filter(x => /방학식/.test(x.n) && x.d >= ay + '-07-01' && x.d <= ay + '-08-31').map(x => x.d).sort()[0] || ay + '-08-15';
+  const end = addDays(`${ay + 1}-03-01`, -1);
+  return { 1: [ay + '-03-01', sum], 2: [addDays(sum, 1), end], y: [ay + '-03-01', end] };
+}
+const kyCurSem = () => today() <= kySems()[1][1] ? '1' : '2';
+const kySemName = k => ({ 1: '1학기', 2: '2학기', y: '학년도 전체' })[k];
+// 학교 가는 날마다 시간표를 펼쳐요 → [{d, p, s(과목), k(과목 비교용), src}]
+function kyLessons(from, to) {
+  const out = [];
+  for (let d = from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) {
+    if (!schoolDay(d)) continue;
+    const src = (NC.tt?.[d] || []).some(Boolean) || (TTH(d) || []).some(Boolean) || LSN(d)?.s ? 'neis' : 'base';
+    ttFor(d).forEach((s, p) => { const k = subjNorm(s); if (k && k !== '-') out.push({ d, p, s, k, src }); });
+  }
+  return out;
+}
+const kyOrder = ks => { const L = subjList().map(subjNorm); return ks.sort((a, b) => ((L.indexOf(a) + 1 || 99) - (L.indexOf(b) + 1 || 99)) || a.localeCompare(b)); };
+function kpTabs() {
+  return `<div class="kyv">${[['prog', '📖 진도표'], ['sisu', '📊 시수'], ['rec', '📝 수업 기록']].map(([k, l]) => `<button class="chip ${kpView === k ? 'on' : ''}" data-kpv="${k}">${l}</button>`).join('')}</div>`;
+}
+const kpSemChips = sem => `<div class="sub" style="flex-wrap:wrap;margin-bottom:8px">${['1', '2', 'y'].map(k => `<button class="chip ${sem === k ? 'on' : ''}" data-kps="${k}">${kySemName(k)}</button>`).join('')}</div>`;
+function kySisuData(sem) {
+  const [f, t] = kySems()[sem], td = today(), all = kyLessons(f, t), names = {}, c = {}, est = new Set();
+  for (const x of all) {
+    names[x.k] ||= x.s; const o = c[x.k] ||= { done: 0, left: 0, memo: 0 };
+    if (x.d <= td) { o.done++; if (LSN(x.d)?.n?.[x.p]) o.memo++; if (x.src === 'base') est.add(x.d); } else o.left++;
+  }
+  return { f, t, names, c, ks: kyOrder(Object.keys(c)), est: est.size };
+}
+function kySisu() {
+  const sem = kpSem || kyCurSem(), D = kySisuData(sem), sum = k => D.ks.reduce((a, x) => a + D.c[x][k], 0);
+  let h = kpSemChips(sem) + `<div class="hint" style="margin-bottom:6px">${mdOf(D.f)} ~ ${mdOf(D.t)} · 학교 가는 날의 시간표를 세었어요(주말·휴업일·방학 빼고). 「남은」은 오늘 뒤 시간표대로 셈한 것이에요.</div>`;
+  if (!D.ks.length) return h + '<div class="box"><div class="none">시간표가 없어요 — 📚 시간표에서 넣거나 나이스 학교를 골라 주세요</div></div>';
+  h += `<div style="overflow-x:auto"><table class="tt kysisu"><thead><tr><th style="text-align:left">과목</th><th>한 시간</th><th>남은</th><th>모두</th><th>메모 적음</th></tr></thead><tbody>`
+    + D.ks.map(k => { const o = D.c[k], all = o.done + o.left; return `<tr><td style="text-align:left"><b>${esc(D.names[k])}</b>${bar(o.done, all)}</td><td><b>${o.done}</b></td><td>${o.left}</td><td>${all}</td><td>${o.memo ? `<button class="del" data-kpj="${esc(k)}" data-kpv="rec" title="수업 기록 보기">${o.memo}</button>` : '<span class="hint">0</span>'}</td></tr>`; }).join('')
+    + `<tr class="kysum"><td style="text-align:left">합계</td><td>${sum('done')}</td><td>${sum('left')}</td><td>${sum('done') + sum('left')}</td><td>${sum('memo')}</td></tr></tbody></table></div>`;
+  if (D.est) h += `<div class="hint">※ 지난 ${D.est}일은 나이스 시간표가 없어서 ⚙️ 기본 시간표로 셌어요(어림). 이제부터 받은 나이스 시간표는 쌓아 두고 그대로 세요.</div>`;
+  return h + `<div class="bar"><button class="g" data-kpa="sisucsv">⬇️ 엑셀 받기</button><button class="g" data-kpa="sisuprt">🖨️ 인쇄</button></div>`;
+}
+function kyRecData(sem) {
+  const [f, t] = kySems()[sem], all = kyLessons(f, t < today() ? t : today()), by = {}, names = {};
+  for (const x of all) { names[x.k] ||= x.s; (by[x.k] ||= []).push(x); }
+  return { f, t, by, names, ks: kyOrder(Object.keys(by)) };
+}
+function kyRec() {
+  const sem = kpSem || kyCurSem(), D = kyRecData(sem);
+  let h = kpSemChips(sem);
+  if (!D.ks.length) return h + '<div class="box"><div class="none">아직 지난 수업이 없어요</div></div>';
+  if (!D.by[kpSubj]) kpSubj = D.ks.find(k => D.by[k].some(x => LSN(x.d)?.n?.[x.p])) || D.ks[0];
+  const l = D.by[kpSubj], memoN = l.filter(x => LSN(x.d)?.n?.[x.p]).length;
+  h += `<div class="sub" style="flex-wrap:wrap">${D.ks.map(k => `<button class="chip ${k === kpSubj ? 'on' : ''}" data-kpj="${esc(k)}">${esc(D.names[k])} <small>${D.by[k].length}</small></button>`).join('')}</div>`;
+  h += `<div class="row2" style="align-items:center;margin:6px 0"><b style="flex:1">📝 ${esc(D.names[kpSubj])} — ${l.length}시간 중 메모 ${memoN}개</b><button class="chip ${kpMemo ? 'on' : ''}" data-kpm="1">메모 있는 것만</button></div>`;
+  const rows = l.map((x, i) => ({ ...x, no: i + 1, m: LSN(x.d)?.n?.[x.p] || '' })).filter(x => !kpMemo || x.m).reverse();
+  h += `<div class="box">${rows.map(x => `<div class="row kyrec" data-kygo="${x.d}" title="그날 수업으로 가기"><span class="when">${esc(dLabel(x.d))}<br><small>${x.p + 1}교시 · ${x.no}차시</small></span><div class="t">${x.m ? `<div style="white-space:pre-wrap">${esc(x.m)}</div>` : '<span class="hint">(메모 없음)</span>'}</div></div>`).join('') || '<div class="none">메모가 없어요</div>'}</div>`;
+  return h + `<div class="hint">줄을 누르면 그날 🗓️ 주간 수업으로 가서 메모를 고칠 수 있어요. 차시는 이번 학기 시간표에서 그 과목이 몇 번째 시간인지예요.</div><div class="bar"><button class="g" data-kpa="reccsv">⬇️ 엑셀 받기</button><button class="g" data-kpa="recprt">🖨️ 인쇄</button></div>`;
+}
+function kpAct(a) {
+  const sem = kpSem || kyCurSem(), nm = `${curAY()}학년도 ${kySemName(sem)}`;
+  if (a === 'sisucsv' || a === 'sisuprt') {
+    const D = kySisuData(sem), rows = D.ks.map(k => [D.names[k], D.c[k].done, D.c[k].left, D.c[k].done + D.c[k].left, D.c[k].memo]);
+    if (a === 'sisucsv') return csvDown(`시수_${nm}`, [['과목', '한 시간', '남은', '모두', '메모 적음'], ...rows]);
+    return printH(`시수 (${nm}, ${today()} 기준)`, `<table><tr><th>과목</th><th>한 시간</th><th>남은</th><th>모두</th><th>메모 적음</th></tr>${rows.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>${D.est ? `<p>※ ${D.est}일은 기본 시간표로 어림</p>` : ''}`);
+  }
+  if (a === 'reccsv' || a === 'recprt') {
+    const D = kyRecData(sem), l = (D.by[kpSubj] || []).map((x, i) => [x.d, `${x.p + 1}교시`, `${i + 1}차시`, LSN(x.d)?.n?.[x.p] || '']).filter(r => !kpMemo || r[3]);
+    const title = `${D.names[kpSubj] || ''} 수업 기록 (${nm})`;
+    if (a === 'reccsv') return csvDown(title.replace(/\s+/g, '_'), [['날짜', '교시', '차시', '수업 메모'], ...l]);
+    return printH(title, `<table><tr><th style="width:90px">날짜</th><th style="width:50px">교시</th><th style="width:50px">차시</th><th>수업 메모</th></tr>${l.map(r => `<tr>${r.map((v, i) => `<td${i === 3 ? ' class="pre"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`);
+  }
+}
+CFN.prog = () => kpTabs() + (kpView === 'sisu' ? kySisu() : kpView === 'rec' ? kyRec() : cProg());
+// 🗓️ 하루 칸: 그 과목 📖 진도표가 있으면 그 시간에 나갈 진도를 보여 주고, 「✓ 했어요」 한 번에 진도표 체크 + 빈 메모 채우기
+function kyPgDay(d, tt) {
+  const out = {}, pt = progToday(d), seen = {};
+  if (!pt.length) return out;
+  tt.forEach((s, p) => {
+    const t = subjNorm(s); if (!t) return;
+    const k = seen[t] = (seen[t] ?? -1) + 1;
+    const e = pt.find(o => t.includes(subjNorm(o.p.subj)) || subjNorm(o.p.subj).includes(t)), it = e?.items[k];
+    if (it) out[p] = { id: e.p.id, i: it.i, r: it.r };
+  });
+  return out;
+}
+const kyPgHTML = (g, d, p) => g.r.d === d
+  ? `<div class="kypg done">✅ 진도 ${esc([g.r.u, g.r.c].filter(Boolean).join(' '))} <button class="chip" data-kypg="${g.id}|${g.i}|${d}|${p}" title="진도표 표시 지우기">↩️</button></div>`
+  : `<div class="kypg">📖 나갈 진도: <b>${esc(g.r.u || '')}</b> ${esc(g.r.c || '')}${g.r.p ? ` <small>(${esc(g.r.p)}쪽)</small>` : ''} <button class="chip" data-kypg="${g.id}|${g.i}|${d}|${p}">✓ 했어요</button></div>`;
+
 document.head.insertAdjacentHTML('beforeend', `<style id="kyCss">
 #scRoot .kyv{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
 #scRoot .kystrip{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:0 0 10px}
@@ -274,4 +372,8 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss">
 #scRoot .kyml b{color:var(--sub);font-weight:600}#scRoot .kyml span{color:var(--sub)}
 #scRoot .kyc{display:inline-block;background:var(--card);border-radius:8px;padding:2px 7px;margin:2px 2px 0 0;font-size:13px}
 #scRoot .kyc small{color:var(--sub)}
+#scRoot .kypg{font-size:12.5px;color:var(--sub);margin-top:4px;line-height:1.6}#scRoot .kypg b{color:var(--text)}#scRoot .kypg.done{color:#2b8a3e}
+#scRoot .kypg .chip{padding:2px 9px;font-size:12px}
+#scRoot table.kysisu td{vertical-align:middle}#scRoot table.kysisu .pbar{margin-top:4px}#scRoot tr.kysum td{font-weight:700;background:var(--mini,#f8f9fa)}
+#scRoot .kyrec{cursor:pointer}
 </style>`);
