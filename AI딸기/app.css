@@ -432,7 +432,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
   .phone{width:100%;height:var(--app-h,100dvh);max-height:none;min-height:0;border-radius:0;box-shadow:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
   .phone > .status{display:none}
 }
-/* v0.34.1: PC에서 창을 크게 하면 대화 화면(입력창이 있는 화면)만 가운데 760px로 모아요. 📋 오늘·🏫 학교는 넓게 그대로 */
+/* v0.34.3: PC에서 창을 크게 하면 대화 화면(입력창이 있는 화면)만 가운데 760px로 모아요. 📋 오늘·🏫 학교는 넓게 그대로 */
 @media (display-mode:standalone) and (min-width:820px){
   .phone:has(.foot .inp){--side:calc((100vw - 760px)/2)}
   .phone:has(.foot .inp) > .head,.phone:has(.foot .inp) > .foot{padding-left:var(--side);padding-right:var(--side)}
