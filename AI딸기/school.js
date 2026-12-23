@@ -2470,9 +2470,9 @@ CFN.tt = cKyTT;
 // ☀️ 오늘 화면 시간표: 과목 아래에 수업 메모 칸 — 여기서 바로 적어요(저장은 📚 시간표와 같은 data-kn, v0.36.2)
 const kyMemoBox = (d, i, sj, o) => { const v = o.n?.[i] || '', pv = v ? null : kyPrev(d, i, sj); return `<textarea class="kyn kyt" data-kn="${d}:${i}" rows="1" aria-label="${i + 1}교시 수업 메모" placeholder="${esc(pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : '✏️ 수업 메모')}">${esc(v)}</textarea>`; };
 ttTable = d => {
-  const tt = ttFor(d), ps = ttCfg().periods, np = d === today() ? nowPeriod() : -1, o = LSN(d) || {};
+  const tt = ttFor(d), np = d === today() ? nowPeriod() : -1, o = LSN(d) || {};
   if (!tt.some(Boolean)) return '<div class="box"><div class="none">시간표가 없어요 — 📚 시간표에서 넣거나 나이스에서 받아요</div></div>';
-  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:64px">${i + 1}교시</th><td style="font-weight:600;text-align:left">${esc(x || '-')}${x || o.n?.[i] ? kyMemoBox(d, i, x, o) : ''}</td><td style="width:100px;color:var(--sub);font-size:12px">${esc(ps[i] || '')}</td></tr>`).join('')}</tbody></table>`;
+  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:64px">${i + 1}교시</th><td style="font-weight:600;text-align:left">${esc(x || '-')}${x || o.n?.[i] ? kyMemoBox(d, i, x, o) : ''}</td></tr>`).join('')}</tbody></table>`; // 교시 시각은 📚 시간표(주간 수업·기본)에만 (사용자 요청 v0.36.2)
 };
 
 // 📷 주간학습안내 사진·PDF → AI가 그 주 과목과 배울 내용을 읽어요 (무료 제미나이, 학생 이름 없음)
@@ -3605,7 +3605,7 @@ setInterval(() => { if (!document.hidden) scTTShow(); }, 30e3); // 교시가 바
 Store.on(() => setTimeout(scTTShow, 400)); // 수업 메모·시간표를 고치면 단추에도 바로(누르는 중에 바뀌지 않게 조금 뒤에)
 let ttPopDay = '', ttPopView = ls.get('ttPop', 'day');
 function ttPopHtml() {
-  const ps = ttCfg().periods, t = today(), np = nowPeriod(), wk = ttPopView === 'week', mon = monOf(ttPopDay);
+  const t = today(), np = nowPeriod(), wk = ttPopView === 'week', mon = monOf(ttPopDay);
   const head = `<div class="sh-h"><b>📚 시간표</b><span class="ttp-v"><button class="chip ${wk ? '' : 'on'}" data-ttv="day">하루</button><button class="chip ${wk ? 'on' : ''}" data-ttv="week">한 주</button></span></div>
     <div class="ttp-n"><button class="chip" data-ttd="-1" aria-label="앞">‹</button><b>${wk ? `${dLabel(mon)} ~ ${dLabel(addDays(mon, 4))}` : `${dLabel(ttPopDay)}`}</b><button class="chip" data-ttd="0">오늘</button><button class="chip" data-ttd="1" aria-label="뒤">›</button></div>`;
   let body;
@@ -3614,7 +3614,7 @@ function ttPopHtml() {
     body = n ? `<table class="ttp-w"><tr><th></th>${ds.map((d, i) => `<th class="${d === t ? 'on' : ''}">${'월화수목금'[i]}</th>`).join('')}</tr>${Array.from({ length: n }, (_, i) => `<tr><th>${i + 1}</th>${tb.map((x, k) => `<td class="${ds[k] === t ? 'on' : ''}${ds[k] === t && i === np ? ' now' : ''}">${esc(x[i] || '')}${x[i] && nt[k][i] ? `<small>${esc(nt[k][i])}</small>` : ''}</td>`).join('')}</tr>`).join('')}</table>` : '';
   } else {
     const tt = schoolDay(ttPopDay) ? ttFor(ttPopDay) : [], notes = LSN(ttPopDay)?.n || {};
-    body = tt.map((x, i) => x ? `<div class="ttp-r ${ttPopDay === t && i === np ? 'now' : ''}"><i>${i + 1}</i><div><b>${esc(x)}</b>${notes[i] ? `<small>${esc(notes[i])}</small>` : ''}</div><span>${esc(ps[i] || '')}</span></div>` : '').join('');
+    body = tt.map((x, i) => x ? `<div class="ttp-r ${ttPopDay === t && i === np ? 'now' : ''}"><i>${i + 1}</i><div><b>${esc(x)}</b>${notes[i] ? `<small>${esc(notes[i])}</small>` : ''}</div></div>` : '').join('');
     if (!body && !schoolDay(ttPopDay)) body = '<p class="muted" style="text-align:center;padding:18px 0">수업이 없는 날이에요</p>';
   }
   return head + (body || '<p class="muted" style="text-align:center;padding:18px 0">시간표가 아직 없어요. 아래 단추로 넣어 주세요</p>')
@@ -3646,7 +3646,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="scTTCss">
 .ttp .sh-h b{flex:1}.ttp-v{display:flex;gap:6px}.ttp .chip{min-height:34px}.ttp .chip.on{background:var(--berry);color:#fff;border-color:var(--berry)}
 .ttp-n{display:flex;align-items:center;gap:6px;margin-bottom:8px}.ttp-n b{flex:1}
 .ttp-r{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;border-bottom:1px solid var(--line)}
-.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0}.ttp-r b{font-size:var(--fs-tm)}.ttp-r small{display:block;color:var(--gray);font-size:var(--fs-cap)}.ttp-r span{color:var(--gray);font-size:var(--fs-xs)}
+.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0}.ttp-r b{font-size:var(--fs-tm)}.ttp-r small{display:block;color:var(--gray);font-size:var(--fs-cap)}
 .ttp-r.now{background:var(--berry);border-color:transparent}.ttp-r.now *{color:#fff}
 .ttp-w{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center}.ttp-w tr>:first-child{width:24px}
 .ttp-w th{font-size:var(--fs-cap);color:var(--gray);padding:4px 0}.ttp-w th.on{color:var(--berry)}

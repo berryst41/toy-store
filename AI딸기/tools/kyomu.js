@@ -130,9 +130,9 @@ CFN.tt = cKyTT;
 // ☀️ 오늘 화면 시간표: 과목 아래에 수업 메모 칸 — 여기서 바로 적어요(저장은 📚 시간표와 같은 data-kn, v0.36.2)
 const kyMemoBox = (d, i, sj, o) => { const v = o.n?.[i] || '', pv = v ? null : kyPrev(d, i, sj); return `<textarea class="kyn kyt" data-kn="${d}:${i}" rows="1" aria-label="${i + 1}교시 수업 메모" placeholder="${esc(pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : '✏️ 수업 메모')}">${esc(v)}</textarea>`; };
 ttTable = d => {
-  const tt = ttFor(d), ps = ttCfg().periods, np = d === today() ? nowPeriod() : -1, o = LSN(d) || {};
+  const tt = ttFor(d), np = d === today() ? nowPeriod() : -1, o = LSN(d) || {};
   if (!tt.some(Boolean)) return '<div class="box"><div class="none">시간표가 없어요 — 📚 시간표에서 넣거나 나이스에서 받아요</div></div>';
-  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:64px">${i + 1}교시</th><td style="font-weight:600;text-align:left">${esc(x || '-')}${x || o.n?.[i] ? kyMemoBox(d, i, x, o) : ''}</td><td style="width:100px;color:var(--sub);font-size:12px">${esc(ps[i] || '')}</td></tr>`).join('')}</tbody></table>`;
+  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:64px">${i + 1}교시</th><td style="font-weight:600;text-align:left">${esc(x || '-')}${x || o.n?.[i] ? kyMemoBox(d, i, x, o) : ''}</td></tr>`).join('')}</tbody></table>`; // 교시 시각은 📚 시간표(주간 수업·기본)에만 (사용자 요청 v0.36.2)
 };
 
 // 📷 주간학습안내 사진·PDF → AI가 그 주 과목과 배울 내용을 읽어요 (무료 제미나이, 학생 이름 없음)
