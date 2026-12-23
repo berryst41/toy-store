@@ -1,4 +1,4 @@
-# 🍓 캘린더 다리 안드로이드 앱(AI-비서/calendar-bridge)을 무료로 만들어요.
+# 🍓 캘린더 다리 안드로이드 앱(AI딸기/calendar-bridge)을 무료로 만들어요.
 # - 앱 코드가 바뀌면 어느 브랜치든 만들어 봐요(잘 만들어지는지 확인).
 # - main에 들어오면 GitHub 릴리스 'calendar-bridge'에 올려요 → 받는 주소는 늘 같아요:
 #   https://github.com/berryst41/toy-store/releases/download/calendar-bridge/calendar-bridge.apk
@@ -8,7 +8,7 @@ name: 캘린더 다리 앱
 
 on:
   push:
-    paths: ['AI-비서/calendar-bridge/**', '.github/workflows/calendar-bridge.yml']
+    paths: ['AI딸기/calendar-bridge/**', '.github/workflows/calendar-bridge.yml']
   workflow_dispatch:
 
 permissions:
@@ -41,7 +41,7 @@ jobs:
           KEYSTORE_B64: ${{ secrets.CALBRIDGE_KEYSTORE }}
           VERSION_CODE: ${{ github.run_number }}
         run: |
-          cp -r "AI-비서/calendar-bridge" "$RUNNER_TEMP/cb"
+          cp -r "AI딸기/calendar-bridge" "$RUNNER_TEMP/cb"
           cd "$RUNNER_TEMP/cb"
           VER=$(grep -o "versionName '[^']*'" app/build.gradle | cut -d"'" -f2)
           echo "VER=$VER" >> "$GITHUB_ENV"
@@ -65,7 +65,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="🍓 캘린더 다리 v$VER (빌드 ${{ github.run_number }}, $(date -u +%F)) — 폰의 모든 캘린더를 AI 딸기로 보내는 앱. 설치법: https://github.com/berryst41/toy-store/blob/main/AI-%EB%B9%84%EC%84%9C/calendar-bridge/README.md"
+          NOTES="🍓 캘린더 다리 v$VER (빌드 ${{ github.run_number }}, $(date -u +%F)) — 폰의 모든 캘린더를 AI 딸기로 보내는 앱. 설치법: https://github.com/berryst41/toy-store/blob/main/AI%EB%94%B8%EA%B8%B0/calendar-bridge/README.md"
           gh release view calendar-bridge >/dev/null 2>&1 || gh release create calendar-bridge --title "🍓 캘린더 다리" --notes "$NOTES" --latest=false
           gh release edit calendar-bridge --title "🍓 캘린더 다리 v$VER" --notes "$NOTES"
           gh release upload calendar-bridge "$RUNNER_TEMP/calendar-bridge.apk" --clobber

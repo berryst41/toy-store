@@ -809,7 +809,7 @@ async function suggest(tok, B) {
     actChips([['📆 내일로 미뤄 줘', async t => { const f = await postpone(B, over, redraw); await botSays(t, f ? `⚠️ ${f}개는 못 미뤘어요` : `내일로 미뤘어요 ✔️${B.real ? ' AI 비서에도 바뀌었어요.' : ''}`); }], ['괜찮아', null]]);
   } else if (rep.length) {
     if (!await botSays(tok, `답장할 메일이 ${B.mail.cnt?.reply || rep.length}통 있어요. 같이 볼까요?`)) return;
-    actChips([['응, 보여 줘', async t => { await botSays(t, rep.map(m => `✍️ <b>${esc(m.s)}</b><br><span class="muted">${esc(m.f)}${m.due ? ' · ' + dueTxt(m.due) + '까지' : ''}</span>`).join('<br>') + '<br>답장은 AI 비서 메일 탭에서 쓸 수 있어요.'); actChips([['📬 AI 비서 메일 열기', async () => { window.open('../ai/', '_blank'); }]]); }], ['나중에', null]]);
+    actChips([['응, 보여 줘', async t => { await botSays(t, rep.map(m => `✍️ <b>${esc(m.s)}</b><br><span class="muted">${esc(m.f)}${m.due ? ' · ' + dueTxt(m.due) + '까지' : ''}</span>`).join('<br>') + '<br>📋 오늘 → 📬 메일에서 눌러 보면 답장 초안을 쓸 수 있어요.'); actChips([['📬 메일 보기', async () => { show(9, { tab: 'mail' }); }]]); }], ['나중에', null]]);
   } else if (op.length) {
     await botSays(tok, `오늘은 「${esc(op[0].title)}」부터 하면 좋겠어요. 끝나면 카드에서 체크해 주세요 ✔️`);
   } else if (nx) {
@@ -833,7 +833,7 @@ async function talkAbout(B, it, redraw) {
   } else if (it.type === 'mail') {
     add('me', `「${esc(x.s)}」 메일 알려 줘`);
     if (!await botSays(tok, `✉️ <b>${esc(x.s)}</b><br>보낸 사람: ${esc(x.f || '?')}${x.due ? `<br>⏰ ${dueTxt(x.due)}까지` : ''}<br><span class="muted">${x.k === 'reply' ? '답장이 필요한 메일' : '할 일이 들어 있는 메일'}이에요. 본문은 AI 비서 메일 탭에서 볼 수 있어요.</span>`)) return;
-    actChips([['📬 AI 비서 메일 열기', async () => { window.open('../ai/', '_blank'); }]]);
+    actChips([['📬 메일 보기', async () => { show(9, { tab: 'mail' }); }]]);
   }
 }
 
@@ -1196,9 +1196,8 @@ function watchTask(tok, t0) {
 // 연결은 AI 비서가 이미 해 둔 것을 그대로 읽어요(새로 서버를 고치지 않아요).
 //  구글: ai-google list(계정·허락 범위) · 쿨메신저: ai_workers.info.cool · 폰 캘린더·배송 알림: ai_phone_cal / ai_items(delivery)
 //  PC 일꾼(가격·빈자리 지켜보기): ai_workers · 네이버·쿠팡 쇼핑: 연결 없이 링크로
-const AI_URL = '../ai/';
 const APK_URL = 'https://github.com/berryst41/toy-store/releases/download/calendar-bridge/calendar-bridge.apk';
-const WORKER_URL = 'https://github.com/berryst41/toy-store/tree/main/AI-%EB%B9%84%EC%84%9C/pc-%EC%9D%BC%EA%BE%BC';
+const WORKER_URL = 'https://github.com/berryst41/toy-store/tree/main/AI%EB%94%B8%EA%B8%B0/pc-%EC%9D%BC%EA%BE%BC';
 const CATS = ['전체', '학교', '쇼핑', '금융', '정부', '업무'];
 // 서비스 목록: 표시(첫 글자+색), 이름, 한 줄, 분류, 읽는 것, 대신하는 것, 연결하는 법
 const SVC = [
@@ -1273,7 +1272,7 @@ function sheet(html) {
   const sc = $('.sh-scrim'); sc.onclick = e => { if (e.target === sc || e.target.closest('[data-close]')) sc.remove(); };
   return sc.querySelector('.csheet');
 }
-const howTxt = { ai: ['AI 비서 ⚙️ 설정 → 「＋ 구글 계정 더하기」에서 연결해요.', '🍓 AI 비서 열기', AI_URL], apk: ['폰에 캘린더 다리 앱을 깔고 AI 비서 계정으로 로그인해요.', '⬇️ 캘린더 다리 받기', APK_URL],
+const howTxt = { ai: ['🙋 나 → 🛠️ 설정 → 🔗 구글 계정에서 연결해요.', '🔗 구글 계정 열기', '?s=8'], apk: ['폰에 캘린더 다리 앱을 깔고 AI 비서 계정으로 로그인해요.', '⬇️ 캘린더 다리 받기', APK_URL],
   pc: ['학교 PC나 집 PC에 PC 일꾼을 깔고 켜 두면 돼요.', '🖥️ PC 일꾼 설치법', WORKER_URL], worker: ['학교 PC의 PC 일꾼이 쿨메신저 비서에서 가져와요. 학교 PC에서 일꾼을 켜 두세요.', '🖥️ PC 일꾼 설치법', WORKER_URL] };
 function openSvc(s, st) {
   buzz();
@@ -1289,7 +1288,7 @@ function openSvc(s, st) {
     ${!on && h ? `<p class="muted">${h[0]}</p>` : ''}
     ${on && st.warn && h ? `<p class="muted" style="color:var(--berry)">⚠️ 오래 소식이 없어요. ${h[0]}</p>` : ''}
     ${on && st.accts?.length ? `<div class="mall-h" style="margin-top:8px">연결된 구글 계정</div>${st.accts.map(a => `<div class="it"><span class="pe">G</span><span class="pn">${esc(a.label || a.email)}<br><small class="muted">${esc(a.email)}</small></span><button class="so" data-cut="${esc(a.id)}">연결 끊기</button></div>`).join('')}` : ''}
-    <div class="btns">${h && (!on || st.warn) ? `<a class="btn berry" href="${h[2]}" target="_blank" rel="noopener" style="display:grid;place-items:center;text-decoration:none">${h[1]}</a>` : ''}
+    <div class="btns">${h && (!on || st.warn) ? `<a class="btn berry" href="${h[2]}"${h[2].startsWith('?') ? '' : ' target="_blank" rel="noopener"'} style="display:grid;place-items:center;text-decoration:none">${h[1]}</a>` : ''}
       ${on && !st.free && !st.accts ? `<button class="btn white" data-cutinfo="1">연결 끊기</button>` : ''}<button class="btn white" data-close="1">닫기</button></div>`);
   el.onclick = async e => {
     if (e.target.closest('[data-cutinfo]')) { el.querySelector('.btns').insertAdjacentHTML('beforebegin', `<p class="muted">${s.how === 'apk' ? '폰의 캘린더 다리 앱에서 로그아웃하거나 앱을 지우면 끊겨요.' : 'PC 일꾼 창을 닫고 「자동켜기-끄기」를 실행하면 끊겨요.'}</p>`); e.target.remove(); return; }
@@ -1335,13 +1334,13 @@ async function findSuggestions() {
   for (const x of open.filter(x => x.due && dDiff(x.due) >= 0 && dDiff(x.due) <= 3 && DOCWORD.test(x.title)).slice(0, 2))
     S.push({ k: 'doc:' + x.key, emo: '📝', title: `「${x.title}」 ${dDiff(x.due) === 0 ? '마감이 오늘이에요' : dDiff(x.due) === 1 ? '마감이 내일이에요' : `마감까지 ${dDiff(x.due)}일 남았어요`}`, desc: `${x.src === 'cool' ? '쿨메신저에서 온 일이에요. ' : ''}초안을 써 둘까요?\nAI 비서에게 부탁할 말을 준비해 드릴게요.`,
       run: async tok => { const ask = `「${x.title}」 초안을 써 줘. 마감은 ${x.due}이야.`;
-        if (!await botSays(tok, `AI 비서에게 이렇게 부탁하면 돼요.<br><b>${esc(ask)}</b><br><span class="muted">딸기는 AI를 쓰지 않아서 글은 AI 비서가 써요. 복사해서 붙여 넣어 주세요.</span>`)) return;
-        actChips([['📋 복사하고 AI 비서 열기', async () => { try { await navigator.clipboard.writeText(ask); toast('📋 복사했어요'); } catch (e) {} window.open(AI_URL, '_blank'); }], ['✔️ 이미 했어', async t2 => { if (await toggleTodo(B, x, redraw)) await botSays(t2, '수고했어요! 🎉', { state: 'happy', think: 400 }); }]]); } });
+        if (!await botSays(tok, `딸기에게 이렇게 맡기면 돼요.<br><b>${esc(ask)}</b>`)) return;
+        actChips([['✍️ 딸기에게 맡기기', async t2 => { add('me', esc(ask)); (window.agentReply || aiReply)(t2, ask); }], ['✔️ 이미 했어', async t2 => { if (await toggleTodo(B, x, redraw)) await botSays(t2, '수고했어요! 🎉', { state: 'happy', think: 400 }); }]]); } });
   // ③ 답장할 메일
   const rep = B.mail?.reply || [];
   if (rep.length) S.push({ k: 'reply:' + t, emo: '✍️', title: `답장할 메일이 ${B.mail.cnt?.reply || rep.length}통 있어요`, desc: rep.slice(0, 2).map(m => `· ${m.s} (${m.f})`).join('\n'),
-    run: async tok => { if (!await botSays(tok, rep.map(m => `✍️ <b>${esc(m.s)}</b><br><span class="muted">${esc(m.f)}${m.due ? ' · ' + dueTxt(m.due) + '까지' : ''}</span>`).join('<br>') + '<br>답장은 AI 비서 메일 탭에서 쓸 수 있어요.')) return;
-      actChips([['📬 AI 비서 메일 열기', async () => { window.open(AI_URL, '_blank'); }]]); } });
+    run: async tok => { if (!await botSays(tok, rep.map(m => `✍️ <b>${esc(m.s)}</b><br><span class="muted">${esc(m.f)}${m.due ? ' · ' + dueTxt(m.due) + '까지' : ''}</span>`).join('<br>') + '<br>📋 오늘 → 📬 메일에서 눌러 보면 답장 초안을 쓸 수 있어요.')) return;
+      actChips([['📬 메일 보기', async () => { show(9, { tab: 'mail' }); }]]); } });
   const [up, lists, tasks, conn, orderTodos, att] = await Promise.all([
     upcoming().catch(() => []), findLists().catch(() => []),
     sb.from('ai_tasks').select('id,kind,title,status,spec,step,created_at').in('status', ['queued', 'running', 'need_ok']).then(r => r.data || [], () => []),
@@ -1355,7 +1354,7 @@ async function findSuggestions() {
       if (!await botSays(tok, `서류가 아직인 학생이에요.<br>${att.map(a => `· <b>${esc(a.name)}</b> ${a.days.map(d => d.slice(5).replace('-', '/')).join(', ')} ${esc(a.trip ? `교외체험학습 — ${tripLeft(a).join('·') || '계획서·보고서'} 아직` : a.k + (a.why ? ' · ' + a.why : ''))}`).join('<br>')}<br><span class="muted">받았으면 아래에서 눌러 주세요. AI 비서 출결에도 바로 체크돼요.${att.some(a => a.trip) ? ' 체험학습은 기간 모든 날에 함께 체크돼요.' : ''}</span>`)) return;
       actChips([...att.slice(0, 4).flatMap(a => a.trip ? tripLeft(a).map(w => [`📄 ${a.name} ${w} 받음`, async t2 => { const f = await attMarkTrip(a, w === '계획서' ? 'plan' : 'report'); await botSays(t2, f ? '⚠️ 저장하지 못했어요' : `${esc(a.name)} 체험학습 ${w} 받음으로 체크했어요 ✔️ AI 비서 출결에도 보여요.`, { think: 400 }); }])
         : [[`✔️ ${a.name} 서류 받음`, async t2 => { const f = await attMarkDoc(a); await botSays(t2, f ? '⚠️ 저장하지 못했어요' : `${esc(a.name)} 서류 받음으로 체크했어요 ✔️`, { think: 400 }); }]]),
-        ['🏫 학급 출결 열기', async () => { window.goAtt ? goAtt() : window.open(AI_URL + '?tab=att', '_blank'); }]]); // H5: 딸기 🏫 학교 탭 ✅ 출결로 바로
+        ['🏫 학급 출결 열기', async () => { window.goAtt ? goAtt() : show(10); }]]); // H5: 딸기 🏫 학교 탭 ✅ 출결로 바로
     } });
   // ⑤ 살 것 목록
   if (lists?.length) { const L = lists[0]; S.push({ k: 'shop:' + L.text, emo: '🛒', title: `살 것 ${L.items.length}개가 적혀 있어요`, desc: `${L.from}: ${L.items.slice(0, 4).join(', ')}${L.items.length > 4 ? ' …' : ''}\n모자란 것만 골라서 주문할까요?`, run: async tok => shopFlow(tok, L) }); }
@@ -1801,7 +1800,7 @@ function meHtml(D) {
   ${sec('🧠 딸기가 기억하는 것', D.mem.length ? D.mem.slice(0, 30).map(m => `<div class="me-row" data-mem="${esc(m.id)}"><span>${esc(m.text)}</span><button class="x" aria-label="지우기">✕</button></div>`).join('') : '<p class="muted">아직 기억하는 게 없어요. 대화하다 「기억해 줘」라고 하면 여기 쌓여요.</p>', D.mem.length ? `<small>${D.mem.length}개</small>` : '')}
   ${sec('⏰ 정해 둔 알림·일', (rts.length || at.length ? '' : '<p class="muted">정해 둔 알림·반복 일이 없어요.</p>')
     + at.map(t => `<div class="me-row"><span>📅 ${esc(t.spec?.what || t.title)}</span><small>${new Date(t.spec.at).getMonth() + 1}/${new Date(t.spec.at).getDate()} ${new Date(t.spec.at).getHours()}:${p2(new Date(t.spec.at).getMinutes())}</small></div>`).join('')
-    + rts.map(r => `<div class="me-row"><span>${r.remind ? '🔔' : '🔁'} ${esc(r.title || r.text || '')}</span><small>${rtWhen(r)} ${esc(r.time || '')}</small></div>`).join(''), rts.length ? `<a class="more" href="${AI_URL}" target="_blank" rel="noopener">AI 비서에서 고치기</a>` : '')}
+    + rts.map(r => `<div class="me-row"${r.id ? ` data-rt="${esc(r.id)}"` : ''}><span>${r.remind ? '🔔' : '🔁'} ${esc(r.title || r.text || '')}</span><small>${rtWhen(r)} ${esc(r.time || '')}</small>${r.id ? '<button class="x" aria-label="지우기">✕</button>' : ''}</div>`).join(''))}
   ${sec('⚙️ 진행 중인 일', run.length ? run.map(t => `<div class="me-row press" data-go3="1"><span>${t.kind === 'watch' ? '👀' : '🖥️'} ${esc(t.spec?.what || t.title)}</span><small class="${t.status === 'need_ok' ? 'warn' : ''}">${t.status === 'need_ok' ? '허락 기다림' : esc(t.step || (t.status === 'queued' ? '기다리는 중' : '하는 중'))}</small></div>`).join('') : '<p class="muted">지금 하는 일이 없어요.</p>')}
   ${sec('🛠️ 설정', `${window.h2Rows ? h2Rows(D) : ''}
     <div class="set" data-set="noti"><span>🔔 알림</span><small>아침 브리핑 ${br.on ? br.time || '07:30' : '꺼짐'} · 알림 받는 기기 ${D.subs.length}대</small></div>
@@ -2287,6 +2286,21 @@ const SCREENS = {
         const { error } = await sb.from('ai_items').update({ deleted: true }).eq('id', row.dataset.mem);
         if (error) return toast('⚠️ 지우지 못했어요');
         D.mem = D.mem.filter(m => m.id !== row.dataset.mem); row.classList.add('bye'); setTimeout(() => draw(), 300); toast('🧠 잊었어요 · AI 비서에서도 지워졌어요'); return;
+      }
+      const rx = e.target.closest('[data-rt] .x'); // ⏰ 알림 지우기 (v0.36.4: 전엔 AI 비서에서 고쳤어요)
+      if (rx) {
+        const row = rx.closest('[data-rt]');
+        if (!row.classList.contains('sure')) { buzz(); row.classList.add('sure'); rx.textContent = '지우기'; setTimeout(() => { row.classList.remove('sure'); rx.textContent = '✕'; }, 3000); return; }
+        buzz(); if (D.sample) { row.remove(); return toast('예시라서 화면에서만 지웠어요'); }
+        try {
+          const { data } = await sb.from('ai_profile').select('settings').maybeSingle(); const st = data?.settings || {};
+          const r = (st.routines || []).find(x => x.id === row.dataset.rt);
+          actHint(`⏰ 알림 지움: ${r?.title || r?.text || ''}`);
+          const { error } = await sb.from('ai_profile').update({ settings: { ...st, routines: (st.routines || []).filter(x => x.id !== row.dataset.rt) } }).eq('user_id', user.id);
+          if (error) throw error;
+          D.prof.routines = (D.prof.routines || []).filter(x => x.id !== row.dataset.rt); row.classList.add('bye'); setTimeout(() => draw(), 300); toast('⏰ 알림을 지웠어요');
+        } catch (err) { toast('⚠️ 지우지 못했어요'); }
+        return;
       }
       if (e.target.closest('[data-go3]')) { buzz(); show(3); return; }
       const st = e.target.closest('[data-set]'); if (st) openSet(st.dataset.set, D, redraw);

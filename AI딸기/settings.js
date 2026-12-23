@@ -5,7 +5,10 @@
 // app.js 다음에 읽혀요(sb, user, sheet, toast, buzz, esc, guard, actHint, AI_CFG …를 써요).
 (() => {
   const AIB_URL = location.origin + '/toy-store/AI-%EB%B9%84%EC%84%9C/'; // 구글이 돌아올 수 있게 등록된 주소(AI 비서)
-  const ZIP_URL = 'https://github.com/berryst41/toy-store/raw/main/AI-%EB%B9%84%EC%84%9C/pc-%EC%9D%BC%EA%BE%BC.zip';
+  const ZIP_URL = 'https://github.com/berryst41/toy-store/raw/main/AI%EB%94%B8%EA%B8%B0/pc-%EC%9D%BC%EA%BE%BC.zip';
+  // 🔗 구글 연결: 구글 콘솔 「승인된 리디렉션 URI」에 DG_URL을 더한 뒤 G_SELF = true 로 바꾸면 딸기가 직접 연결을 끝내요(AI 비서를 안 거쳐요).
+  const DG_URL = location.origin + '/toy-store/AI%EB%94%B8%EA%B8%B0/';
+  const G_SELF = false;
   const APK_URL = 'https://github.com/berryst41/toy-store/releases/download/calendar-bridge/calendar-bridge.apk';
   const LEVEL_TXT = { calendar: '📅 캘린더만', mail_read: '📬 캘린더 + 메일 읽기', mail_send: '✉️ 캘린더 + 메일 읽기·보내기' };
   const COLORS = [['#5b4fd6', '🟣'], ['#1c7ed6', '🔵'], ['#2f9e44', '🟢'], ['#e8590c', '🟠'], ['#e03131', '🔴'], ['#f08c00', '🟡'], ['#868e96', '⚪']];
@@ -103,8 +106,8 @@
       const level = el.querySelector('#gLevel').value, sc = cfg.scopes || {}, state = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const scope = ['openid', 'email', ...(sc[level] || []), ...(el.querySelector('#gExtra').checked ? sc.extra || [] : []), ...(el.querySelector('#gYt').checked ? sc.youtube || [] : []), ...(el.querySelector('#gTidy').checked && level !== 'calendar' ? sc.tidy || [] : [])];
       // AI 비서가 돌아온 걸 받아서 연결을 끝내고, back=ddalgi 이면 딸기로 다시 보내 줘요 (같은 사이트라 저장 자리를 같이 써요)
-      try { localStorage.setItem('ai.gstate', JSON.stringify({ state, level, label: el.querySelector('#gLabel').value.trim(), color, back: 'ddalgi' })); } catch (e) { return toast('⚠️ 이 브라우저에 저장할 수 없어요'); }
-      const p = new URLSearchParams({ client_id: cfg.client_id, redirect_uri: AIB_URL, response_type: 'code', access_type: 'offline', prompt: 'consent select_account', include_granted_scopes: 'false', scope: scope.join(' '), state });
+      try { localStorage.setItem('ai.gstate', JSON.stringify({ state, level, label: el.querySelector('#gLabel').value.trim(), color, back: 'ddalgi', self: G_SELF })); } catch (e) { return toast('⚠️ 이 브라우저에 저장할 수 없어요'); }
+      const p = new URLSearchParams({ client_id: cfg.client_id, redirect_uri: G_SELF ? DG_URL : AIB_URL, response_type: 'code', access_type: 'offline', prompt: 'consent select_account', include_granted_scopes: 'false', scope: scope.join(' '), state });
       buzz('ok'); location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + p;
     };
   };
@@ -132,7 +135,7 @@
     sheet(`<div class="sh-h">📱 <b>폰 캘린더</b></div>
       ${D.phone.map(ph => `<div class="kv"><span>📱 캘린더 다리${ph.app_version ? ' ' + esc(ph.app_version) : ''}</span><b>${agoShort(ph.synced_at)}</b></div>`).join('') || '<p class="muted">아직 연결된 폰이 없어요.</p>'}
       <p class="muted">웹 앱은 폰의 삼성 캘린더를 직접 못 읽어서, 폰에 깐 <b>캘린더 다리</b> 앱이 폰의 모든 캘린더를 서버로 보내요(일정을 바꾸면 1~2분 안에). 배송 완료 알림도 이 앱이 찾아 줘요. 안드로이드 폰만 돼요.<br>깐 뒤 AI 비서와 같은 이메일·비밀번호로 로그인하면 끝이에요. 설치할 때 「Play 프로텍트」 경고가 뜨면 「무시하고 설치」를 눌러요.</p>
-      <div class="btns"><a class="btn white" href="https://github.com/berryst41/toy-store/blob/main/AI-%EB%B9%84%EC%84%9C/calendar-bridge/README.md" target="_blank" rel="noopener">설명 보기</a><a class="btn berry" href="${APK_URL}">⬇️ 캘린더 다리 받기</a></div>`);
+      <div class="btns"><a class="btn white" href="https://github.com/berryst41/toy-store/blob/main/AI%EB%94%B8%EA%B8%B0/calendar-bridge/README.md" target="_blank" rel="noopener">설명 보기</a><a class="btn berry" href="${APK_URL}">⬇️ 캘린더 다리 받기</a></div>`);
   };
 
   // 🌤️ 날씨 지역 (Open-Meteo 지명 검색 → 안 되면 OpenStreetMap, 무료·키 없음)
@@ -224,7 +227,28 @@
     };
   };
 
-  // 구글 연결 뒤 AI 비서를 거쳐 돌아왔을 때 (?g=ok|fail&gm=메일)
+  // 구글에서 딸기로 바로 돌아왔을 때 (?code=…&state=…, G_SELF일 때) — AI 비서 finishOAuth와 같은 일
+  const oq = new URLSearchParams(location.search);
+  if (oq.get('state') && (oq.get('code') || oq.get('error'))) {
+    const O = { code: oq.get('code'), state: oq.get('state'), error: oq.get('error') };
+    let st = {}; try { st = JSON.parse(localStorage.getItem('ai.gstate') || '{}'); } catch (e) {}
+    if (st.self && st.state === O.state) {
+      try { localStorage.removeItem('ai.gstate'); } catch (e) {}
+      history.replaceState(null, '', location.pathname + '?s=8');
+      window.addEventListener('DOMContentLoaded', async () => {
+        await new Promise(r => setTimeout(r, 1200));
+        if (O.error) return toast('구글 연결을 취소했어요');
+        if (typeof whoAmI === 'function' && !await whoAmI()) return toast('⚠️ 로그인한 뒤 다시 연결해 주세요');
+        try {
+          toast('구글 계정 연결하는 중…');
+          const d = await gcall('exchange', { code: O.code, redirect_uri: DG_URL, label: st.label, color: st.color, level: st.level });
+          actHint(`🔗 구글 연결: ${d.email || ''}`);
+          toast(`✅ 구글 계정${d.email ? ' ' + d.email : ''}을 연결했어요`);
+        } catch (e) { toast('⚠️ 연결 실패: ' + e.message); }
+      });
+    }
+  }
+  // 구글 연결 뒤 AI 비서를 거쳐 돌아왔을 때 (?g=ok|fail&gm=메일) — G_SELF가 false일 때
   const gq = new URLSearchParams(location.search).get('g');
   if (gq) {
     const gm = new URLSearchParams(location.search).get('gm') || '';

@@ -261,7 +261,10 @@
   - 도구는 `AI딸기/lib/`(supabase.js·xlsx.full.min.js·jszip.min.js — AI 비서 lib에서 복사). index.html·school.js가 이제 `lib/…`를 써요(전엔 `../AI-비서/lib/`).
   - 학교 탭 원본은 `AI딸기/tools/src/`(school.js·class.js·filein.js·index.html — AI 비서 v0.40.x 사본). build-school.js가 여기를 읽어요. **AI 비서는 구버전으로 멈춤 → src 사본이 정본**이에요. 학교 탭을 고칠 땐 지금처럼 kyomu.js·school-bridge.js·school-tab.js·PATCH를 고쳐요(src를 직접 고쳐도 되지만 PATCH 쪽이 무엇을 바꿨는지 보기 쉬워요).
   - 시험: AI-비서 폴더 요청을 모두 404로 막은 서버에서 대화·오늘·학교·나 화면 오류 0, AI-비서 요청 0건.
-  - ⚠️ **아직 AI 비서 폴더에 기대는 것(AI 비서 지우기 전에 옮겨야 함):** ① 🔗 구글 연결 — 구글에 등록된 돌아올 주소가 AI 비서뿐(settings.js `AIB_URL`, AI 비서 finishOAuth). 딸기 주소를 구글 콘솔에 등록하고 딸기가 직접 연결을 끝내게 바꿔야 해요. ② PC 일꾼(pc-일꾼·pc-일꾼.zip)·PC 팝업(pc-팝업)·캘린더 다리(calendar-bridge) 소스·설명이 AI-비서 폴더 안(settings.js ZIP_URL, app.js WORKER_URL 링크). ③ 서버 함수 ai-google 소스(AI-비서/supabase/functions). ④ 「AI 비서 열기」 링크(app.js `AI_URL='../ai/'` → AI 비서로 넘겨 줌, 메일·반복 알림 고치기·구글 더하기 안내). ⑤ 루트 `ai/privacy.html`(구글 연결 동의 화면에 쓰였을 수 있음 — 지우지 말 것).
+  - ✅ **나머지도 옮김 (v0.37.1, 사용자 「남은 것도 다 옮겨버리자」):** `AI딸기/pc-일꾼`(+`pc-일꾼.zip`, 설명서 경로 고쳐 다시 묶음)·`AI딸기/pc-팝업`·`AI딸기/calendar-bridge`(자동 빌드 `.github/workflows/calendar-bridge.yml`도 이 경로)·`AI딸기/supabase/functions/ai-google`·`AI딸기/privacy.html`. **이제 이 폴더들이 정본** — 일꾼·팝업·캘린더 다리·서버 함수를 고칠 땐 AI딸기 쪽을 고쳐요(AI-비서 쪽 옛 사본은 AI 비서 정리 때 폴더째 지움). 이미 깔린 일꾼·팝업·폰 앱은 AI-비서 주소를 안 써서 그대로 돼요.
+    - 서버 함수 ai-google(버전 26)은 저장소의 **고정 커밋 6e06486** 주소(AI-비서 경로)를 불러와요. 커밋 기록은 폴더를 지워도 남아서 안 끊겨요. 다음에 함수를 고쳐 배포할 땐 AI딸기 경로의 새 커밋으로 바꿔요.
+    - 「AI 비서 열기」 링크 → 딸기 안으로: 답장할 메일 → `show(9,{tab:'mail'})`, 글쓰기 일 → 「✍️ 딸기에게 맡기기」(agentReply), 구글 연결 안내 → `?s=8`, 출결 → `show(10)`. 나 탭 ⏰ 알림은 ✕ 두 번으로 지움(`data-rt`, settings.routines에서 빼기). `AI_URL` 상수는 없앰.
+    - 🔗 **구글 연결만 사용자 할 일이 남음:** 구글 클라우드 콘솔 → 클라이언트(AI 비서 앱) → 「승인된 리디렉션 URI」에 `https://berryst41.github.io/toy-store/AI%EB%94%B8%EA%B8%B0/` 추가(지우지 말고 추가) → 그 뒤 settings.js `G_SELF = true`로 바꾸면 딸기가 직접 연결을 끝내요(받는 코드는 settings.js 아래 `?code&state` 처리, 이미 넣어 둠·시험 통과). 그 전까지는 지금처럼 AI 비서를 거쳐요 → **AI 비서 폴더는 G_SELF를 켠 뒤에 지워요.**
 - ⚠️ 폰에서 school.js를 바로 고쳤던 「교외」(v0.28.4)는 다시 만들면 사라져서 2026-12-23 build-school.js PATCH(school-gyo)로 옮겼어요. **school.js는 꼭 tools/를 고친 뒤 다시 만들어요.**
 
 - 🔄 **대화 목록·보관함 맞추기 (v0.35.0, 사용자 요청: PC 2대 + 폰):** `sync.js` = `window.VSync`. 이 기기(IDB convos·files, localStorage briefs·orders·taskConvo·prices)에 먼저 저장 → 서버 표 `ai_vault`(사용자 허락 2026-12-23, 새로 만듦: kind convo|file|brief|order|meta, RLS 주인만)와 맞춤. 사진·파일 알맹이는 비공개 파일함 `ddalgi/<내 id>/<파일 id>`(20MB), 다른 기기는 볼 때 받음.
@@ -372,3 +375,4 @@
 - 2026-12-23 · (폰) 「메모 안 보이는데?」 — 서버에 lsn_ 기록이 하나도 없었음(적은 메모가 없음) → ☀️ 오늘에서 바로 적게 (0.36.2)
 - 2026-12-23 · (PC) 🗓️ 주간 수업 넓은 화면에서 한 주 표(첵스쿨처럼) (0.37.0)
 - 2026-12-23 · (집 PC) 📦 AI 비서 폴더 없이도 돌아가게 — lib(supabase·xlsx·jszip)와 학교 탭 원본(tools/src)을 딸기 안으로 복사, build-school.js가 src를 읽음. AI 비서에 아직 기대는 것(구글 연결·일꾼·팝업·캘린더 다리·서버 함수 소스) 목록을 지금 상태에 적음 (0.36.3)
+- 2026-12-23 · (집 PC) 📦 남은 것 옮김 — PC 일꾼·PC 팝업·캘린더 다리(자동 빌드 경로)·ai-google 원본·개인정보 안내를 AI딸기로, 「AI 비서 열기」 링크를 딸기 안 기능으로, ⏰ 알림 ✕ 지우기, 구글 연결 딸기에서 직접 끝내기 준비(G_SELF, 구글 콘솔 등록 기다림) (0.37.1)
