@@ -2467,11 +2467,12 @@ function kyMonthHTML() {
 function cKyTT() { return kyTabs() + (kyView === 'month' ? kyMonthHTML() : kyView === 'base' ? cTT() : kyWeek()); }
 CFN.tt = cKyTT;
 
-// ☀️ 오늘 화면 시간표에도 수업 메모를 같이 (school.js ttTable 바꾸기)
+// ☀️ 오늘 화면 시간표: 과목 아래에 수업 메모 칸 — 여기서 바로 적어요(저장은 📚 시간표와 같은 data-kn, v0.36.2)
+const kyMemoBox = (d, i, sj, o) => { const v = o.n?.[i] || '', pv = v ? null : kyPrev(d, i, sj); return `<textarea class="kyn kyt" data-kn="${d}:${i}" rows="1" aria-label="${i + 1}교시 수업 메모" placeholder="${esc(pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : '✏️ 수업 메모')}">${esc(v)}</textarea>`; };
 ttTable = d => {
   const tt = ttFor(d), ps = ttCfg().periods, np = d === today() ? nowPeriod() : -1, o = LSN(d) || {};
   if (!tt.some(Boolean)) return '<div class="box"><div class="none">시간표가 없어요 — 📚 시간표에서 넣거나 나이스에서 받아요</div></div>';
-  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:64px">${i + 1}교시</th><td style="font-weight:600;text-align:left">${esc(x || '-')}${o.n?.[i] ? `<div style="font-weight:400;font-size:12.5px;color:var(--sub);white-space:pre-wrap">${esc(o.n[i])}</div>` : ''}</td><td style="width:100px;color:var(--sub);font-size:12px">${esc(ps[i] || '')}</td></tr>`).join('')}</tbody></table>`;
+  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:64px">${i + 1}교시</th><td style="font-weight:600;text-align:left">${esc(x || '-')}${x || o.n?.[i] ? kyMemoBox(d, i, x, o) : ''}</td><td style="width:100px;color:var(--sub);font-size:12px">${esc(ps[i] || '')}</td></tr>`).join('')}</tbody></table>`;
 };
 
 // 📷 주간학습안내 사진·PDF → AI가 그 주 과목과 배울 내용을 읽어요 (무료 제미나이, 학생 이름 없음)
@@ -2565,21 +2566,27 @@ function kyHints() {
   SC_ROOT.querySelectorAll('textarea.kyn').forEach(t => {
     if (t.value) return;
     const [d, p] = t.dataset.kn.split(':'), sj = ttFor(d)[+p] || '', pv = kyPrev(d, +p, sj);
-    t.placeholder = pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? '수업 메모' : '';
+    t.placeholder = pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? (t.classList.contains('kyt') ? '✏️ 수업 메모' : '수업 메모') : '';
   });
 }
-const kyT = {};
+const kyT = {}, kyWait = new Map();
 $('pClass').addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.kn) {
-    t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
+    t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px';
     clearTimeout(kyT[t.dataset.kn]);
-    kyT[t.dataset.kn] = setTimeout(() => { const [d, p] = t.dataset.kn.split(':'); kySetMemo(d, +p, t.value.trim()); kyHints(); }, 700);
+    kyT[t.dataset.kn] = setTimeout(() => kyMemoSave(t), 700);
+    kyWait.set(t.dataset.kn, t);
   }
 });
+// 적다가 바로 앱을 닫거나 다른 앱으로 가도 저장돼요
+function kyMemoSave(t) { const k = t.dataset.kn; clearTimeout(kyT[k]); kyWait.delete(k); const [d, p] = k.split(':'); kySetMemo(d, +p, t.value.trim()); kyHints(); }
+const kyFlush = () => { for (const t of [...kyWait.values()]) kyMemoSave(t); };
+addEventListener('pagehide', kyFlush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) kyFlush(); });
 $('pClass').addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.kn) { clearTimeout(kyT[t.dataset.kn]); const [d, p] = t.dataset.kn.split(':'); kySetMemo(d, +p, t.value.trim()); kyHints(); t.classList.add('saved'); setTimeout(() => t.classList.remove('saved'), 900); }
+  if (t.dataset.kn) { kyMemoSave(t); t.classList.add('saved'); setTimeout(() => t.classList.remove('saved'), 900); }
   else if (t.dataset.ks) { const [d, p] = t.dataset.ks.split(':'); kySetSubj(d, +p, t.value.trim()); cRender(); }
   else if (t.id === 'kyImpF' && t.files?.[0]) { const f = t.files[0]; t.value = ''; kyImpFile(f); }
   else if (t.id === 'kyImpSubj' && kyImp) { kyImp.subj = t.value.trim(); cRender(); }
@@ -2588,7 +2595,7 @@ $('pClass').addEventListener('change', e => {
 // 메모 칸 높이를 글에 맞춰요
 {
   const _after = window.cAfter;
-  window.cAfter = tab => { _after?.(tab); if (tab === 'tt') SC_ROOT.querySelectorAll('textarea.kyn').forEach(t => { if (t.value) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } }); };
+  window.cAfter = tab => { _after?.(tab); if (tab === 'tt' || tab === 'today') SC_ROOT.querySelectorAll('textarea.kyn').forEach(t => { if (t.value) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } }); };
 }
 
 /* ===================== K2 📖 진도표: 📊 시수 · 📝 수업 기록 · 하루 칸에서 진도 한 번에 ===================== */
@@ -3470,6 +3477,11 @@ const cgOf = k => CGRP.find(g => cgTabs(g).includes(k)) || CGRP[0];
   });
 }
 document.head.insertAdjacentHTML('beforeend', `<style id="kyCss6">
+#scRoot textarea.kyt{display:block;width:100%;min-height:0;margin:3px 0 0;padding:5px 7px;border:1px dashed var(--line);border-radius:8px;background:transparent;font-size:13px;font-weight:400;line-height:1.4;resize:none;overflow:hidden}
+#scRoot textarea.kyt:placeholder-shown{white-space:nowrap}
+@media (prefers-color-scheme:dark){html.school:not([data-theme=light]) #scRoot .tt th{background:#1e3350;color:var(--text)}}
+html.school[data-theme=dark] #scRoot .tt th{background:#1e3350;color:var(--text)}
+#scRoot textarea.kyt:focus{border-style:solid;border-color:var(--main)}
 #scRoot #clsSub{display:block;padding:0;margin-bottom:10px}
 #scRoot #clsSub .cg{display:flex;flex-wrap:wrap;gap:6px}
 #scRoot #clsSub .cg .chip{font-size:13.5px;padding:7px 12px}
