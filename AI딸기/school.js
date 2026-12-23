@@ -3686,9 +3686,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="scTTCss">
 #scTT{flex-wrap:wrap}#scTT em{flex:0 0 100%;min-width:0;font-style:normal;font-weight:500;color:var(--gray);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ttp-w td small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px;font-size:11px;font-weight:500;line-height:1.35;color:var(--gray)}.ttp-w td.now small{color:#fff}
 .ttp .sh-h b{flex:1}.ttp-v{display:flex;gap:6px}.ttp .chip{min-height:34px}.ttp .chip.on{background:var(--berry);color:#fff;border-color:var(--berry)}
-.ttp-n{display:flex;align-items:center;gap:6px;margin-bottom:8px}.ttp-n b{flex:1}
-.ttp-r{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;border-bottom:1px solid var(--line)}
-.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.ttp-r b{flex:0 0 3.2em;text-align:center;font-size:var(--fs-tm);word-break:keep-all;overflow-wrap:anywhere}.ttp-r small{flex:1;min-width:0;white-space:pre-wrap;color:var(--gray);font-size:var(--fs-cap)}
+.ttp-n{display:flex;align-items:center;gap:6px;margin-bottom:8px}.ttp-n b{flex:1;font-size:14px}.ttp .sh-h b{font-size:15px}
+.ttp-r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border-bottom:1px solid var(--line)}
+.ttp-r i{font-style:normal;font-size:13px;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.ttp-r b{flex:0 0 3.6em;text-align:center;font-size:14px;word-break:keep-all;overflow-wrap:anywhere}.ttp-r small{flex:1;min-width:0;white-space:pre-wrap;color:var(--gray);font-size:var(--fs-cap)}
 .ttp-r.now{background:var(--berry);border-color:transparent}.ttp-r.now *{color:#fff}
 .ttp-w{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center}.ttp-w tr>:first-child{width:24px}
 .ttp-w th{font-size:var(--fs-cap);color:var(--gray);padding:4px 0}.ttp-w th.on{color:var(--berry)}
