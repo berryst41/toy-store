@@ -435,6 +435,10 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 }
 /* v0.34.3: PC에서 창을 크게 하면 대화 화면(입력창이 있는 화면)만 가운데 760px로 모아요. 📋 오늘·🏫 학교는 넓게 그대로 */
 @media (display-mode:standalone) and (min-width:820px){
+  /* v0.35.3: ☰ 지난 대화 창 — 큰 PC 화면에서 78%라 너무 넓던 것을 300px로 (폰·작은 팝업은 그대로) */
+  .drawer{width:300px;padding:20px 12px}
+  .drawer h3{margin:0 10px 8px}
+  .drawer .past{padding:8px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .phone > .foot > .tabs{width:min(760px,100%);align-self:center} /* v0.35.1: 아래 탭은 어느 화면에서나 같은 크기·같은 자리 */
   .phone:has(.foot .inp){--side:calc((100vw - 760px)/2)}
   .phone:has(.foot .inp) > .head,.phone:has(.foot .inp) > .foot{padding-left:var(--side);padding-right:var(--side)}
