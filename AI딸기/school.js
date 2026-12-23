@@ -3643,22 +3643,25 @@ function scTTShow() {
 setInterval(() => { if (!document.hidden) scTTShow(); }, 30e3); // 교시가 바뀌면 글자도 바꿔요
 Store.on(() => setTimeout(scTTShow, 400)); // 수업 메모·시간표를 고치면 단추에도 바로(누르는 중에 바뀌지 않게 조금 뒤에)
 let ttPopDay = '', ttPopView = ls.get('ttPop', 'day');
+// 쪽지에 보일 줄: 과목이 비어 있어도 수업 메모가 있으면 보여요 (v0.38.1)
+const ttPopRows = d => { const tt = schoolDay(d) ? ttFor(d) : [], n = LSN(d)?.n || {}; return Array.from({ length: Math.max(tt.length, ...Object.keys(n).map(p => +p + 1)) }, (_, i) => ({ s: tt[i] || '', m: n[i] || '' })); };
 function ttPopHtml() {
   const t = today(), np = nowPeriod(), wk = ttPopView === 'week', mon = monOf(ttPopDay);
   const head = `<div class="sh-h"><b>📚 시간표</b><span class="ttp-v"><button class="chip ${wk ? '' : 'on'}" data-ttv="day">하루</button><button class="chip ${wk ? 'on' : ''}" data-ttv="week">한 주</button></span></div>
     <div class="ttp-n"><button class="chip" data-ttd="-1" aria-label="앞">‹</button><b>${wk ? `${dLabel(mon)} ~ ${dLabel(addDays(mon, 4))}` : `${dLabel(ttPopDay)}`}</b><button class="chip" data-ttd="0">오늘</button><button class="chip" data-ttd="1" aria-label="뒤">›</button></div>`;
   let body;
   if (wk) {
-    const ds = [0, 1, 2, 3, 4].map(i => addDays(mon, i)), tb = ds.map(d => schoolDay(d) ? ttFor(d) : []), nt = ds.map(d => LSN(d)?.n || {}), n = Math.max(0, ...tb.map(x => x.reduce((m, v, i) => v ? i + 1 : m, 0)));
-    body = n ? `<table class="ttp-w"><tr><th></th>${ds.map((d, i) => `<th class="${d === t ? 'on' : ''}">${'월화수목금'[i]}</th>`).join('')}</tr>${Array.from({ length: n }, (_, i) => `<tr><th>${i + 1}</th>${tb.map((x, k) => `<td class="${ds[k] === t ? 'on' : ''}${ds[k] === t && i === np ? ' now' : ''}">${esc(sjShort(x[i]))}${x[i] && nt[k][i] ? `<small>${esc(nt[k][i])}</small>` : ''}</td>`).join('')}</tr>`).join('')}</table>` : '';
+    const ds = [0, 1, 2, 3, 4].map(i => addDays(mon, i)), tb = ds.map(ttPopRows), n = Math.max(0, ...tb.map(x => x.reduce((m, v, i) => v.s || v.m ? i + 1 : m, 0)));
+    body = n ? `<table class="ttp-w"><tr><th></th>${ds.map((d, i) => `<th class="${d === t ? 'on' : ''}">${'월화수목금'[i]}</th>`).join('')}</tr>${Array.from({ length: n }, (_, i) => `<tr><th>${i + 1}</th>${tb.map((x, k) => `<td class="${ds[k] === t ? 'on' : ''}${ds[k] === t && i === np ? ' now' : ''}">${esc(sjShort(x[i]?.s))}${x[i]?.m ? `<small>${esc(x[i].m)}</small>` : ''}</td>`).join('')}</tr>`).join('')}</table>` : '';
   } else {
-    const tt = schoolDay(ttPopDay) ? ttFor(ttPopDay) : [], notes = LSN(ttPopDay)?.n || {};
-    body = tt.map((x, i) => x ? `<div class="ttp-r ${ttPopDay === t && i === np ? 'now' : ''}"><i>${i + 1}</i><div><b>${esc(sjShort(x))}</b>${notes[i] ? `<small>${esc(notes[i])}</small>` : ''}</div></div>` : '').join('');
+    body = ttPopRows(ttPopDay).map((x, i) => x.s || x.m ? `<div class="ttp-r ${ttPopDay === t && i === np ? 'now' : ''}"><i>${i + 1}</i><div><b>${esc(sjShort(x.s) || '-')}</b>${x.m ? `<small>${esc(x.m)}</small>` : ''}</div></div>` : '').join('');
     if (!body && !schoolDay(ttPopDay)) body = '<p class="muted" style="text-align:center;padding:18px 0">수업이 없는 날이에요</p>';
   }
   return head + (body || '<p class="muted" style="text-align:center;padding:18px 0">시간표가 아직 없어요. 아래 단추로 넣어 주세요</p>')
     + '<div class="btns"><button class="btn white" data-close="1">닫기</button><button class="btn berry" data-ttgo="1">✏️ 메모·고치기</button></div>';
 }
+// 쪽지를 열어 둔 동안 메모·시간표가 바뀌면(다른 기기에서 적은 것도) 바로 다시 그려요
+Store.on(w => { if (['pull', 'live', 'load', 'class'].includes(w)) setTimeout(() => { const el = document.querySelector('.csheet.ttp'); if (el) el.innerHTML = ttPopHtml(); }, 0); });
 function openTTPop() {
   ttPopDay = today(); if (ttPopView === 'week' && [0, 6].includes(dowOf(ttPopDay))) ttPopDay = kyStart();
   const el = sheet(ttPopHtml()); el.classList.add('ttp');
