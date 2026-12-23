@@ -153,7 +153,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="scTTCss">
 .ttp .sh-h b{flex:1}.ttp-v{display:flex;gap:6px}.ttp .chip{min-height:34px}.ttp .chip.on{background:var(--berry);color:#fff;border-color:var(--berry)}
 .ttp-n{display:flex;align-items:center;gap:6px;margin-bottom:8px}.ttp-n b{flex:1}
 .ttp-r{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;border-bottom:1px solid var(--line)}
-.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0}.ttp-r b{font-size:var(--fs-tm)}.ttp-r small{display:block;color:var(--gray);font-size:var(--fs-cap)}
+.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.ttp-r b{flex:0 0 5em;font-size:var(--fs-tm);word-break:keep-all;overflow-wrap:anywhere}.ttp-r small{flex:1;min-width:0;white-space:pre-wrap;color:var(--gray);font-size:var(--fs-cap)}
 .ttp-r.now{background:var(--berry);border-color:transparent}.ttp-r.now *{color:#fff}
 .ttp-w{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center}.ttp-w tr>:first-child{width:24px}
 .ttp-w th{font-size:var(--fs-cap);color:var(--gray);padding:4px 0}.ttp-w th.on{color:var(--berry)}

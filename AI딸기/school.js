@@ -2472,7 +2472,7 @@ const kyMemoBox = (d, i, sj, o) => { const v = o.n?.[i] || '', pv = v ? null : k
 ttTable = d => {
   const tt = ttFor(d), np = d === today() ? nowPeriod() : -1, o = LSN(d) || {};
   if (!tt.some(Boolean)) return '<div class="box"><div class="none">시간표가 없어요 — 📚 시간표에서 넣거나 나이스에서 받아요</div></div>';
-  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:64px">${i + 1}교시</th><td style="font-weight:600;text-align:left">${esc(x || '-')}${x || o.n?.[i] ? kyMemoBox(d, i, x, o) : ''}</td></tr>`).join('')}</tbody></table>`; // 교시 시각은 📚 시간표(주간 수업·기본)에만 (사용자 요청 v0.36.2)
+  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:64px">${i + 1}교시</th><td><div class="kyr"><b>${esc(x || '-')}</b>${x || o.n?.[i] ? kyMemoBox(d, i, x, o) : ''}</div></td></tr>`).join('')}</tbody></table>`; // 교시 시각은 📚 시간표(주간 수업·기본)에만 (사용자 요청 v0.36.2)
 };
 
 // 📷 주간학습안내 사진·PDF → AI가 그 주 과목과 배울 내용을 읽어요 (무료 제미나이, 학생 이름 없음)
@@ -3477,7 +3477,8 @@ const cgOf = k => CGRP.find(g => cgTabs(g).includes(k)) || CGRP[0];
   });
 }
 document.head.insertAdjacentHTML('beforeend', `<style id="kyCss6">
-#scRoot textarea.kyt{display:block;width:100%;min-height:0;margin:3px 0 0;padding:5px 7px;border:1px dashed var(--line);border-radius:8px;background:transparent;font-size:13px;font-weight:400;line-height:1.4;resize:none;overflow:hidden}
+#scRoot .kyr{display:flex;align-items:center;gap:8px;text-align:left;padding:0 3px}#scRoot .kyr b{flex:0 0 5em;font-weight:600;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
+#scRoot textarea.kyt{display:block;flex:1;width:auto;min-width:0;min-height:0;margin:0;padding:5px 7px;border:1px dashed var(--line);border-radius:8px;background:transparent;font-size:13px;font-weight:400;line-height:1.4;resize:none;overflow:hidden}
 #scRoot textarea.kyt:placeholder-shown{white-space:nowrap}
 @media (prefers-color-scheme:dark){html.school:not([data-theme=light]) #scRoot .tt th{background:#1e3350;color:var(--text)}}
 html.school[data-theme=dark] #scRoot .tt th{background:#1e3350;color:var(--text)}
@@ -3646,7 +3647,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="scTTCss">
 .ttp .sh-h b{flex:1}.ttp-v{display:flex;gap:6px}.ttp .chip{min-height:34px}.ttp .chip.on{background:var(--berry);color:#fff;border-color:var(--berry)}
 .ttp-n{display:flex;align-items:center;gap:6px;margin-bottom:8px}.ttp-n b{flex:1}
 .ttp-r{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;border-bottom:1px solid var(--line)}
-.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0}.ttp-r b{font-size:var(--fs-tm)}.ttp-r small{display:block;color:var(--gray);font-size:var(--fs-cap)}
+.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.ttp-r b{flex:0 0 5em;font-size:var(--fs-tm);word-break:keep-all;overflow-wrap:anywhere}.ttp-r small{flex:1;min-width:0;white-space:pre-wrap;color:var(--gray);font-size:var(--fs-cap)}
 .ttp-r.now{background:var(--berry);border-color:transparent}.ttp-r.now *{color:#fff}
 .ttp-w{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center}.ttp-w tr>:first-child{width:24px}
 .ttp-w th{font-size:var(--fs-cap);color:var(--gray);padding:4px 0}.ttp-w th.on{color:var(--berry)}
