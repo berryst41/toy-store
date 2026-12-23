@@ -173,7 +173,7 @@ function evStudents() {
   if (!l.length) return '<div class="box"><div class="none">이번 학기 평가가 없어요</div></div>';
   const subs = [...new Set(evals().map(y => y.subj))];
   return `<div class="sub" style="flex-wrap:wrap"><button class="chip ${!evSubj ? 'on' : ''}" data-xevs="">전체</button>${subs.map(s => `<button class="chip ${evSubj === s ? 'on' : ''}" data-xevs="${esc(s)}">${esc(s)}</button>`).join('')}<button class="chip" data-xev="stucsv">⬇️ 엑셀</button></div>
-  ${needRoster() || `<div style="overflow-x:auto"><table class="tt" style="min-width:${120 + l.length * 90}px"><thead><tr><th style="width:110px">학생</th>${l.map(y => `<th title="${esc(y.title)}" style="font-size:12px">${esc(y.subj)}<br>${esc((y.title || y.kind).slice(0, 10))}</th>`).join('')}</tr></thead><tbody>${r.map(s => `<tr><td style="text-align:left">${s.no}. ${esc(s.name)}</td>${l.map(y => `<td>${esc(y.res?.[s.no] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}`;
+  ${needRoster() || `<div style="overflow-x:auto"><table class="tt" style="min-width:${120 + l.length * 90}px"><thead><tr><th style="width:110px">학생</th>${l.map(y => `<th title="${esc(y.title)}" style="font-size:12px">${esc(y.subj)}<br>${esc((y.title || y.kind).slice(0, 10))}</th>`).join('')}</tr></thead><tbody>${r.map(s => `<tr><td style="text-align:left"><button class="nm" data-one="${s.no}" title="이 학생 한눈에 보기">${s.no}. ${esc(s.name)}</button></td>${l.map(y => `<td>${esc(y.res?.[s.no] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}`;
 }
 const opId = (sem, subj) => `op_${sem}_${subj}`;
 function evOpinions() {

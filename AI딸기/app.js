@@ -167,7 +167,7 @@ const inputBar = () => `<div class="reply-bar" id="replyBar"><span></span><butto
   <div class="pm" id="pm">${[['🖼️', '사진', 'photo'], ['📄', '파일', 'file'], ['📸', '카메라', 'camera'], ['📍', '위치', 'where']].map(([e, l, k]) => `<button data-pm="${k}"><span>${e}</span>${l}</button>`).join('')}</div>
   <input type="file" id="fPhoto" accept="image/*" hidden><input type="file" id="fFile" hidden><input type="file" id="fCam" accept="image/*" capture="environment" hidden>
   <div class="inp"><button class="plus" aria-label="더하기">${ic('plus')}</button>
-  <input id="msg" placeholder="딸기에게 부탁하기" autocomplete="off"><button class="go" id="go" aria-label="말하기">${ic('mic', 20)}</button></div>`;
+  <textarea id="msg" rows="1" placeholder="딸기에게 부탁하기" autocomplete="off"></textarea><button class="go" id="go" aria-label="말하기">${ic('mic', 20)}</button></div>`;
 const drawer = () => `<div class="scrim" data-act="close"></div><aside class="drawer"><h3>🍓 지난 대화</h3>
   <div class="past press newchat" data-act="newchat">✨ 새 대화 시작하기<small>지금 대화는 보관함에 남아요</small></div>
   <div id="pastList">${[['오늘', '아침 브리핑'], ['오늘', '겨울방학 준비물 주문'], ['어제', '운동화 가격 지켜보기'], ['12월 6일', '동학년 회식 약속'], ['12월 5일', '결석 서류 챙기기']]
@@ -285,7 +285,7 @@ function waitPress(el, tok, ms = 1600) {
 // 대화창으로 간 말 처리: 살 것은 카드로, 나머지는 AI 답 (예약 기능은 뺐어요 — 사용자 결정 2026-12-14)
 const replyQuote = q => q.replace(/<[^>]+>/g, '').replace(/^↩\s*/, '').trim().slice(0, 200);
 async function chatRoute(v, tok, q = '') {
-  const cmd = await doCmd(v); if (cmd) { if (tok === token) await cmdReply(tok, cmd); return; } // ⏰ 말해줘 · 🧠 기억해줘
+  const cmd = await doCmd(v.replace(/\s*\n\s*/g, ' ')); if (cmd) { if (tok === token) await cmdReply(tok, cmd); return; } // ⏰ 말해줘 · 🧠 기억해줘
   if (SHOPWORD.test(v) && parseList(v).length) { await shopFlow(tok, { from: '💬 내 말', text: v, items: parseList(v) }); return; } // 🛒 11단계
   await (window.agentReply || aiReply)(tok, q ? `(이 말에 대한 답장: "${replyQuote(q)}")\n${v}` : v); // H3: 말로 일 시키기(agent.js), 없으면 21단계 수다
 }
@@ -434,7 +434,10 @@ function closeVoice(manual) {
 function wireInput() {
   const inp = $('#msg'), go = $('#go');
   if (!inp) return;
+  // 쓴 만큼 칸이 늘어나요. 화면 절반쯤부터는 칸 안에서 넘겨 봐요 (v0.39.0)
+  const grow = () => { inp.style.height = inp.value ? 'auto' : ''; if (!inp.value) { inp.style.overflowY = ''; return; } const max = Math.round(phone.clientHeight * .42), h = inp.scrollHeight; inp.style.height = Math.min(h, max) + 'px'; inp.style.overflowY = h > max ? 'auto' : 'hidden'; if (!awayFromEnd) scrollDown(false); };
   inp.oninput = () => {
+    grow();
     const has = inp.value.trim() !== '';
     go.innerHTML = ic(has ? 'up' : 'mic', 20); go.setAttribute('aria-label', has ? '보내기' : '말하기');
   };
@@ -442,7 +445,7 @@ function wireInput() {
     const v = inp.value.trim(); if (!v) { buzz(); openVoice(); return; } // 🎤 톡 누르면 말로 이야기하기 화면 (18단계)
     const tok = token; inp.value = ''; inp.oninput(); awayFromEnd = false; // 내가 보내면 맨 아래로
     const q = replyTo ? `<div class="quote">↩ ${esc(replyTo)}</div>` : ''; setReply('');
-    add('me', q + esc(v));
+    add('me', q + esc(v).replace(/\n/g, '<br>'));
     await chatRoute(v, tok, q);
   };
   // 🎤 꾹 누르고 있으면 말로 입력 (휴대폰·브라우저의 무료 받아쓰기)
@@ -456,7 +459,7 @@ function wireInput() {
       if (!SR) { toast('이 브라우저는 말로 입력이 안 돼요'); return; }
       try {
         rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true;
-        rec.onresult = e => { inp.value = Array.from(e.results).map(r => r[0].transcript).join(''); };
+        rec.onresult = e => { inp.value = Array.from(e.results).map(r => r[0].transcript).join(''); grow(); };
         rec.onerror = e => toast(e.error === 'not-allowed' ? '마이크를 쓰려면 허락해 주세요' : '잘 못 들었어요. 다시 해 주세요');
         rec.onend = () => { $('.inp')?.classList.remove('listening'); inp.placeholder = '딸기에게 부탁하기'; inp.oninput(); rec = null; };
         rec.start(); $('.inp').classList.add('listening'); inp.placeholder = '듣고 있어요... 손을 떼면 끝나요';
@@ -495,7 +498,8 @@ function wireInput() {
       }, err => toast(err.code === 1 ? '위치를 쓰려면 허락해 주세요' : '위치를 찾지 못했어요'), { timeout: 10000 });
     }
   };
-  inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
+  // PC: Enter 보내기 · Shift+Enter 줄바꿈 / 폰: Enter 줄바꿈 · ↑ 단추로 보내기
+  inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); send(); } };
   inp.onfocus = () => { $('#headBot')?.querySelector('.b-eyes')?.setAttribute('style', 'transform:translate(0,9px)'); };
   inp.onblur = () => { $('#headBot')?.querySelector('.b-eyes')?.removeAttribute('style'); };
 }
