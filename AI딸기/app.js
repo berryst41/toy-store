@@ -171,7 +171,7 @@ const inputBar = () => `<div class="reply-bar" id="replyBar"><span></span><butto
 const drawer = () => `<div class="scrim" data-act="close"></div><aside class="drawer"><h3>🍓 지난 대화</h3>
   <div class="past press newchat" data-act="newchat">✨ 새 대화 시작하기<small>지금 대화는 보관함에 남아요</small></div>
   <div id="pastList">${[['오늘', '아침 브리핑'], ['오늘', '겨울방학 준비물 주문'], ['어제', '운동화 가격 지켜보기'], ['12월 6일', '동학년 회식 약속'], ['12월 5일', '결석 서류 챙기기']]
-    .map(([d, t]) => `<div class="past press" data-act="close">${t}<small>${d}</small></div>`).join('')}</div><div class="acct" id="acct"></div></aside><div class="toast" id="toast"></div>`;
+    .map(([d, t]) => `<div class="past press" data-act="close">${t}<small>${d}</small></div>`).join('')}</div><div class="past press pastall" data-go="7">📦 보관함에서 모두 보기</div><div class="acct" id="acct"></div></aside><div class="toast" id="toast"></div>`;
 
 function frame({ head, foot = '', between = '', rec = true }) {
   phone.className = 'phone' + (phone.classList.contains('scr-back') ? ' scr-in scr-back' : phone.classList.contains('scr-in') ? ' scr-in' : ''); // 23단계 전환은 남겨요
@@ -1714,7 +1714,7 @@ async function fillPast(again) {
   const el = $('#pastList'); if (!el || !saving()) return;
   if (!again) window.VSync?.pull().then(ch => ch && fillPast(true)); // 다른 기기 대화가 새로 왔으면 다시 그려요
   const cs = (await IDB.all('convos').catch(() => [])).filter(c => c.uid === user.id && (!c.mode || !window.DGMode || c.mode === DGMode.cur())).sort((a, b) => (b.up || b.at) - (a.up || a.at)).slice(0, 8); // H5: 지금 모드 대화만
-  el.innerHTML = cs.length ? cs.map(c => `<div class="past press" data-past="${c.id}">${esc(c.title)}<small>${dayHead(c.up || c.at)}</small></div>`).join('') + '<div class="past press" data-go="7">📦 보관함에서 모두 보기</div>'
+  el.innerHTML = cs.length ? cs.map(c => `<div class="past press" data-past="${c.id}">${esc(c.title)}<small>${dayHead(c.up || c.at)}</small></div>`).join('')
     : '<div class="past muted">아직 지난 대화가 없어요</div>';
 }
 

@@ -347,7 +347,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .drawer > *{flex:none}.drawer #pastList{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .open .scrim{opacity:1;pointer-events:auto}.open .drawer{transform:none}
 .drawer h3{margin:0 0 12px;font-size:var(--fs-tm)}
-.drawer .past{padding:8px 10px;border-radius:12px;font-size:var(--fs-cap);line-height:1.4}.drawer .newchat{font-size:14px}
+.drawer .past{padding:8px 10px;border-radius:12px;font-size:var(--fs-cap);line-height:1.4}.drawer .newchat{font-size:14px}.drawer .pastall{margin-top:6px;font-weight:700}
 .drawer .past small{display:block;color:var(--gray);font-size:var(--fs-xs)}
 .drawer .past:hover{background:var(--pink50)}
 .toast{position:absolute;left:50%;bottom:150px;transform:translate(-50%,10px);background:var(--btnDark);color:var(--btnDarkText);font-size:var(--fs-cap);padding:9px 14px;border-radius:999px;opacity:0;transition:.3s;z-index:80;white-space:nowrap;pointer-events:none}
@@ -386,7 +386,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .sheet .btns{flex-direction:column;margin-top:4px}
 .sheet .btn{flex:none}
 .btn[disabled]{opacity:.55}
-.acct{border-top:1px solid var(--line);margin-top:8px;padding:12px 10px 0;font-size:var(--fs-cap);color:var(--gray)}
+.acct{border-top:1px solid var(--line);margin-top:6px;padding:12px 10px 0;font-size:var(--fs-cap);color:var(--gray)}
 .acct b{display:block;color:var(--text);font-size:var(--fs-cap);margin-bottom:6px;word-break:break-all}
 .acct button{color:var(--berry);font-weight:700}
 
