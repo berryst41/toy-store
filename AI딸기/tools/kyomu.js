@@ -469,3 +469,283 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss">
 #scRoot table.kysisu td{vertical-align:middle}#scRoot table.kysisu .pbar{margin-top:4px}#scRoot tr.kysum td{font-weight:700;background:var(--mini,#f8f9fa)}
 #scRoot .kyrec{cursor:pointer}
 </style>`);
+
+/* ===================== K3 📊 평가: 💯 단원평가 점수표 · 📝 교과 평어(AI) ===================== */
+// 저장은 예전 그대로: 평가 = class t:'eval' (점수는 scale:'점수', max, res:{번호:값}), 평어 = class 'op_학년도-학기_과목' {text:{번호:글}}
+//  · 평어에 새로 더한 칸: kw {번호: 이 학생만의 메모}, learn (이번 학기 배운 내용) — AI 비서는 모르는 칸이라 그대로 둬요.
+
+/* ---------- 💯 단원평가: 학생 × 단원 점수표 ---------- */
+let kuLow = +ls.get('kuLow', '60') || 60, kuNew = false;
+const kuTests = subj => evals().filter(x => x.scale === '점수' && x.subj === subj).sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.title || '').localeCompare(String(b.title || ''), 'ko', { numeric: true }));
+const kuR1 = n => Math.round(n * 10) / 10;
+const kuPct = (x, no) => { const v = evNum(x.res?.[no]); return v === null ? null : v / evMax(x) * 100; }; // 만점이 달라도 견줄 수 있게 100점으로
+const kuAvg = l => { const v = l.filter(x => x !== null); return v.length ? kuR1(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+const kuRoster = () => rosterFor(+(evSem || nowSem()).split('-')[0]);
+const kuCls = (x, no) => { const p = kuPct(x, no); return p === null ? '' : p < 0 || p > 100 ? ' bad' : p < kuLow ? ' low' : ''; };
+function kuFoot(l, r) {
+  const nums = x => r.map(s => evNum(x.res?.[s.no])).filter(v => v !== null);
+  const line = (name, f, last) => `<tr class="kysum"><td>${name}</td>${l.map(x => { const v = nums(x); return `<td>${v.length ? f(v) : '-'}</td>`; }).join('')}<td>${last}</td></tr>`;
+  const all = kuAvg(r.map(s => kuAvg(l.map(x => kuPct(x, s.no)))));
+  return line('반 평균', v => kuAvg(v), all ?? '-') + line('최고', v => Math.max(...v), '') + line('최저', v => Math.min(...v), '') + line('본 학생', v => `${v.length}명`, '');
+}
+function kuWatch(l, r) { // 기준보다 낮은 학생 모아 보기(단원마다)
+  const rows = l.map(x => ({ x, who: r.filter(s => { const p = kuPct(x, s.no); return p !== null && p < kuLow; }) })).filter(o => o.who.length);
+  return rows.length ? rows.map(o => `<div style="margin:4px 0"><b>${esc(o.x.title || o.x.kind)}</b> ${o.who.map(s => `<span class="kyc">${esc(s.no)}. ${esc(s.name)} <small>${evNum(o.x.res[s.no])}점</small></span>`).join('')}</div>`).join('') : '<div class="hint">기준보다 낮은 학생이 없어요</div>';
+}
+function kyUnit() {
+  const subs = [...new Set(evals().filter(x => x.scale === '점수').map(x => x.subj))].sort((a, b) => subjList().indexOf(a) - subjList().indexOf(b));
+  if (!subs.includes(evSubj)) evSubj = subs[0] || evSubj;
+  const l = kuTests(evSubj), r = kuRoster(), open = kuNew || !l.length;
+  let h = `<div class="sub" style="flex-wrap:wrap">${subs.map(s => `<button class="chip ${s === evSubj ? 'on' : ''}" data-xevs="${esc(s)}">${esc(s)}</button>`).join('')}<button class="chip" data-ku="new">＋ 새 단원평가</button></div>`;
+  if (open) h += `<div class="card"><h4>＋ 새 단원평가</h4><div class="row2"><input class="fld" id="kuS" list="kuSL" placeholder="과목" value="${esc(evSubj)}" style="max-width:120px">${subjDL('kuSL')}<input class="fld" id="kuT" placeholder="단원 이름 (예: 3단원)" value="${l.length ? l.length + 1 : 1}단원"></div>
+  <div class="row2" style="align-items:center"><input class="fld" type="date" id="kuD" value="${today()}" style="max-width:160px"><span style="font-size:13.5px;display:flex;align-items:center;gap:4px"><input class="fld" type="number" id="kuM" value="100" min="1" style="width:80px;margin:0">점 만점</span><button class="p" data-ku="make" style="padding:9px 14px">만들기</button></div></div>`;
+  h += needRoster();
+  if (!l.length || !r.length) return h;
+  h += `<div class="hint" style="margin-bottom:6px">칸에 점수를 적고 <b>Enter</b>를 누르면 다음 학생으로 내려가요. 엑셀에서 점수 줄을 복사해 첫 칸에 <b>붙여넣으면</b> 아래로 쭉 채워져요. 안 본 학생은 비워 두세요.</div>
+  <div style="overflow-x:auto"><table class="tt kutab" style="min-width:${170 + l.length * 78}px"><thead><tr><th>학생</th>${l.map(x => `<th data-xevo="${x.id}" title="눌러서 이름·날짜·만점·메모 고치기">${esc(x.title || x.kind)} ✏️<br><small>${esc(mdOf(x.date || today()))} · ${evMax(x)}점</small></th>`).join('')}<th>평균<br><small>100점으로</small></th></tr></thead>
+  <tbody>${r.map((s, i) => `<tr><td>${esc(s.no)}. ${esc(s.name)}</td>${l.map((x, j) => `<td><input class="kui${kuCls(x, s.no)}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-kui="${i}:${j}" data-kuid="${x.id}" data-kuno="${esc(s.no)}" aria-label="${esc(s.name)} ${esc(x.title || x.kind)} 점수" value="${esc(x.res?.[s.no] ?? '')}"></td>`).join('')}<td data-kuavg="${esc(s.no)}"><b>${kuAvg(l.map(x => kuPct(x, s.no))) ?? '-'}</b></td></tr>`).join('')}</tbody><tfoot id="kuFoot">${kuFoot(l, r)}</tfoot></table></div>
+  <div class="card" style="margin-top:10px"><h4>🔎 살펴볼 학생 <select class="fld" id="kuLow" style="width:auto;display:inline-block;margin:0 0 0 6px;padding:4px 8px">${[50, 60, 70, 80].map(n => `<option value="${n}" ${n === kuLow ? 'selected' : ''}>${n}점 미만</option>`).join('')}</select></h4><div id="kuWatch">${kuWatch(l, r)}</div></div>
+  <div class="bar"><button class="g" data-ku="csv">⬇️ 엑셀 받기</button><button class="g" data-ku="print">🖨️ 인쇄</button></div>`;
+  return h;
+}
+// 점수를 적으면 화면을 다시 그리지 않고 평균·색만 고쳐요(적던 칸이 흔들리지 않게)
+function kuRefresh() {
+  const l = kuTests(evSubj), r = kuRoster();
+  SC_ROOT.querySelectorAll('input.kui').forEach(t => { const x = l.find(y => y.id === t.dataset.kuid); if (x) { t.className = 'kui' + kuCls(x, t.dataset.kuno); if (t !== document.activeElement) t.value = x.res?.[t.dataset.kuno] ?? ''; } });
+  SC_ROOT.querySelectorAll('[data-kuavg]').forEach(c => { c.innerHTML = `<b>${kuAvg(l.map(x => kuPct(x, c.dataset.kuavg))) ?? '-'}</b>`; });
+  if ($('kuFoot')) $('kuFoot').innerHTML = kuFoot(l, r);
+  if ($('kuWatch')) $('kuWatch').innerHTML = kuWatch(l, r);
+}
+const kuClean = v => String(v ?? '').trim().replace(/\s*점$/, '').replace(',', '.'); // 「95점」도 95로
+function kuSet(list) { // [{id, no, v}] 한꺼번에 저장. 숫자가 아니거나 만점을 넘으면 넣지 않고 몇 개인지 알려 줘요
+  const by = {}; let bad = 0, n = 0;
+  for (const o of list) {
+    const x = CL(o.id), v = kuClean(o.v); if (!x) continue;
+    if (v !== '' && !(/^\d+(\.\d+)?$/.test(v) && +v <= evMax(x))) { bad++; continue; }
+    (by[o.id] ||= {})[o.no] = v; n++;
+  }
+  for (const id in by) { const x = CL(id), res = { ...(x.res || {}) }; for (const no in by[id]) if (by[id][no] === '') delete res[no]; else res[no] = by[id][no]; put('class', { ...x, res }); }
+  return { n, bad };
+}
+function kuAct(a) {
+  if (a === 'new') { kuNew = !kuNew; return cRender(); }
+  if (a === 'make') {
+    const subj = $('kuS').value.trim(); if (!subj) return toast('과목을 적어 주세요');
+    const date = $('kuD').value || today(), o = { id: uid('ev'), t: 'eval', subj, kind: '단원평가', title: $('kuT').value.trim(), date, scale: '점수', max: +$('kuM').value > 0 ? +$('kuM').value : 100, res: {}, note: {} };
+    put('class', o); evSubj = subj; evSem = evSemKey(o); kuNew = false; cRender();
+    const c = [...SC_ROOT.querySelectorAll(`[data-kuid="${o.id}"]`)][0]; c?.focus(); return;
+  }
+  const l = kuTests(evSubj), r = kuRoster(), head = ['번호', '이름', ...l.map(x => `${x.title || x.kind}(${evMax(x)}점)`), '평균(100점)'];
+  const rows = r.map(s => [s.no, s.name, ...l.map(x => x.res?.[s.no] ?? ''), kuAvg(l.map(x => kuPct(x, s.no))) ?? '']);
+  if (a === 'csv') return csvDown(`단원평가-${evSubj}-${evSem || nowSem()}`, [head, ...rows]);
+  if (a === 'print') return printH(`${evSubj} 단원평가 (${semLabel(evSem || nowSem())})`, `<table><tr>${head.map(v => `<th>${esc(v)}</th>`).join('')}</tr>${rows.map(v => `<tr>${v.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}<tr><th colspan="2">반 평균</th>${l.map(x => `<th>${kuAvg(r.map(s => evNum(x.res?.[s.no]))) ?? ''}</th>`).join('')}<th>${kuAvg(r.map(s => kuAvg(l.map(x => kuPct(x, s.no))))) ?? ''}</th></tr></table>`);
+}
+
+/* ---------- 📝 교과 평어: 이름 대신 「학생1」로 여러 명을 한 번에 ---------- */
+const KO_LEN = { s: ['짧게', '1~2문장, 80자 안팎'], m: ['보통', '2~3문장, 150자 안팎'], l: ['길게', '4~5문장, 300자 안팎'] }, KO_N = 8; // KO_N = AI 한 번에 보내는 학생 수
+let koLen = ls.get('koLen', 'm'), koBusy = false; if (!KO_LEN[koLen]) koLen = 'm';
+const koPrev = {}; // ✨ 다시 쓰기 전 글(이 화면을 닫을 때까지) → ↩️
+const koBytes = t => { let n = 0; for (const c of String(t || '').replace(/\r/g, '')) n += c === '\n' ? 2 : c.charCodeAt(0) < 128 ? 1 : 3; return n; }; // 나이스처럼 한글 3·영문 숫자 1·줄바꿈 2
+const koCount = t => { const b = koBytes(t); return `${[...String(t || '')].length}자 · ${b > 1500 ? `<b style="color:#e03131">${b}바이트 (1500 넘음)</b>` : `${b}바이트`}`; };
+const koGet = (sem, subj) => CL(opId(sem, subj)) || { id: opId(sem, subj), t: 'op', subj, ay: +sem.split('-')[0], sem: +sem.split('-')[1], text: {} };
+
+// 이름 가리개: 우리 반 이름(성 뺀 이름도)을 학생N으로. 가장 앞에 준 학생이 먼저(같은 이름이 둘이면 본인으로)
+const KO_WORDS = new Set(['가을', '여름', '겨울', '하늘', '바다', '우주', '나라', '나무', '이슬', '보람', '사랑', '소리', '미소', '지구', '세계', '한글', '한결', '슬기', '구슬', '아름', '다운', '우리', '예술', '사회', '시민', '지도', '기하', '도형', '정리', '이해', '표현', '자연', '정의', '평화', '행복', '희망', '진리', '지혜']);
+function koMask(text, people, title) { // people=[{name, k}], title=true면 단원 이름 같은 글이라 흔한 낱말(가을·하늘…)은 두어요
+  const L = [];
+  for (const p of people) {
+    const nm = String(p.name || '').replace(/\s+/g, ''); if (nm.length < 2) continue;
+    L.push([nm, p.k]);
+    if (nm.length >= 3) L.push([nm.slice(1), p.k]);
+    if (nm.length >= 4) L.push([nm.slice(2), p.k]); // 두 글자 성(남궁·선우…)
+  }
+  const seen = new Set(), re = s => [...s].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
+  let o = String(text || ''); // 「하늘이는」의 「이」도 함께 가려요
+  for (const [w, k] of L.filter(([w]) => !(title && KO_WORDS.has(w)) && !seen.has(w) && seen.add(w)).sort((a, b) => b[0].length - a[0].length)) o = o.replace(new RegExp(re(w) + '(?:이(?=[가는도를와의랑]))?', 'g'), `학생${k}`);
+  return o;
+}
+// AI 글 되돌리기: 평어에는 이름을 안 쓰니까 본인 「학생N」은 빼고, 다른 학생은 「친구」로
+function koUnmask(text, k) {
+  const J = { 은: '는', 이: '가', 을: '를', 과: '와' };
+  return String(text || '').replace(/학생\s?(\d+)(에게|은|는|이|가|을|를|의|과|와)?(\s*)/g, (m, n, j, sp) => +n === k ? '' : '친구' + (J[j] || j || '') + sp).replace(/^[\s,.]+/, '').replace(/ {2,}/g, ' ').trim();
+}
+const koLevel = p => p >= 90 ? '매우 잘함' : p >= 80 ? '잘함' : p >= 60 ? '보통' : '노력이 필요함';
+// 한 학생의 근거(결과·메모). 점수는 숫자 대신 수준으로 보내요. 근거가 없으면 '' → 지어내지 않게 건너뛰어요
+function koFacts(l, o, no, mask) {
+  const out = [];
+  for (const y of l) {
+    const v = y.res?.[no] ?? '', p = SCALES[y.scale] ? null : kuPct(y, no), note = y.note?.[no];
+    const res = SCALES[y.scale] ? (v ? `${v} (척도 ${SCALES[y.scale].join('/')})` : '') : p === null ? '' : koLevel(p);
+    if (res || note) out.push(`- ${y.kind} 「${mask(y.title || '', true)}」${res ? ': ' + res : ''}${note ? ` / 교사 메모: ${mask(note)}` : ''}`);
+  }
+  if (o.kw?.[no]) out.push(`- 교사가 꼭 넣고 싶은 점: ${mask(o.kw[no])}`);
+  return out.join('\n');
+}
+async function koAsk(sem, subj, nos) { // nos(번호들) → {번호: 글}. 이름·번호·점수는 안 보내요
+  const o = koGet(sem, subj), l = evals(sem).filter(y => y.subj === subj), rs = rosterFor(+sem.split('-')[0]);
+  const me = nos.map(String), order = [...me.map(n => rs.find(s => String(s.no) === n)).filter(Boolean), ...rs.filter(s => !me.includes(String(s.no)))];
+  const people = order.map((s, i) => ({ name: s.name, k: i + 1 }));
+  for (const s of roster()) if (!people.some(p => p.name === s.name)) people.push({ name: s.name, k: people.length + 1 });
+  const maskFor = k => (t, title) => koMask(t, [people[k - 1], ...people.filter(p => p.k !== k)].filter(Boolean), title);
+  const blocks = me.map((no, i) => `[학생${i + 1}]\n${koFacts(l, o, no, maskFor(i + 1))}`);
+  const learn = koMask(o.learn || '', people, true).slice(0, 1500);
+  const r = await gemini([{ role: 'user', parts: [{ text: `과목: ${koMask(subj, people, true)}\n${semLabel(sem)}\n${learn ? `이번 학기 배운 내용:\n${learn}\n` : ''}\n${blocks.join('\n\n')}` }] }], {
+    system: `너는 초등학교 교사의 학교생활기록부 "교과학습발달상황(과목별 세부능력 및 특기사항)" 초안 도우미야. [학생N]마다 그 학생 자료만 근거로 따로 써. 학생끼리 비교하거나 자료를 섞지 마.
+- 할 수 있는 것·잘한 것·성장한 모습을 배운 내용과 이어서 구체적으로. 배운 내용은 말을 구체적으로 하는 데만 쓰고, 그 학생이 했다고 지어내지 마.
+- 「학생N」·이름·점수·등급(상중하, 매우 잘함 등) 글자는 쓰지 마. 주어 없이 써.
+- 낮은 결과는 "~하는 데 꾸준한 연습이 필요함"처럼 부드럽게 쓰거나 성장 가능성으로 표현해.
+- 문장 끝은 ~함/~임/~음. 학생마다 첫머리와 표현을 다르게.
+- 한 학생에 ${KO_LEN[koLen][1]}.
+JSON {list:[{k:학생 번호 N, text}]}로만, 받은 학생 모두 답해.`,
+    schema: { type: 'OBJECT', properties: { list: { type: 'ARRAY', items: { type: 'OBJECT', properties: { k: { type: 'INTEGER' }, text: { type: 'STRING' } }, required: ['k', 'text'] } } }, required: ['list'] }, temp: 0.6, timeout: 120000
+  });
+  const out = {};
+  for (const x of Array.isArray(r.list) ? r.list : []) { const no = me[x.k - 1], t = no && koUnmask(x.text, x.k); if (t && !out[no]) out[no] = t; }
+  return out;
+}
+function koPut(sem, subj, got, onlyEmpty) { // 쓰는 동안 선생님이 적은 글은 덮지 않게, 저장 바로 앞에서 다시 봐요
+  koFlush();
+  const o = koGet(sem, subj), text = { ...(o.text || {}) }; let n = 0;
+  for (const no in got) { if (onlyEmpty && String(text[no] || '').trim()) continue; if (text[no]) koPrev[`${o.id}|${no}`] = text[no]; text[no] = got[no]; n++; }
+  if (n) put('class', { ...o, text });
+  return n;
+}
+async function koRun(nos, onlyEmpty) {
+  if (koBusy) return toast('✨ 쓰는 중이에요… 잠시만요');
+  koFlush();
+  const sem = evSem || nowSem(), subj = evSubj, o = koGet(sem, subj), l = evals(sem).filter(y => y.subj === subj), can = nos.filter(no => koFacts(l, o, no, t => t)), skip = nos.length - can.length;
+  if (!can.length) return toast(nos.length === 1 ? '이 학생은 평가 결과나 메모가 없어서 쓸 수 없어요. 「이 학생만의 메모」를 적어 주세요' : nos.length ? '평가 결과나 메모가 있는 학생이 없어요' : '빈 칸이 없어요', 4500);
+  let done = 0, left = [...can], err = '';
+  koBusy = true;
+  const say = () => { const b = $('koAll'); if (b) { b.disabled = true; b.textContent = `✨ ${done}/${can.length}명 쓰는 중…`; } const c = nos.length === 1 && SC_ROOT.querySelector(`[data-koone="${CSS.escape(nos[0])}"]`); if (c) { c.disabled = true; c.textContent = '✨ 쓰는 중…'; } };
+  say();
+  try {
+    for (let round = 0; round < 2 && left.length; round++) { // 빠뜨린 학생이 있으면 한 번만 더
+      const todo = left; left = [];
+      for (let i = 0; i < todo.length; i += KO_N) {
+        const part = todo.slice(i, i + KO_N), got = await koAsk(sem, subj, part);
+        koPut(sem, subj, got, onlyEmpty); done += Object.keys(got).length; left.push(...part.filter(no => !got[no])); koPaint(); say();
+      }
+    }
+  } catch (e) { err = e.message; }
+  koBusy = false; koPaint(true);
+  toast(err ? `⚠️ ${err}${done ? ` (${done}명은 썼어요)` : ''}` : `✨ ${done}명 초안을 썼어요 — 꼭 읽고 고쳐 주세요${left.length ? ` · ${left.length}명은 AI가 빠뜨렸어요` : ''}${skip ? ` · 근거가 없는 ${skip}명은 건너뛰었어요` : ''}`, 5500);
+}
+opDraft = no => koRun([String(no)], false); // class.js의 한 명 초안도 이 길로
+
+// 화면 고치기: 글 쓰는 중이면 그 칸은 두고 나머지 글만 바꿔요
+function koPaint(end) {
+  if (!$('koAll') || clsTab !== 'eval') return;
+  const a = document.activeElement, typing = a && /INPUT|TEXTAREA/.test(a.tagName) && $('pClass').contains(a);
+  if (end && !typing) return cRender();
+  const sem = evSem || nowSem(), o = koGet(sem, evSubj);
+  SC_ROOT.querySelectorAll('[data-kop]').forEach(t => { if (t === a) return; const v = o.text?.[t.dataset.kop] || ''; if (t.value !== v) { t.value = v; koSize(t); } const c = SC_ROOT.querySelector(`[data-kon="${CSS.escape(t.dataset.kop)}"]`); if (c) c.innerHTML = koCount(v); });
+  if (end) { const b = $('koAll'); b.disabled = false; b.textContent = koAllLabel(); SC_ROOT.querySelectorAll('[data-koone]').forEach(c => { c.disabled = false; c.textContent = `✨ ${o.text?.[c.dataset.koone] ? '다시 쓰기' : '초안'}`; }); }
+}
+const koSize = t => { t.style.height = 'auto'; t.style.height = Math.max(76, t.scrollHeight + 2) + 'px'; };
+const koEmpty = () => { const o = koGet(evSem || nowSem(), evSubj); return kuRoster().filter(s => !String(o.text?.[s.no] || '').trim()).map(s => String(s.no)); };
+const koAllLabel = () => { const n = koEmpty().length; return n ? `✨ 빈 칸 모두 초안 (${n}명 · AI ${Math.ceil(n / KO_N)}번)` : '✨ 빈 칸이 없어요'; };
+evOpinions = () => {
+  const sem = evSem || nowSem(), subs = [...new Set([...evals().map(y => y.subj), ...cls('op').filter(o => `${o.ay}-${o.sem}` === sem).map(o => o.subj), ...(sem === nowSem() ? progs().map(p => p.subj) : [])])].sort((a, b) => subjList().indexOf(a) - subjList().indexOf(b));
+  if (!evSubj || !subs.includes(evSubj)) evSubj = subs[0] || '';
+  let h = `<div class="sub" style="flex-wrap:wrap">${subs.map(s => `<button class="chip ${evSubj === s ? 'on' : ''}" data-xevs="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+  if (!evSubj) return h + '<div class="box"><div class="none">이번 학기 평가를 먼저 넣으면 과목이 생겨요</div></div>';
+  const o = koGet(sem, evSubj), l = evals().filter(y => y.subj === evSubj), r = kuRoster();
+  h += `<div class="hint">평가 결과와 메모를 바탕으로 ✨ 초안을 써 줘요. <b>이름은 「학생1」로 바꿔서</b>, 점수는 「잘함」 같은 수준으로 바꿔서 AI에게 보내요. 초안은 꼭 읽고 고쳐 주세요. 나이스엔 복사해서 붙여넣어요.</div>
+  <details class="fold" ${o.learn ? 'open' : ''}><summary>📚 이번 학기 배운 내용 (적어 두면 평어가 더 구체적이에요)</summary><textarea class="fld" id="koLearn" data-kol="1" rows="4" placeholder="예: 분수의 덧셈과 뺄셈 — 통분하여 계산하기, 문장제 해결하기">${esc(o.learn || '')}</textarea><div class="bar"><button class="g" data-ko="prog">📖 진도표에서 가져오기</button></div></details>
+  <div class="sub" style="flex-wrap:wrap;align-items:center">글 길이 ${Object.entries(KO_LEN).map(([k, v]) => `<button class="chip ${koLen === k ? 'on' : ''}" data-kolen="${k}" title="${v[1]}">${v[0]}</button>`).join('')}</div>
+  <div class="bar"><button class="p" id="koAll" data-ko="all" ${koBusy ? 'disabled' : ''}>${koBusy ? '✨ 쓰는 중…' : koAllLabel()}</button><button class="g" data-xop="copy">📋 모두 복사</button><button class="g" data-xop="csv">⬇️ 엑셀</button></div>${needRoster()}`;
+  return h + r.map(s => {
+    const no = esc(s.no), t = o.text?.[s.no] || '', res = l.filter(y => (y.res?.[s.no] ?? '') !== '').map(y => `${y.title || y.kind} ${y.res[s.no]}`).join(' · ');
+    return `<div class="card"><div class="meta"><b style="color:var(--text)">${no}. ${esc(s.name)}</b> · ${esc(res) || '평가 결과 없음'}</div>
+    <input class="fld" data-kok="${no}" value="${esc(o.kw?.[s.no] || '')}" placeholder="이 학생만의 메모 (예: 발표를 자주 함, 분수 계산이 빨라짐)" aria-label="${esc(s.name)} 메모">
+    <textarea class="fld" data-kop="${no}" rows="3" placeholder="${esc(evSubj)} 평어" aria-label="${esc(s.name)} 평어">${esc(t)}</textarea>
+    <div class="row2" style="justify-content:space-between"><small class="hint" data-kon="${no}">${koCount(t)}</small><span>${koPrev[`${o.id}|${s.no}`] != null ? `<button class="chip" data-koundo="${no}" title="AI가 다시 쓰기 전 글로">↩️ 전 글</button> ` : ''}<button class="chip" data-koone="${no}">✨ ${t ? '다시 쓰기' : '초안'}</button> <button class="chip" data-xopc="${no}" title="복사">📋</button></span></div></div>`;
+  }).join('') + '<p class="hint">바이트는 한글 3 · 영문과 숫자 1 · 줄바꿈 2로 셌어요. 500자(1500바이트)를 넘으면 빨갛게 보여요. 올해 기재요령의 글자 수를 한 번 확인해 주세요.</p>';
+};
+function koFromProg() { // 📖 진도표의 단원·학습 내용 → 배운 내용 (이번 학기에 한 것 먼저, 없으면 진도표 전체)
+  const sem = evSem || nowSem(), p = cls('prog').find(x => subjNorm(x.subj) === subjNorm(evSubj) && (x.arch ?? curAY()) === +sem.split('-')[0]);
+  if (!p?.rows?.length) return toast('이 과목 📖 진도표가 없어요 — 진도표를 넣거나 직접 적어 주세요', 4000);
+  const inSem = p.rows.filter(r => { const d = r.d || r.plan; return d && `${curAY(d)}-${semOf(d)}` === sem; }), by = new Map();
+  for (const r of inSem.length ? inSem : p.rows) { const u = r.u || '그 밖'; if (!by.has(u)) by.set(u, new Set()); if (r.c) by.get(u).add(r.c); }
+  const each = Math.max(30, Math.floor(1300 / by.size) - 15), txt = [...by].map(([u, c]) => `${u}: ${[...c].join(', ').slice(0, each)}`).join('\n').slice(0, 1500);
+  koFlush(); if (koGet(sem, evSubj).learn?.trim() && !confirm('지금 적힌 배운 내용을 진도표 것으로 바꿀까요?')) return;
+  put('class', { ...koGet(sem, evSubj), learn: txt }); cRender(); toast('📖 진도표에서 가져왔어요');
+}
+
+// 적으면 저절로 저장: 칸마다 따로 기다려요(다음 학생 칸으로 빨리 넘어가도 앞 글이 안 사라지게)
+const koWait = new Map();
+function koLater(t) {
+  const d = t.dataset, f = d.kop != null ? ['text', d.kop] : d.kok != null ? ['kw', d.kok] : ['learn'], sem = evSem || nowSem(), subj = evSubj, key = [sem, subj, ...f].join('|');
+  clearTimeout(koWait.get(key)?.t);
+  const v = t.value, run = () => { koWait.delete(key); const o = koGet(sem, subj); put('class', f[1] == null ? { ...o, learn: v } : { ...o, [f[0]]: { ...(o[f[0]] || {}), [f[1]]: v } }); };
+  koWait.set(key, { run, t: setTimeout(run, 700) });
+}
+function koFlush() { for (const w of [...koWait.values()]) { clearTimeout(w.t); w.run(); } }
+addEventListener('pagehide', koFlush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) koFlush(); });
+
+/* ---------- 📊 평가 탭에 붙이기 ---------- */
+CFN.eval = () => {
+  koFlush(); // 다시 그리기 전에 적던 글부터 저장
+  let h = cEval().replace('📝 과목별 종합의견</button>', '📝 교과 평어</button>');
+  const chip = `<button class="chip ${evView === 'unit' && !evOpen ? 'on' : ''}" data-xevv="unit">💯 단원평가</button>`;
+  h = h.replace(/(<button class="chip[^"]*" data-xevv="stu">)/, (m, a) => chip + a);
+  if (evView !== 'unit' || (evOpen && CL(evOpen))) return h;
+  const end = '</select></div>', i = h.indexOf(end);
+  return h.slice(0, i + end.length) + kyUnit();
+};
+$('pClass').addEventListener('click', e => {
+  const g = k => e.target.closest(`[data-${k}]`)?.dataset; let d;
+  if ((d = g('ku'))) return kuAct(d.ku);
+  if ((d = g('kolen'))) { koLen = d.kolen; ls.set('koLen', koLen); return cRender(); }
+  if ((d = g('ko'))) { if (d.ko === 'prog') return koFromProg(); koFlush(); return koRun(koEmpty(), true); }
+  if ((d = g('koone'))) return koRun([d.koone], false);
+  if ((d = g('koundo'))) { koFlush(); const o = koGet(evSem || nowSem(), evSubj), k = `${o.id}|${d.koundo}`; if (koPrev[k] == null) return; const was = koPrev[k]; delete koPrev[k]; put('class', { ...o, text: { ...o.text, [d.koundo]: was } }); toast('↩️ 전 글로 되돌렸어요'); return cRender(); }
+});
+$('pClass').addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (d.kop == null && d.kok == null && d.kol == null) return;
+  koLater(t);
+  if (d.kop != null) { koSize(t); const c = SC_ROOT.querySelector(`[data-kon="${CSS.escape(d.kop)}"]`); if (c) c.innerHTML = koCount(t.value); }
+});
+$('pClass').addEventListener('change', e => {
+  const t = e.target, d = t.dataset;
+  if (d.kui) {
+    const x = CL(d.kuid), r = kuSet([{ id: d.kuid, no: d.kuno, v: t.value }]);
+    t.value = CL(d.kuid)?.res?.[d.kuno] ?? '';
+    if (r.bad) toast(`⚠️ 0부터 ${evMax(x)}까지 숫자로 적어 주세요`, 3500);
+    kuRefresh();
+  }
+  else if (t.id === 'kuLow') { kuLow = +t.value; ls.set('kuLow', String(kuLow)); kuRefresh(); }
+  else if (d.kop != null || d.kok != null || d.kol != null) koFlush();
+});
+$('pClass').addEventListener('keydown', e => { // Enter·↓ 다음 학생, ↑ 앞 학생
+  const c = e.target.dataset?.kui; if (!c || e.isComposing || !['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault(); const [i, j] = c.split(':').map(Number), n = SC_ROOT.querySelector(`[data-kui="${i + (e.key === 'ArrowUp' ? -1 : 1)}:${j}"]`);
+  if (n) { n.focus(); n.select(); } else e.target.blur();
+});
+$('pClass').addEventListener('paste', e => { // 엑셀 점수 줄(여러 칸) 붙여넣기 → 아래로(옆으로도) 채우기
+  const c = e.target.dataset?.kui; if (!c) return;
+  const txt = (e.clipboardData?.getData('text') || '').replace(/\r/g, '').replace(/\n$/, ''); if (!/[\n\t]/.test(txt)) return; // 한 칸이면 그냥 붙여넣기
+  e.preventDefault(); const [i, j] = c.split(':').map(Number), list = []; let over = 0;
+  txt.split('\n').forEach((row, a) => row.split('\t').forEach((v, b) => {
+    const t = SC_ROOT.querySelector(`[data-kui="${i + a}:${j + b}"]`);
+    if (t) { if (v.trim()) list.push({ id: t.dataset.kuid, no: t.dataset.kuno, v }); } else if (v.trim()) over++;
+  }));
+  const r = kuSet(list); e.target.blur(); kuRefresh();
+  toast(`${r.bad || over ? '⚠️' : '📋'} 점수 ${r.n}칸을 넣었어요${r.bad ? ` · 숫자가 아니거나 만점을 넘는 ${r.bad}칸은 뺐어요` : ''}${over ? ` · 표 밖으로 넘친 ${over}칸은 뺐어요` : ''}`, 4500);
+});
+{
+  const _after = window.cAfter;
+  window.cAfter = tab => { _after?.(tab); if (tab === 'eval') SC_ROOT.querySelectorAll('[data-kop]').forEach(t => { if (t.value) koSize(t); }); };
+}
+document.head.insertAdjacentHTML('beforeend', `<style id="kyCss3">
+#toast{white-space:normal;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;text-align:center;word-break:keep-all}
+#scRoot .kutab th small{font-weight:400;color:var(--sub)}#scRoot .kutab th[data-xevo]{cursor:pointer}
+#scRoot .kutab td:first-child,#scRoot .kutab th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1;width:96px;white-space:nowrap}
+#scRoot .kutab td{padding:3px 4px}#scRoot .kutab tr.kysum td{padding:6px 4px;background:var(--mini,#f8f9fa)}
+#scRoot table.kutab input.kui{width:100%;min-width:52px;box-sizing:border-box;border:1px solid var(--line,#e5e7eb);border-radius:8px;padding:7px 4px;text-align:center;font:inherit;font-size:16px;background:var(--card);color:var(--text)}
+#scRoot table.kutab input.kui:focus{border-color:var(--main,#4dabf7);outline:0}
+#scRoot table.kutab input.kui.low{background:color-mix(in srgb,#ffa94d 24%,var(--card))}#scRoot table.kutab input.kui.bad{color:#e03131;font-weight:700}
+</style>`);
