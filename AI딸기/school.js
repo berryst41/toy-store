@@ -2316,7 +2316,7 @@ function kyMonthHTML() {
   h += `<div class="hint" style="margin-bottom:6px">날짜를 누르면 그 주 🗓️ 주간 수업으로 가요.</div><div class="kymon"><div class="kymh">월</div><div class="kymh">화</div><div class="kymh">수</div><div class="kymh">목</div><div class="kymh">금</div>`;
   for (let mon = monOf(first); mon <= last; mon = addDays(mon, 7)) for (let i = 0; i < 5; i++) {
     const d = addDays(mon, i), out = d.slice(0, 7) !== kyMonth, off = !schoolDay(d), tt = ttFor(d), o = LSN(d) || {};
-    const lines = out ? [] : tt.map((s, p) => s || o.n?.[p] ? `<div class="kyml"><b>${p + 1}</b> ${esc(s || '')}${o.n?.[p] ? ` <span>${esc(o.n[p])}</span>` : ''}</div>` : '').filter(Boolean);
+    const lines = out ? [] : tt.map((s, p) => s || o.n?.[p] ? `<div class="kyml"><b>${p + 1}</b> ${esc(s || '')}</div>${o.n?.[p] ? `<div class="kymm" title="${esc(o.n[p])}">${esc(o.n[p].replace(/\s*\n\s*/g, ' '))}</div>` : ''}` : '').filter(Boolean);
     h += `<div class="kymc${out ? ' out' : ''}${d === t ? ' now' : ''}${off ? ' off' : ''}" data-kyd="${d}"><div class="kymd">${+d.slice(8)}${off && !out && offName(d) ? ` <small>${esc(offName(d))}</small>` : ''}</div>${lines.join('')}</div>`;
   }
   return h + '</div>';
@@ -2568,7 +2568,8 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss">
 #scRoot .kymc.now{border-color:var(--main,#4dabf7)}
 #scRoot .kymd{font-weight:700;font-size:13px}#scRoot .kymd small{color:#e03131;font-weight:400;font-size:10.5px}
 #scRoot .kyml{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.45}
-#scRoot .kyml b{color:var(--sub);font-weight:600}#scRoot .kyml span{color:var(--sub)}
+#scRoot .kyml b{color:var(--sub);font-weight:600}
+#scRoot .kymm{font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;padding-left:11px;margin-bottom:1px}
 #scRoot .kyc{display:inline-block;background:var(--card);border-radius:8px;padding:2px 7px;margin:2px 2px 0 0;font-size:13px}
 #scRoot .kyc small{color:var(--sub)}
 #scRoot .kypg{font-size:12.5px;color:var(--sub);margin-top:4px;line-height:1.6}#scRoot .kypg b{color:var(--text)}#scRoot .kypg.done{color:#2b8a3e}
