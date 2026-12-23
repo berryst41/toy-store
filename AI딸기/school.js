@@ -2471,7 +2471,7 @@ function kyWeek() {
     for (let p = 0; p < n; p++) {
       const sj = tt[p] || '', pv = o.n?.[p] ? null : kyPrev(d, p, sj), ch = o.s?.[p] != null;
       h += `<div class="kyp"><div class="kyl"><span class="kyno">${p + 1}</span><input class="kys${ch ? ' ch' : ''}" data-ks="${d}:${p}" value="${esc(sj)}" placeholder="과목" title="${ch ? '그날만 바꾼 과목이에요' : '과목 (고치면 그날만 바뀌어요)'}"><small class="kytm">${esc(ps[p] || '')}</small></div>`
-        + `<textarea class="kyn" data-kn="${d}:${p}" rows="2" placeholder="${esc(pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? '수업 메모' : '')}">${esc(o.n?.[p] || '')}</textarea>${pg[p] ? kyPgHTML(pg[p], d, p) : ''}</div>`;
+        + `<textarea class="kyn" data-kn="${d}:${p}" rows="1" placeholder="${esc(pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? '수업 메모' : '')}">${esc(o.n?.[p] || '')}</textarea>${pg[p] ? kyPgHTML(pg[p], d, p) : ''}</div>`;
     }
     h += '</div>';
   }
@@ -2826,7 +2826,8 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss">
 #scRoot input.kys{border:0;background:transparent;font-weight:700;font-size:14.5px;padding:2px 0;width:100%;color:var(--text)}
 #scRoot input.kys.ch{color:#d9480f}
 #scRoot input.kys:focus{outline:1px solid var(--line,#ccc);border-radius:6px}
-#scRoot textarea.kyn{width:100%;box-sizing:border-box;border:1px solid transparent;background:var(--mini,#f8f9fa);border-radius:8px;padding:5px 7px;margin-top:3px;font:inherit;font-size:13.5px;resize:none;overflow:hidden;color:var(--text);min-height:54px;line-height:1.5}
+#scRoot textarea.kyn{width:100%;box-sizing:border-box;border:1px solid transparent;background:var(--mini,#f8f9fa);border-radius:8px;padding:5px 7px;margin-top:3px;font:inherit;font-size:13.5px;resize:none;overflow:hidden;color:var(--text);min-height:33px;line-height:1.5}
+#scRoot textarea.kyn:placeholder-shown{white-space:nowrap}
 #scRoot textarea.kyn:focus{border-color:var(--main,#4dabf7);outline:0}
 #scRoot textarea.kyn::placeholder{color:var(--sub);opacity:.55}
 #scRoot textarea.kyn.saved{border-color:#40c057}
@@ -2835,7 +2836,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss">
 #scRoot .kygh{padding:8px 4px;text-align:center;font-size:13px;color:var(--sub)}#scRoot .kygh b{font-size:15px;color:var(--text)}#scRoot .kygh small{color:#e03131}#scRoot .kygh.off b{color:#e03131}
 #scRoot .kygh.now{background:var(--main);color:#fff}#scRoot .kygh.now b,#scRoot .kygh.now i,#scRoot .kygh.now small{color:#fff;font-style:normal}
 #scRoot .kygp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}#scRoot .kygp b{font-size:16px}#scRoot .kygp small{font-size:11px;line-height:1.3;color:var(--sub)}
-#scRoot .kygc{display:flex;flex-direction:column;padding:5px 6px 6px}#scRoot .kygc input.kys{text-align:center}#scRoot .kygc textarea.kyn{flex:1 0 auto;min-height:33px;font-size:13px}#scRoot .kygc textarea.kyn:placeholder-shown{white-space:nowrap}
+#scRoot .kygc{display:flex;flex-direction:column;padding:5px 6px 6px}#scRoot .kygc input.kys{text-align:center}#scRoot .kygc textarea.kyn{flex:0 0 auto;font-size:13px}
 #scRoot .kygc.now{background:color-mix(in srgb,var(--main) 7%,transparent)}#scRoot .kygc.cur{box-shadow:inset 0 0 0 2px var(--main)}
 #scRoot .kygc.off{opacity:.65}#scRoot .kygc.off .none{margin:auto}
 #scRoot .kymon{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
@@ -3688,7 +3689,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="scTTCss">
 .ttp .sh-h b{flex:1}.ttp-v{display:flex;gap:6px}.ttp .chip{min-height:34px}.ttp .chip.on{background:var(--berry);color:#fff;border-color:var(--berry)}
 .ttp-n{display:flex;align-items:center;gap:6px;margin-bottom:8px}.ttp-n b{flex:1;font-size:14px}.ttp .sh-h b{font-size:15px}
 .ttp-r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border-bottom:1px solid var(--line)}
-.ttp-r i{font-style:normal;font-size:13px;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.ttp-r b{flex:0 0 3.6em;text-align:center;font-size:14px;word-break:keep-all;overflow-wrap:anywhere}.ttp-r small{flex:1;min-width:0;white-space:pre-wrap;color:var(--gray);font-size:12px}
+.ttp-r i{font-style:normal;font-size:13px;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.ttp-r b{flex:0 0 3.6em;text-align:center;font-size:14px;word-break:keep-all;overflow-wrap:anywhere}.ttp-r small{flex:1;min-width:0;white-space:pre-wrap;color:var(--gray);font-size:11px}
 .ttp-r.now{background:var(--berry);border-color:transparent}.ttp-r.now *{color:#fff}
 .ttp-w{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center}.ttp-w tr>:first-child{width:24px}
 .ttp-w th{font-size:var(--fs-cap);color:var(--gray);padding:4px 0}.ttp-w th.on{color:var(--berry)}
