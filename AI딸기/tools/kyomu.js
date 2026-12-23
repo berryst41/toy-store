@@ -174,6 +174,14 @@ $('pClass').addEventListener('click', e => {
     if (d.kya === 'pendno') { kyPend = null; return cRender(); }
   }
 });
+// 메모를 적으면 다시 그리지 않고 빈칸의 「지난 차시」 글씨만 고쳐요 (쓰던 칸이 흔들리지 않게)
+function kyHints() {
+  SC_ROOT.querySelectorAll('textarea.kyn').forEach(t => {
+    if (t.value) return;
+    const [d, p] = t.dataset.kn.split(':'), sj = ttFor(d)[+p] || '', pv = kyPrev(d, +p, sj);
+    t.placeholder = pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? '수업 메모' : '';
+  });
+}
 const kyT = {};
 $('pClass').addEventListener('input', e => {
   const t = e.target;
@@ -185,7 +193,7 @@ $('pClass').addEventListener('input', e => {
 });
 $('pClass').addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.kn) { clearTimeout(kyT[t.dataset.kn]); const [d, p] = t.dataset.kn.split(':'); kySetMemo(d, +p, t.value.trim()); t.classList.add('saved'); setTimeout(() => t.classList.remove('saved'), 900); }
+  if (t.dataset.kn) { clearTimeout(kyT[t.dataset.kn]); const [d, p] = t.dataset.kn.split(':'); kySetMemo(d, +p, t.value.trim()); kyHints(); t.classList.add('saved'); setTimeout(() => t.classList.remove('saved'), 900); }
   else if (t.dataset.ks) { const [d, p] = t.dataset.ks.split(':'); kySetSubj(d, +p, t.value.trim()); cRender(); }
   else if (t.id === 'kyFile' && t.files?.[0]) { const f = t.files[0]; t.value = ''; kyReadPlan(f); }
 });
