@@ -3601,6 +3601,7 @@ html.school[data-theme=dark] #scRoot .tt th{background:#1e3350;color:var(--text)
 #scRoot .ones{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 8px}#scRoot .ones>div{border:1px solid var(--line);border-radius:10px;padding:7px 4px;text-align:center;color:var(--sub);font-size:12.5px;display:flex;flex-direction:column}#scRoot .ones b{font-size:19px;line-height:1.25}#scRoot .ones .has b{color:var(--main)}#scRoot .ones small{font-size:11px;word-break:keep-all}
 @media (min-width:900px){#scRoot .oneg{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 /* 단추 키우기: 손가락으로 누르는 화면은 더 크게 */
+#scRoot .chip{border-radius:11px}
 #scRoot .stu .chip,#scRoot .attrow .chip,#scRoot .karow .chip,#scRoot .erow .chip{min-height:34px;padding:5px 11px}
 #scRoot .stu :is(select,input),#scRoot .erow input{min-height:34px;box-sizing:border-box;background:var(--card);color:var(--text)}
 @media (max-width:700px),(pointer:coarse){
