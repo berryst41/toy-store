@@ -2429,10 +2429,36 @@ function kyTabs() {
   const v = [['week', '🗓️ 주간 수업'], ['month', '📅 한 달'], ['base', '⚙️ 기본 시간표']];
   return `<div class="kyv">${v.map(([k, l]) => `<button class="chip ${kyView === k ? 'on' : ''}" data-kyv="${k}">${l}</button>`).join('')}</div>`;
 }
+// 🖥️ 넓은 화면(820px 이상): 월~금을 한 표에 — 칸마다 과목·수업 메모(사용자 요청 v0.37.0). 좁으면 예전처럼 하루씩.
+const kyWide = () => ($('clsBody')?.clientWidth || 0) >= 820;
+let kyWasWide = null;
+addEventListener('resize', () => { // 창을 늘리고 줄여 820px을 넘나들면 다시 그려요(글 쓰는 중이면 그대로)
+  if (clsTab !== 'tt' || kyView !== 'week' || !document.contains(SC_ROOT) || kyWide() === kyWasWide || SC_ROOT.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  cRender();
+});
+const kyPvShort = pv => { const x = pv.t.replace(/\s+/g, ' '); return `지난 ${mdOf(pv.d)}: ${x.length > 16 ? x.slice(0, 16) + '…' : x}`; }; // 좁은 칸엔 지난 차시를 짧게
+function kyGrid() {
+  const t = today(), ps = ttCfg().periods, np = nowPeriod();
+  const D = [0, 1, 2, 3, 4].map(i => { const d = addDays(kyMon, i), tt = ttFor(d), o = LSN(d) || {}, off = !schoolDay(d); return { d, tt, o, off, empty: off && !tt.some(Boolean) && !Object.keys(o.n || {}).length, pg: kyPgDay(d, tt) }; });
+  const n = Math.max(...D.map(x => kyPeriods(x.d))), at = (c, r, span = 1) => `style="grid-column:${c};grid-row:${r}${span > 1 ? ` / span ${span}` : ''}"`;
+  let h = `<div class="kyg"><div class="kygh" ${at(1, 1)}></div>` + D.map((x, i) => `<div class="kygh${x.d === t ? ' now' : ''}${x.off ? ' off' : ''}" ${at(i + 2, 1)}><b>${WD[dowOf(x.d)]}</b> ${mdOf(x.d)}${x.d === t ? ' <i>오늘</i>' : ''}${x.off ? ` <small>${esc(offName(x.d) || '쉬는 날')}</small>` : ''}</div>`).join('');
+  for (let p = 0; p < n; p++) {
+    h += `<div class="kygp" ${at(1, p + 2)}><b>${p + 1}</b><small>${esc(ps[p] || '').replace('-', '<br>~')}</small></div>`;
+    D.forEach((x, i) => {
+      if (x.empty) { if (!p) h += `<div class="kygc off" ${at(i + 2, 2, n)}><span class="none">쉬는 날</span></div>`; return; }
+      const sj = x.tt[p] || '', v = x.o.n?.[p] || '', pv = v ? null : kyPrev(x.d, p, sj), ch = x.o.s?.[p] != null;
+      h += `<div class="kygc${x.d === t ? ' now' : ''}${x.d === t && p === np ? ' cur' : ''}${x.off ? ' off' : ''}" ${at(i + 2, p + 2)}><input class="kys${ch ? ' ch' : ''}" data-ks="${x.d}:${p}" value="${esc(sj)}" placeholder="과목" aria-label="${esc(dLabel(x.d))} ${p + 1}교시 과목" title="${ch ? '그날만 바꾼 과목이에요' : '과목 (고치면 그날만 바뀌어요)'}">`
+        + `<textarea class="kyn" data-kn="${x.d}:${p}" rows="1" aria-label="${esc(dLabel(x.d))} ${p + 1}교시 수업 메모" placeholder="${esc(pv ? kyPvShort(pv) : sj ? '수업 메모' : '')}">${esc(v)}</textarea>${x.pg[p] ? kyPgHTML(x.pg[p], x.d, p) : ''}</div>`;
+    });
+  }
+  return h + '</div>';
+}
 function kyWeek() {
   const fri = addDays(kyMon, 4), t = today();
   let h = `<div class="calhead"><button data-kyw="-1">‹</button><b style="font-size:15px">${mdOf(kyMon)} ~ ${mdOf(fri)}</b><button data-kyw="0" style="font-size:13px">이번 주</button><button data-kyw="1">›</button></div>`;
   if (kyPend) h += kyPendHTML();
+  kyWasWide = kyWide();
+  if (kyWasWide) h += kyGrid(); else {
   // 요일 줄: 하루씩 크게 봐요(처음엔 오늘). 한 주 전체는 📅 한 달에서 한눈에
   h += `<div class="kystrip">${[0, 1, 2, 3, 4].map(i => { const d = addDays(kyMon, i), nm = Object.values(LSN(d)?.n || {}).filter(Boolean).length; return `<button class="kyb${d === kyDay ? ' on' : ''}${d === t ? ' now' : ''}${schoolDay(d) ? '' : ' off'}" data-kyday="${d}"><b>${WD[dowOf(d)]}</b><span>${mdOf(d)}</span>${d === t ? '<i>오늘</i>' : nm ? `<i>✏️${nm}</i>` : ''}</button>`; }).join('')}</div>`;
   h += '<div class="kyweek">';
@@ -2449,6 +2475,7 @@ function kyWeek() {
     h += '</div>';
   }
   h += '</div>';
+  }
   h += `<div class="bar" style="margin:10px 0 6px"><button class="g" data-kya="photo">📷 주간학습안내로 채우기</button><button class="g" data-kya="print">🖨️ 인쇄</button><input type="file" id="kyFile" accept="image/*,application/pdf" hidden></div>`;
   h += `<div class="hint" >칸에 수업 메모를 적으면 저절로 저장돼요. 빈칸에 흐리게 보이는 글은 <b>같은 과목 지난 차시</b>에 적은 메모예요. 과목 이름을 고치면 그날만 바뀌어요(기본 시간표는 그대로).</div>`;
   return h;
@@ -2568,7 +2595,7 @@ function kyHints() {
   SC_ROOT.querySelectorAll('textarea.kyn').forEach(t => {
     if (t.value) return;
     const [d, p] = t.dataset.kn.split(':'), sj = ttFor(d)[+p] || '', pv = kyPrev(d, +p, sj);
-    t.placeholder = pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? (t.classList.contains('kyt') ? '✏️ 수업 메모' : '수업 메모') : '';
+    t.placeholder = pv && t.closest('.kygc') ? kyPvShort(pv) : pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? (t.classList.contains('kyt') ? '✏️ 수업 메모' : '수업 메모') : '';
   });
 }
 const kyT = {}, kyWait = new Map();
@@ -2802,6 +2829,14 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss">
 #scRoot textarea.kyn:focus{border-color:var(--main,#4dabf7);outline:0}
 #scRoot textarea.kyn::placeholder{color:var(--sub);opacity:.55}
 #scRoot textarea.kyn.saved{border-color:#40c057}
+#scRoot .kyg{display:grid;grid-template-columns:62px repeat(5,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#scRoot .kygh,#scRoot .kygp,#scRoot .kygc{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
+#scRoot .kygh{padding:8px 4px;text-align:center;font-size:13px;color:var(--sub)}#scRoot .kygh b{font-size:15px;color:var(--text)}#scRoot .kygh small{color:#e03131}#scRoot .kygh.off b{color:#e03131}
+#scRoot .kygh.now{background:var(--main);color:#fff}#scRoot .kygh.now b,#scRoot .kygh.now i,#scRoot .kygh.now small{color:#fff;font-style:normal}
+#scRoot .kygp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}#scRoot .kygp b{font-size:16px}#scRoot .kygp small{font-size:11px;line-height:1.3;color:var(--sub)}
+#scRoot .kygc{display:flex;flex-direction:column;padding:5px 6px 6px}#scRoot .kygc input.kys{text-align:center}#scRoot .kygc textarea.kyn{flex:1 0 auto;min-height:33px;font-size:13px}#scRoot .kygc textarea.kyn:placeholder-shown{white-space:nowrap}
+#scRoot .kygc.now{background:color-mix(in srgb,var(--main) 7%,transparent)}#scRoot .kygc.cur{box-shadow:inset 0 0 0 2px var(--main)}
+#scRoot .kygc.off{opacity:.65}#scRoot .kygc.off .none{margin:auto}
 #scRoot .kymon{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 #scRoot .kymh{text-align:center;font-size:12px;color:var(--sub);font-weight:600}
 #scRoot .kymc{background:var(--card);border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:4px 4px;min-height:74px;cursor:pointer;overflow:hidden}
