@@ -1699,7 +1699,7 @@ function syncUp() {
     try {
       const { data } = await sb.from('ai_profile').select('settings').maybeSingle();
       const sv = data?.settings || {};
-      const dd = { look: LOOK, prefs: prefs(), lvl: store('ddalgi.lvl', {}), at: Date.now() };
+      const dd = { ...(sv.ddalgi || {}), look: LOOK, prefs: prefs(), lvl: store('ddalgi.lvl', {}), at: Date.now() };
       if (data) await sb.from('ai_profile').update({ settings: { ...sv, ddalgi: dd } }).eq('user_id', user.id);
     } catch (e) {}
   }, 800);
@@ -1725,6 +1725,21 @@ const lvOf = xp => { let lv = 1, need = 50, base = 0; while (xp >= base + need) 
 const LVNAME = ['', '새싹 딸기', '초록 딸기', '발그레 딸기', '빨간 딸기', '달콤 딸기', '왕딸기', '딸기 박사', '전설의 딸기'];
 const lvName = lv => LVNAME[Math.min(lv, LVNAME.length - 1)] + (lv >= LVNAME.length ? ` ${lv - LVNAME.length + 2}` : '');
 
+// 기기마다 모은 경험치를 더해 어느 기기에서나 같은 레벨 (v0.34.2)
+// 대화록·주문·사진·브리핑은 그 기기에만 있어서, 기기별 점수를 서버 settings.ddalgi.xp = { 기기이름표: 점수 } 에 모아요.
+// 지켜보기(book)는 서버 자료라 모든 기기에서 똑같이 보여요 → 한 번만 더해요. 보관함을 비워도 모은 점수는 안 줄어요.
+const xpOf = l => l.reduce((s, x) => s + (XP_OF[x.k] || 0), 0);
+const devId = () => { let d = store('ddalgi.dev.id', ''); if (!d) keep('ddalgi.dev.id', d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)); return d; };
+async function xpAll(items, prof) {
+  const id = devId(), all = { ...(prof?.ddalgi?.xp || {}) }, was = all[id] || 0;
+  all[id] = Math.max(was, xpOf(items.filter(x => x.k !== 'book')));
+  if (all[id] > was) try { // 다른 기기 점수를 덮지 않게 바로 전에 다시 읽고 내 칸만 바꿔요
+    const { data } = await sb.from('ai_profile').select('settings').maybeSingle();
+    if (data) { const sv = data.settings || {}, dd = sv.ddalgi || {}; Object.assign(all, dd.xp || {}, { [id]: all[id] }); await sb.from('ai_profile').update({ settings: { ...sv, ddalgi: { ...dd, xp: all } } }).eq('user_id', user.id); }
+  } catch (e) {}
+  return Object.values(all).reduce((s, v) => s + (+v || 0), 0) + xpOf(items.filter(x => x.k === 'book'));
+}
+
 // 예약해 둔 일·진행 중인 일·기억 읽기 (AI 비서와 같은 자리)
 async function loadMe() {
   const [items, tasks, prof, workers, phone, subs] = await Promise.all([
@@ -1736,7 +1751,8 @@ async function loadMe() {
     sb.from('ai_push_subs').select('endpoint,created_at').then(r => r.data || [], () => []),
   ]);
   const mem = await sb.from('ai_items').select('id,data').eq('kind', 'memo').eq('deleted', false).then(r => r.data || [], () => []);
-  return { items, tasks, prof, workers, phone, subs, mem: mem.map(m => ({ id: m.id, text: m.data?.text || m.data?.title || '' })).filter(m => m.text) };
+  const xp = await xpAll(items, prof);
+  return { xp, items, tasks, prof, workers, phone, subs, mem: mem.map(m => ({ id: m.id, text: m.data?.text || m.data?.title || '' })).filter(m => m.text) };
 }
 const DAYK = '일월화수목금토';
 function rtWhen(r) {
@@ -1752,7 +1768,7 @@ function SAMPLE_ME() {
 const agoShort = t => { if (!t) return '소식 없음'; const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 2 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
 
 function meHtml(D) {
-  const xp = D.items.reduce((s, x) => s + (XP_OF[x.k] || 0), 0), L = lvOf(xp), pct = Math.round(L.cur / L.need * 100);
+  const xp = D.xp ?? xpOf(D.items), L = lvOf(xp), pct = Math.round(L.cur / L.need * 100);
   const rts = (D.prof.routines || []).filter(r => r.on !== false && !(r.until && r.until < ymd()));
   const at = D.tasks.filter(t => t.spec?.at && t.status === 'queued');
   const run = D.tasks.filter(t => !at.includes(t));
