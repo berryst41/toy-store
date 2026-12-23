@@ -56,13 +56,15 @@ const kyPeriods = d => Math.max(ttCfg().periods.length, ttFor(d).length, 1);
 
 function kySave(d, fn) {
   const o = LSN(d) || {};
-  const n = { id: 'lsn_' + d, t: 'lsn', d, s: { ...(o.s || {}) }, n: { ...(o.n || {}) }, sj: { ...(o.sj || {}) } };
+  const n = { id: 'lsn_' + d, t: 'lsn', d, s: { ...(o.s || {}) }, n: { ...(o.n || {}) }, sj: { ...(o.sj || {}) }, a: { ...(o.a || {}) } };
   fn(n);
-  for (const k of ['s', 'n', 'sj']) for (const p in n[k]) if (n[k][p] == null || n[k][p] === '') delete n[k][p];
+  for (const p in n.a) if (!n.n[p]) delete n.a[p];
+  for (const k of ['s', 'n', 'sj', 'a']) for (const p in n[k]) if (n[k][p] == null || n[k][p] === '') delete n[k][p];
+  if (!Object.keys(n.a).length) delete n.a;
   if (!Object.keys(n.s).length && !Object.keys(n.n).length) { if (o.id) remove('class', n.id); return; }
   put('class', n);
 }
-function kySetMemo(d, p, v) { kySave(d, n => { n.n[p] = v; n.sj[p] = v ? (ttFor(d)[p] || '') : ''; }); }
+function kySetMemo(d, p, v) { kySave(d, n => { if (n.n[p] !== v) delete n.a[p]; n.n[p] = v; n.sj[p] = v ? (ttFor(d)[p] || '') : ''; }); }
 function kySetSubj(d, p, v) { const b = kyBase(d)[p] || ''; kySave(d, n => { n.s[p] = v === b ? '' : v; if (n.n[p]) n.sj[p] = v; }); }
 
 // 지난 차시: 같은 과목으로 메모를 적은 가장 가까운 앞 시간 (같은 날 앞 교시도)
@@ -239,6 +241,8 @@ $('pClass').addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.kn) { clearTimeout(kyT[t.dataset.kn]); const [d, p] = t.dataset.kn.split(':'); kySetMemo(d, +p, t.value.trim()); kyHints(); t.classList.add('saved'); setTimeout(() => t.classList.remove('saved'), 900); }
   else if (t.dataset.ks) { const [d, p] = t.dataset.ks.split(':'); kySetSubj(d, +p, t.value.trim()); cRender(); }
+  else if (t.id === 'kyImpF' && t.files?.[0]) { const f = t.files[0]; t.value = ''; kyImpFile(f); }
+  else if (t.id === 'kyImpSubj' && kyImp) { kyImp.subj = t.value.trim(); cRender(); }
   else if (t.id === 'kyFile' && t.files?.[0]) { const f = t.files[0]; t.value = ''; kyReadPlan(f); }
 });
 // 메모 칸 높이를 글에 맞춰요
@@ -308,6 +312,9 @@ function kyRec() {
   return h + `<div class="hint">줄을 누르면 그날 🗓️ 주간 수업으로 가서 메모를 고칠 수 있어요. 차시는 이번 학기 시간표에서 그 과목이 몇 번째 시간인지예요.</div><div class="bar"><button class="g" data-kpa="reccsv">⬇️ 엑셀 받기</button><button class="g" data-kpa="recprt">🖨️ 인쇄</button></div>`;
 }
 function kpAct(a) {
+  if (a === 'imp') return $('kyImpF')?.click();
+  if (a === 'impok' && kyImp) return kyImpApply();
+  if (a === 'impno') { kyImp = null; return cRender(); }
   const sem = kpSem || kyCurSem(), nm = `${curAY()}학년도 ${kySemName(sem)}`;
   if (a === 'sisucsv' || a === 'sisuprt') {
     const D = kySisuData(sem), rows = D.ks.map(k => [D.names[k], D.c[k].done, D.c[k].left, D.c[k].done + D.c[k].left, D.c[k].memo]);
@@ -321,7 +328,91 @@ function kpAct(a) {
     return printH(title, `<table><tr><th style="width:90px">날짜</th><th style="width:50px">교시</th><th style="width:50px">차시</th><th>수업 메모</th></tr>${l.map(r => `<tr>${r.map((v, i) => `<td${i === 3 ? ' class="pre"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`);
   }
 }
-CFN.prog = () => kpTabs() + (kpView === 'sisu' ? kySisu() : kpView === 'rec' ? kyRec() : cProg());
+CFN.prog = () => kpTabs() + (kpView === 'sisu' ? kySisu() : kpView === 'rec' ? kyRec() : (kyImp ? kyImpHTML() : `<div class="bar" style="margin:0 0 8px"><button class="g" data-kpa="imp">📅 날짜 있는 진도표 파일 넣기 (엑셀·한글)</button><input type="file" id="kyImpF" accept=".xlsx,.xls,.xlsm,.csv,.ods,.hwpx" hidden></div>`) + cProg());
+/* ---------- K2+ 📅 날짜 있는 교과 진도표 파일(엑셀·한글) 넣기 (사용자 요청 2026-12-23) ----------
+   학기 초에 「날짜 | 요일 | 교시 | 단원 | 학습내용 | 쪽수 | 해당차시 | 전체차시」 같은 진도표를 넣으면
+   ① 📖 진도표(그 과목)를 만들고(지난 날 것은 했어요로), ② 그 날짜·교시 수업 메모를 미리 채우고,
+   ③ 시간표 과목이 다르면 그날만 그 과목으로 바꿔요(고를 수 있어요). 다시 넣으면 저절로 채운 메모만 새로 바꿔요(a 표시). */
+let kyImp = null; // { subj, rows:[{d, p(1부터), u, c, pg, no, tot}], fname, sheet }
+const kyDateOf = v => {
+  const s = String(v || '').trim(); let m;
+  if ((m = s.match(/(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/))) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/))) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${pad(+m[1])}-${pad(+m[2])}`; // 엑셀 날짜 칸(월/일/년)
+  if ((m = s.match(/^(\d{1,2})\s*[.\/월]\s*(\d{1,2})/))) { const y = +m[1] >= 3 ? curAY() : curAY() + 1; return `${y}-${pad(+m[1])}-${pad(+m[2])}`; }
+  return '';
+};
+function kyImpParse(tables, fname) {
+  const H = { d: /날짜|일자/, p: /교시/, u: /단원/, c: /학습\s*내용|차시\s*명|학습\s*주제|내용|주제/, pg: /쪽/, no: /해당\s*차시|^차시$/, tot: /전체\s*차시/ };
+  for (const t of tables) {
+    const hi = t.rows.slice(0, 6).findIndex(r => r.some(c => H.d.test(c)) && r.some(c => H.p.test(c)));
+    if (hi < 0) continue;
+    const h = t.rows[hi], col = {};
+    for (const k in H) col[k] = h.findIndex(c => H[k].test(c) && !(k === 'pg' && /보조/.test(c)) && !(k === 'c' && /프로젝트/.test(c)));
+    const rows = t.rows.slice(hi + 1).map(r => ({ d: kyDateOf(r[col.d]), p: parseInt(r[col.p], 10), u: col.u >= 0 ? r[col.u] || '' : '', c: col.c >= 0 ? r[col.c] || '' : '', pg: col.pg >= 0 ? String(r[col.pg] || '').replace(/^NaN$/, '') : '', no: col.no >= 0 ? r[col.no] || '' : '', tot: col.tot >= 0 ? r[col.tot] || '' : '' }))
+      .filter(r => okDate(r.d) && r.p >= 1 && r.p <= 10 && (r.c || r.u));
+    if (!rows.length) continue;
+    const L = subjList(), toks = `${fname.replace(/\.[^.]+$/, '')} ${t.name}`.split(/[_\-\s.()]+/).filter(Boolean);
+    const subj = toks.find(x => L.some(s => subjNorm(s) === subjNorm(x))) || toks.find(x => !/진도|교과|시트|sheet|표/i.test(x)) || '';
+    return { subj, rows: rows.sort((a, b) => (a.d + pad(a.p)).localeCompare(b.d + pad(b.p))), fname, sheet: t.name };
+  }
+  return null;
+}
+async function kyImpFile(f) {
+  if (fiExt(f) === 'hwp') return toast(FI_HWP_MSG, 9000);
+  toast('📂 진도표 파일 읽는 중…');
+  try {
+    const d = await readDoc(f), x = d.tables.length ? kyImpParse(d.tables, f.name) : null;
+    if (!x) return toast('⚠️ 「날짜」와 「교시」 칸이 있는 표를 못 찾았어요. 날짜 없는 진도표는 아래 「＋ 과목」에 붙여넣어 주세요', 8000);
+    kyImp = x; kpView = 'prog'; ls.set('kpView', kpView); cRender();
+  } catch (e) { toast('⚠️ ' + e.message, 8000); }
+}
+const kyImpMemo = r => `${r.c || r.u}${r.pg ? ` (${r.pg}쪽)` : ''}`;
+function kyImpHTML() {
+  const x = kyImp, subj = x.subj, td = today();
+  const diff = x.rows.filter(r => subjNorm(kyBase(r.d)[r.p - 1] || '') !== subjNorm(subj)).length, past = x.rows.filter(r => r.d <= td).length;
+  const old = progs().find(p => subjNorm(p.subj) === subjNorm(subj));
+  return `<div class="card" style="background:#f4f8ff"><h4>📅 진도표 파일 넣기 — ${esc(x.fname)}</h4>
+  <div class="row2" style="align-items:center"><label style="font-size:13.5px;white-space:nowrap">과목</label><input class="fld" id="kyImpSubj" list="kyImpL" value="${esc(subj)}" style="max-width:160px;margin:0">${subjDL('kyImpL')}</div>
+  <div style="line-height:1.8;margin:6px 0">📚 <b>${x.rows.length}시간</b> · ${esc(dLabel(x.rows[0].d))} ~ ${esc(dLabel(x.rows[x.rows.length - 1].d))}<br>
+  ✏️ 그 날짜·교시 <b>수업 메모</b>를 미리 채워요 (선생님이 직접 적은 메모는 그대로)<br>
+  📖 <b>진도표</b>를 ${old ? `새로 바꿔요 (지금 ${old.rows.length}차시 → ${x.rows.length}차시)` : '만들어요'} · 지난 ${past}시간은 ✅ 했어요로, 앞으로는 날짜가 지나면 저절로 ✅</div>
+  <label style="display:flex;gap:6px;align-items:center;font-size:13.5px"><input type="checkbox" id="kyImpOv" checked> 시간표 과목이 다른 ${diff}칸은 그날만 「${esc(subj)}」(으)로 바꾸기</label>
+  <div class="hint" style="margin-top:4px">미리 보기: ${x.rows.slice(0, 3).map(r => `${esc(mdOf(r.d))} ${r.p}교시 ${esc(kyImpMemo(r))}`).join(' · ')} …</div>
+  <div class="bar"><button class="p" data-kpa="impok">넣기</button><button class="g" data-kpa="impno">취소</button></div></div>`;
+}
+function kyImpApply() {
+  const subj = ($('kyImpSubj')?.value || kyImp.subj).trim(); if (!subj) return toast('과목 이름을 적어 주세요');
+  const ov = $('kyImpOv')?.checked !== false, td = today(), rows = kyImp.rows;
+  const old = progs().find(p => subjNorm(p.subj) === subjNorm(subj));
+  const o = { ...(old || {}), id: old?.id || uid('pg'), t: 'prog', subj, src: kyImp.fname, rows: rows.map(r => ({ u: r.u, c: r.c, p: r.pg, d: r.d <= td ? r.d : '', plan: r.d, pp: r.p })) };
+  put('class', o); pgSel = o.id; ls.set('pgSel', pgSel);
+  const by = {}; rows.forEach(r => (by[r.d] ||= []).push(r));
+  let m = 0, s = 0;
+  for (const d in by) {
+    const base = kyBase(d);
+    kySave(d, n => {
+      for (const r of by[d]) {
+        const i = r.p - 1;
+        if (ov && subjNorm(base[i] || '') !== subjNorm(subj)) { n.s[i] = subj; s++; }
+        if (!n.n[i] || n.a[i]) { n.n[i] = kyImpMemo(r); n.sj[i] = subj; n.a[i] = 1; m++; }
+      }
+    });
+  }
+  kyImp = null;
+  toast(`✅ ${subj} 진도표 ${rows.length}차시 · 수업 메모 ${m}칸${s ? ` · 과목 바꾼 칸 ${s}` : ''}`, 5000);
+  cRender();
+}
+// 날짜가 있는 진도표는 그날이 지나면 저절로 ✅ (선생님이 ↩️로 지운 것(nd)은 그대로)
+function kyAutoDone() {
+  const td = today();
+  for (const p of progs()) {
+    if (!p.rows?.some(r => r.plan && r.plan <= td && !r.d && !r.nd)) continue;
+    put('class', { ...p, rows: p.rows.map(r => r.plan && r.plan <= td && !r.d && !r.nd ? { ...r, d: r.plan } : r) });
+  }
+}
+let kyAutoDay = '';
+{ const _r = cRender; cRender = (...a) => { if (kyAutoDay !== today() && (Store.state === 'ok' || !scOwner())) { kyAutoDay = today(); try { kyAutoDone(); } catch (e) {} } return _r(...a); }; }
+{ const _t = pgToggle; pgToggle = (id, i, day = today()) => { const x = CL(id), r = x?.rows?.[i]; if (!r?.plan) return _t(id, i, day); const rows = x.rows.map(o => ({ ...o })); if (r.d) { rows[i].d = ''; rows[i].nd = 1; } else { rows[i].d = day; delete rows[i].nd; } put('class', { ...x, rows }); }; }
 // 🗓️ 하루 칸: 그 과목 📖 진도표가 있으면 그 시간에 나갈 진도를 보여 주고, 「✓ 했어요」 한 번에 진도표 체크 + 빈 메모 채우기
 function kyPgDay(d, tt) {
   const out = {}, pt = progToday(d), seen = {};

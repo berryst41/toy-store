@@ -11,6 +11,8 @@ const rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n
 let school = rd('AI-비서/school.js'), klass = rd('AI-비서/class.js');
 const aiHtml = rd('AI-비서/index.html');
 const bridge = rd('AI딸기/tools/school-bridge.js'), tab = rd('AI딸기/tools/school-tab.js'), kyomu = rd('AI딸기/tools/kyomu.js');
+// 📂 파일에서 넣기(엑셀·한글 읽기) — 도구(lib)는 AI 비서 폴더 것을 써요
+const filein = patch(rd('AI-비서/filein.js'), 'filein', [[/fiLoad\('lib\//g, "fiLoad('../AI-비서/lib/"]]);
 
 function patch(src, name, pairs) {
   for (const [a, b] of pairs) {
@@ -127,6 +129,8 @@ ${bridge}
 ${linkify}
 ${md}
 ${docx}
+/* ===================== AI 비서 filein.js (📂 파일에서 넣기) ===================== */
+${filein}
 /* ===================== AI 비서 school.js ===================== */
 ${school}
 /* ===================== AI 비서 class.js ===================== */
