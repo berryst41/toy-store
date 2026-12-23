@@ -749,3 +749,352 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss3">
 #scRoot table.kutab input.kui:focus{border-color:var(--main,#4dabf7);outline:0}
 #scRoot table.kutab input.kui.low{background:color-mix(in srgb,#ffa94d 24%,var(--card))}#scRoot table.kutab input.kui.bad{color:#e03131;font-weight:700}
 </style>`);
+
+/* ===================== K5 ✅ 출결: 요일 반복 · 📄 안 낸 서류 / 🔎 조회 ===================== */
+// 출결 저장은 예전 그대로(att_날짜 marks). 여기선 넣는 법과 보는 법만 더해요.
+let kaView = 'day', kaUndo = null;
+const kaW = new Set([1, 2, 3, 4, 5]);
+const kaDocName = v => attTrip(v) ? '' : v.k === '결석' ? '결석 서류' : `${v.k} 서류`;
+function kaMissing() { // 학생마다 아직 안 낸 서류 [{no, name, items:[{days, v, need:['계획서'…]}]}]
+  const t = today(), by = new Map(), r = roster();
+  for (const it of attTodo()) {
+    if (attDocOK(it.v)) continue;
+    const need = attTrip(it.v) ? [!it.v.plan && '계획서', !it.v.report && it.d2 < t && '보고서'].filter(Boolean) : it.d <= t ? [kaDocName(it.v)] : []; // 보고서는 다녀온 뒤, 결석 서류는 그날부터
+    if (!need.length) continue;
+    if (!by.has(it.no)) by.set(it.no, []); by.get(it.no).push({ ...it, need });
+  }
+  return [...by].map(([no, items]) => ({ no, name: r.find(s => String(s.no) === no)?.name || no + '번', items })).sort((a, b) => a.no - b.no);
+}
+const kaSpan = it => it.d2 !== it.d ? `${mdOf(it.d)}~${mdOf(it.d2)}` : mdOf(it.d);
+const kaWhat = it => `${kaSpan(it)} ${it.v.k}(${it.v.memo || it.v.why || ''}) ${it.need.join('·')}`;
+const kaAgo = it => Math.round((new Date(today() + 'T00:00') - new Date(it.d2 + 'T00:00')) / 864e5);
+function kaDocs() {
+  const l = kaMissing();
+  if (!l.length) return '<div class="box"><div class="none">안 낸 서류가 없어요 🎉</div></div>';
+  return `<div class="hint">서류를 받으면 그 줄의 단추를 누르세요. 체험학습 보고서는 다녀온 다음 날부터, 미인정은 서류가 필요 없어서 안 나와요.</div>
+  <div class="bar"><button class="g" data-ka="copy">📋 모두 복사</button><button class="g" data-ka="csv">⬇️ 엑셀 받기</button><button class="g" data-ka="print">🖨️ 인쇄</button></div>
+  ${l.map(s => `<div class="card"><h4>${esc(s.no)}. ${esc(s.name)} <small class="hint">${s.items.length}건</small></h4>${s.items.map(it => { const ago = kaAgo(it); return `<div class="row karow"><div class="t"><div>${esc(kaSpan(it))} ${esc(it.v.k)}(${esc(it.v.memo || it.v.why || '')})</div><small style="${ago >= 7 ? 'color:#e03131' : ''}">${ago > 0 ? `${ago}일 지남` : ago === 0 ? '오늘' : it.d <= today() ? '기간 중' : '아직 가기 전'}</small></div>${it.need.map(n => `<button class="chip" data-kaok="${it.d}|${s.no}|${n === '계획서' ? 'plan' : n === '보고서' ? 'report' : 'doc'}">📄 ${esc(n)} 받음</button>`).join('')}</div>`; }).join('')}
+  <div class="bar"><button class="g" data-kamsg="${esc(s.no)}">💬 안내 문구 복사</button></div></div>`).join('')}`;
+}
+function kaApply() { // 📅 여러 날 한 번에 + 고른 요일만
+  const no = $('atS').value, k = $('atK').value, why = $('atW').value, memo = $('atM').value.trim(); let f = $('atF').value, t = $('atT').value;
+  if (!f || !t) return toast('날짜를 골라 주세요'); if (t < f) [f, t] = [t, f];
+  if (!kaW.size) return toast('요일을 하나는 골라 주세요');
+  if (addDays(f, 366) < t) return toast('⚠️ 한 번에 1년까지만 넣을 수 있어요', 3500);
+  const days = []; for (let x = f; x <= t; x = addDays(x, 1)) if (schoolDay(x) && kaW.has(dowOf(x))) days.push(x);
+  if (!days.length) return toast('그 기간에는 넣을 날이 없어요 (모두 쉬는 날이거나 고른 요일이 아니에요)', 4000);
+  const was = days.map(d => ({ d, v: CL('att_' + d)?.marks?.[no] })), old = was.filter(x => x.v?.k);
+  if (old.length && !confirm(`이미 적힌 날이 ${old.length}일 있어요 (${old.slice(0, 5).map(x => `${mdOf(x.d)} ${x.v.k}`).join(', ')}${old.length > 5 ? '…' : ''}).\n새로 적은 것으로 바꿀까요?`)) return;
+  for (const d of days) attSave(no, { k, why, memo, doc: false, plan: false, report: false, neis: false }, d);
+  kaUndo = { no, was, n: days.length }; clsDay = days[0]; toast(`✅ ${days.length}일 넣었어요`); cRender();
+}
+function kaBack() { // ↩️ 방금 넣은 것 되돌리기
+  for (const { d, v } of kaUndo.was) { const a = CL('att_' + d); if (!a) continue; const marks = { ...a.marks }; if (v) marks[kaUndo.no] = v; else delete marks[kaUndo.no]; put('class', { ...a, marks }); }
+  toast(`↩️ ${kaUndo.n}일을 되돌렸어요`); kaUndo = null; cRender();
+}
+CFN.att = () => {
+  const n = roster().length ? kaMissing().length : 0;
+  const tabs = `<div class="kyv"><button class="chip ${kaView === 'day' ? 'on' : ''}" data-kav="day">✅ 출결 적기</button><button class="chip ${kaView === 'doc' ? 'on' : ''}" data-kav="doc">📄 안 낸 서류${n ? ` ${n}명` : ''}</button></div>`;
+  if (kaView === 'doc' && roster().length) return tabs + kaDocs();
+  const week = `<div class="sub" style="flex-wrap:wrap;align-items:center;margin:6px 0">요일 ${[1, 2, 3, 4, 5].map(w => `<button class="chip ${kaW.has(w) ? 'on' : ''}" data-kaw="${w}">${WD[w]}</button>`).join('')}<small class="hint">매주 수요일만 조퇴처럼 되풀이되면 그 요일만 켜 두세요</small></div>`;
+  let h = cAtt().replace('📅 여러 날 한 번에 (체험학습·며칠 결석)', '📅 여러 날 한 번에 (체험학습·며칠 결석·매주 같은 요일)').replace('<div class="hint">쉬는 날(주말·휴일·방학)은 빼고 넣어요. 이미 적은 날은 새로 적은 걸로 바뀌어요.</div>', week + '<div class="hint">쉬는 날(주말·휴일·방학)은 빼고 넣어요. 이미 적은 날이 있으면 바꿀지 먼저 물어봐요.</div>').replace('data-attr="1"', 'data-ka="apply"');
+  if (kaUndo) h = `<div class="banner2">✅ ${kaUndo.n}일 넣었어요 <button class="chip" data-ka="undo">↩️ 되돌리기</button></div>` + h;
+  return tabs + h;
+};
+function kaAct(a) {
+  if (a === 'apply') return kaApply();
+  if (a === 'undo') return kaUndo && kaBack();
+  const rows = kaMissing().flatMap(s => s.items.map(it => [s.no, s.name, kaSpan(it), it.v.k, it.v.why || '', it.v.memo || '', it.need.join('·')])), head = ['번호', '이름', '날짜', '구분', '사유', '메모', '안 낸 서류'];
+  if (a === 'copy') return copyText(kaMissing().map(s => `${s.no}. ${s.name}: ${s.items.map(kaWhat).join(' / ')}`).join('\n'));
+  if (a === 'csv') return csvDown(`안낸서류_${today()}`, [head, ...rows]);
+  if (a === 'print') return printH(`안 낸 서류 (${today()})`, kyTable(head, rows));
+}
+const kyTable = (head, rows) => `<table><tr>${head.map(v => `<th>${esc(v)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(v => `<td class="pre">${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
+
+/* ---------- 🔎 조회: 흩어진 기록을 기간·학생·종류·낱말로 찾기 ---------- */
+const KF = [['att', '✅ 출결'], ['cs', '🗣️ 학생 기록'], ['eval', '📊 평가'], ['op', '📝 교과 평어'], ['beh', '🧒 행발'], ['chk', '📮 제출'], ['lsn', '📚 수업 메모'], ['log', '📝 학급 일지'], ['line', '✍️ 하루 한 줄'], ['todo', '☑️ 할 일'], ['mm', '🏷️ 메모']];
+const kfDef = () => ({ ay: curAY(), rng: String(semOf()), f: '', t: '', no: '', k: '', q: '' });
+let kf = kfDef();
+const kfEnd = ay => addDays(`${ay + 1}-03-01`, -1);
+function kfRange() {
+  const ay = +kf.ay;
+  if (kf.rng === '1') return [`${ay}-03-01`, `${ay}-08-31`];
+  if (kf.rng === '2') return [`${ay}-09-01`, kfEnd(ay)];
+  if (kf.rng === 'm') { const [y, m] = today().split('-').map(Number); return [today().slice(0, 8) + '01', ymd(new Date(y, m, 0))]; }
+  if (kf.rng === 'd') { const a = kf.f || `${ay}-03-01`, b = kf.t || kfEnd(ay); return a <= b ? [a, b] : [b, a]; }
+  return [`${ay}-03-01`, kfEnd(ay)];
+}
+function kfItems() { // → [{d, d2, k, no, text, go}] (날짜 새것부터)
+  const [f, t] = kfRange(), no = kf.no, out = [], add = (k, d, o) => { if (d && (o.d2 || d) >= f && d <= t && (!no || String(o.no ?? '') === no)) out.push({ k, d, ...o }); };
+  const want = k => !kf.k || kf.k === k, rs = d => rosterFor(curAY(d));
+  if (want('att')) {
+    const seen = new Set();
+    for (const x of S.cls) if (x.t === 'att' && x.date >= f && x.date <= t) for (const [n, v] of Object.entries(x.marks || {})) {
+      if (!v.k || seen.has(x.date + '|' + n)) continue;
+      const days = attRun(n, x.date).filter(d => d >= f && d <= t); days.forEach(d => seen.add(d + '|' + n));
+      add('att', days[0], { d2: days[days.length - 1], n: days.length, no: n, v, text: `${v.k}(${v.why || ''})${days.length > 1 ? ` ${days.length}일` : ''}${v.memo ? ' · ' + v.memo : ''}` });
+    }
+  }
+  for (const x of S.cls) {
+    if (x.t === 'counsel' && want('cs')) add('cs', x.date, { no: x.no, name: x.name, id: x.id, text: `[${rkOf(x)}] ${x.text || ''}${x.follow ? `\n➡️ ${x.follow}` : ''}` });
+    else if (x.t === 'eval' && want('eval')) {
+      const nm = `${x.subj} ${x.title || x.kind}`;
+      if (no) { const v = x.res?.[no] ?? '', m = x.note?.[no]; if (v !== '' || m) add('eval', x.date, { no, id: x.id, text: `${nm}: ${v === '' ? '-' : v + (SCALES[x.scale] ? '' : `/${evMax(x)}점`)}${m ? ` · ${m}` : ''}` }); }
+      else add('eval', x.date, { id: x.id, text: `${nm} — ${evStat(x)}` });
+    }
+    else if (x.t === 'op' && want('op')) { const d = x.sem === 1 ? `${x.ay}-03-01` : `${x.ay}-09-01`, d2 = x.sem === 1 ? `${x.ay}-08-31` : kfEnd(+x.ay); for (const n in x.text || {}) if (String(x.text[n]).trim()) add('op', d, { d2, when: `${x.sem}학기`, no: n, id: x.id, subj: x.subj, text: `[${x.subj}] ${x.text[n]}` }); }
+    else if (x.t === 'beh' && want('beh') && x.text?.trim()) { const ay = +(x.ay ?? curAY(ymd(new Date(x.at || Date.now())))); add('beh', `${ay}-03-01`, { d2: kfEnd(ay), when: `${ay}학년도`, no: x.no, text: x.text }); }
+    else if (x.t === 'chk' && want('chk')) {
+      const d = x.due || x.made, r = d ? rs(d) : []; if (!d) continue;
+      if (no) add('chk', d, { no, id: x.id, text: `${x.title}: ${x.got?.[no] ? `냄 (${mdOf(x.got[no] === true ? d : x.got[no])})` : '안 냄'}` });
+      else { const miss = r.filter(s => !x.got?.[s.no]); add('chk', d, { id: x.id, text: `${x.title} — ${r.length - miss.length}/${r.length}명 냄${miss.length ? ` · 안 냄: ${miss.map(s => s.name).join(', ')}` : ''}` }); }
+    }
+    else if (x.t === 'lsn' && want('lsn')) { for (const p in x.n || {}) if (x.n[p]) add('lsn', x.d, { text: `${+p + 1}교시 ${x.sj?.[p] || ''}: ${x.n[p]}` }); }
+    else if (x.t === 'log' && want('log') && x.text?.trim()) add('log', x.date, { text: x.text });
+    else if (x.t === 'line' && want('line') && x.text) add('line', x.d, { text: x.text });
+    else if (x.t === 'mm' && want('mm')) add('mm', x.date, { text: x.text });
+  }
+  if (want('todo')) for (const x of S.todos) if (x.mode !== 'life' && x.kind !== 'remember') add('todo', x.due || x.doneAt || x.made, { text: `${x.done ? '✔️ ' : ''}${x.star ? '⭐ ' : ''}${x.title}${x.memo ? ' · ' + x.memo : ''}` });
+  for (const o of out) if (o.no != null && !o.name) o.name = rs(o.d).find(s => String(s.no) === String(o.no))?.name || (o.no === 'etc' ? '그 밖' : `${o.no}번`);
+  const q = kf.q.toLowerCase().split(/\s+/).filter(Boolean);
+  return out.filter(o => { const s = `${o.name || ''} ${o.text}`.toLowerCase(); return q.every(w => s.includes(w)); }).sort((a, b) => b.d.localeCompare(a.d) || (+a.no || 0) - (+b.no || 0));
+}
+const kfWhen = o => o.when || (o.d2 && o.d2 !== o.d ? `${mdOf(o.d)}~${mdOf(o.d2)}` : mdOf(o.d));
+function kfSum(l) { // 출결만 볼 때: 학생별 일수 표
+  const c = new Map(); for (const o of l) { const k = `${o.no}|${o.name}`; if (!c.has(k)) c.set(k, {}); const m = c.get(k); m[o.v.k] = (m[o.v.k] || 0) + o.n; if (o.v.k === '결석') m['w' + (o.v.why || '기타')] = (m['w' + (o.v.why || '기타')] || 0) + o.n; }
+  return { head: ['번호', '이름', ...ATT_K, ...ATT_WHY.map(w => `결석 중 ${w}`)], rows: [...c].map(([k, m]) => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1), ...ATT_K.map(x => m[x] || 0), ...ATT_WHY.map(w => m['w' + w] || 0)]; }).sort((a, b) => a[0] - b[0]) };
+}
+let kfLast = [];
+function kfOut() {
+  const l = kfLast = kfItems(), [f, t] = kfRange(), nm = k => KF.find(x => x[0] === k)[1];
+  let h = `<div class="row2" style="align-items:center;margin:8px 0"><b style="flex:1">${l.length}건 <small class="hint">${esc(f.replace(/-/g, '.'))} ~ ${esc(t.replace(/-/g, '.'))}</small></b><button class="g" data-kfa="csv" style="padding:7px 11px">⬇️ 엑셀</button><button class="g" data-kfa="print" style="padding:7px 11px">🖨️ 인쇄</button></div>`;
+  if (kf.k === 'att' && l.length) { const s = kfSum(l); h += `<div style="overflow-x:auto;margin-bottom:10px"><table class="tt" style="min-width:560px"><thead><tr>${s.head.map(v => `<th style="font-size:12px">${esc(v)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map((v, i) => `<td>${i > 1 && !v ? '' : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+  h += `<div class="box">${l.slice(0, 200).map((o, i) => `<div class="row kyrec" data-kfgo="${i}" title="그 화면으로 가기"><span class="when">${esc(kfWhen(o))}<br><small>${esc(nm(o.k))}</small></span><div class="t">${o.name ? `<b>${o.no !== 'etc' && o.no ? esc(o.no) + '. ' : ''}${esc(o.name)}</b> ` : ''}<span style="white-space:pre-wrap">${esc(o.text)}</span></div></div>`).join('') || '<div class="none">찾은 기록이 없어요 — 기간이나 종류를 넓혀 보세요</div>'}</div>`;
+  if (l.length > 200) h += `<div class="hint">화면에는 200건까지 보여요. 엑셀·인쇄에는 ${l.length}건이 모두 들어가요.</div>`;
+  return h;
+}
+function cFind() {
+  const r = rosterFor(kf.ay), ys = csYears(), chip = (on, a, l) => `<button class="chip ${on ? 'on' : ''}" ${a}>${l}</button>`;
+  return `<div class="row2">${ys.length > 1 ? `<select class="fld" id="kfAY" style="max-width:130px">${ys.map(y => `<option value="${y}" ${y === +kf.ay ? 'selected' : ''}>${y}학년도</option>`).join('')}</select>` : ''}<select class="fld" id="kfNo"><option value="">모든 학생</option>${r.map(s => `<option value="${esc(s.no)}" ${kf.no === String(s.no) ? 'selected' : ''}>${esc(s.no)}. ${esc(s.name)}</option>`).join('')}</select></div>
+  <input class="fld" id="kfQ" placeholder="🔍 낱말로 찾기 (예: 발표, 장염, #상담)" value="${esc(kf.q)}">
+  <div class="sub" style="flex-wrap:wrap">${[['1', '1학기'], ['2', '2학기'], ['y', '학년도 전체'], ...(+kf.ay === curAY() ? [['m', '이번 달']] : []), ['d', '날짜 고르기']].map(([k, l]) => chip(kf.rng === k, `data-kfr="${k}"`, l)).join('')}</div>
+  ${kf.rng === 'd' ? `<div class="row2"><input class="fld" type="date" id="kfF" value="${esc(kfRange()[0])}" aria-label="시작"><input class="fld" type="date" id="kfT" value="${esc(kfRange()[1])}" aria-label="끝"></div>` : ''}
+  <div class="sub" style="flex-wrap:wrap">${chip(!kf.k, 'data-kfk=""', '전체')}${KF.map(([k, l]) => chip(kf.k === k, `data-kfk="${k}"`, l)).join('')}</div><div id="kfOut">${kfOut()}</div>`;
+}
+function kfAct(a) {
+  const l = kfLast; if (!l.length) return toast('찾은 기록이 없어요');
+  const head = ['시작', '끝', '종류', '번호', '이름', '내용'], rows = l.map(o => [o.when || o.d, o.when ? '' : o.d2 || o.d, KF.find(x => x[0] === o.k)[1].replace(/^\S+\s/, ''), o.no ?? '', o.name || '', o.text]);
+  const s = kf.k === 'att' ? kfSum(l) : null, nm = `조회_${kf.k ? KF.find(x => x[0] === kf.k)[1].replace(/^\S+\s/, '').replace(/\s/g, '') : '전체'}_${kfRange().join('~')}`;
+  if (a === 'csv') return csvDown(nm, [...(s ? [s.head, ...s.rows, []] : []), head, ...rows]);
+  return printH(nm.replace(/_/g, ' '), (s ? kyTable(s.head, s.rows) : '') + kyTable(head, rows));
+}
+function kfGo(o) { // 찾은 줄 → 그 화면
+  const go = t => { clsTab = t; ls.set('clsTab', t); cRender(); $('pClass').scrollTop = 0; };
+  if (o.k === 'att') { clsDay = o.d; kaView = 'day'; return go('att'); }
+  if (o.k === 'cs' || o.k === 'beh') { csAY = curAY(o.d); csF = String(o.no || ''); csK = ''; csView = 'list'; return go('counsel'); }
+  if (o.k === 'eval') { evSem = `${curAY(o.d)}-${semOf(o.d)}`; evOpen = o.id; return go('eval'); }
+  if (o.k === 'op') { evSem = `${curAY(o.d)}-${semOf(o.d)}`; evOpen = ''; evView = 'op'; evSubj = o.subj; return go('eval'); }
+  if (o.k === 'chk') { ckOpen = o.id; return go('chk'); }
+  if (o.k === 'log') { clsDay = o.d; return go('log'); }
+  if (o.k === 'lsn') { kyView = 'week'; kyMon = monOf(o.d); kyDay = o.d; return go('tt'); }
+  ktView = o.k; ktTag = ''; if (o.k === 'line') klDay = o.d; return go('kt');
+}
+CFN.find = cFind;
+
+/* ===================== K6 ☑️ 할 일(D-day·⭐·메모) · 🏷️ 메모(태그) · ✍️ 하루 한 줄 ===================== */
+// 할 일은 📋 오늘 탭과 같은 자료(Store todo). memo 칸만 새로 더했어요. 메모 = class t:'mm' {text, date, pin}, 하루 한 줄 = class 'line_날짜' {t:'line', d, text}
+let ktView = ls.get('ktView', 'todo'), ktTag = '', ktEdit = '', klDay = today(), ktDone = false; if (!['todo', 'mm', 'line'].includes(ktView)) ktView = 'todo';
+const tagsOf = s => [...new Set((String(s || '').match(/#[가-힣A-Za-z0-9_]+/g) || []))];
+const ktText = x => `${x.title} ${x.memo || ''}`;
+const ktOwn = () => S.todos.filter(x => x.mode !== 'life' && x.kind !== 'remember');
+const ktBy = (a, b) => (b.star ? 1 : 0) - (a.star ? 1 : 0) || (a.due || '9').localeCompare(b.due || '9') || String(a.title).localeCompare(String(b.title));
+const ddH = due => { if (!due) return ''; const n = Math.round((new Date(due + 'T00:00') - new Date(today() + 'T00:00')) / 864e5); return `<span class="kdd${n < 0 ? ' late' : n <= 1 ? ' hot' : n <= 7 ? ' soon' : ''}" title="${esc(dLabel(due))}">${esc(dday(due))}</span>`; };
+const ktTags = l => { const c = {}; l.forEach(s => tagsOf(s).forEach(t => { c[t] = (c[t] || 0) + 1; })); const ks = Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b)); if (ktTag && !c[ktTag]) ktTag = ''; return ks.length ? `<div class="sub" style="flex-wrap:wrap"><button class="chip ${ktTag ? '' : 'on'}" data-kttag="">전체</button>${ks.map(t => `<button class="chip ${ktTag === t ? 'on' : ''}" data-kttag="${esc(t)}">${esc(t)} ${c[t]}</button>`).join('')}</div>` : ''; };
+const tagH = s => esc(s).replace(/#[가-힣A-Za-z0-9_]+/g, m => `<span class="ktag">${m}</span>`);
+function ktRow(x) {
+  if (ktEdit === x.id) return `<div class="card" style="margin:6px 0"><input class="fld" id="keT" value="${esc(x.title)}" aria-label="할 일"><div class="row2" style="align-items:center"><label style="font-size:13.5px">마감</label><input class="fld" type="date" id="keD" value="${esc(x.due || '')}" style="max-width:170px"></div><textarea class="fld" id="keM" rows="3" placeholder="메모 (#태그를 붙이면 모아 볼 수 있어요)">${esc(x.memo || '')}</textarea><div class="bar"><button class="p" data-kt="save">저장</button><button class="g" data-kt="cancel">취소</button><button class="g" data-kt="del">🗑️ 지우기</button></div></div>`;
+  return `<div class="row ktrow${x.done ? ' done' : ''}"><button class="ktck" data-ktck="${esc(x.id)}" aria-label="${x.done ? '다시 하기' : '끝냄'}">${x.done ? '✅' : '⬜'}</button><div class="t" data-kte="${esc(x.id)}"><div>${tagH(x.title)}</div>${x.memo ? `<small style="white-space:pre-wrap">${tagH(x.memo)}</small>` : ''}</div>${x.done ? '' : ddH(x.due)}${markH(x, 'todo')}</div>`;
+}
+let ktCoolAsked = false; // 쿨메신저 할 일은 늦게 와서, 받으면 한 번 더 그려요
+function ktTodo() {
+  if (!ktCoolAsked && !C.length && owner) { ktCoolAsked = true; scCtx().then(() => { if (C.length && clsTab === 'kt' && !SC_ROOT.contains(document.activeElement)) cRender(); }); }
+  const all = ktOwn(), hit = x => !ktTag || tagsOf(ktText(x)).includes(ktTag), open0 = all.filter(x => !x.done), tags = ktTags(open0.map(ktText)), open = open0.filter(hit).sort(ktBy);
+  const cool = ktTag ? [] : coolOpen().filter(c => c.kind === 'todo').sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), done = all.filter(x => x.done && (x.doneAt || '') >= addDays(today(), -14)).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
+  return `<div class="card"><input class="fld" id="ktT" placeholder="할 일 (예: 학부모 상담 안내장 #상담)" style="margin-top:0"><div class="row2" style="align-items:center"><label style="font-size:13.5px">마감</label><input class="fld" type="date" id="ktD" style="max-width:160px;margin:0"><label style="font-size:13.5px;display:flex;gap:4px;align-items:center"><input type="checkbox" id="ktS"> ⭐</label><button class="p" data-kt="add" style="padding:9px 14px">넣기</button></div></div>${tags}
+  <div class="box">${open.map(ktRow).join('') || '<div class="none">남은 할 일이 없어요 🎉</div>'}</div>
+  ${cool.length ? `<div class="dhead">📨 쿨메신저 할 일 <small class="hint">${cool.length}</small></div><div class="box">${cool.map(c => `<div class="row"><button class="ktck" data-ktcool="${esc(c.id)}" aria-label="끝냄">⬜</button><div class="t"><div>${esc(c.text)}</div>${c.sender ? `<small>${esc(c.sender)}</small>` : ''}</div>${ddH(c.due)}</div>`).join('')}</div>` : ''}
+  ${done.length ? `<div class="bar"><button class="g" data-kt="done">✔️ 끝낸 일 ${done.length}개 ${ktDone ? '접기 ▲' : '보기 ▼'}</button></div>${ktDone ? `<div class="box">${done.map(ktRow).join('')}</div>` : ''}` : ''}
+  <p class="hint">줄을 누르면 고쳐요. ⭐는 맨 위로 올라가고, 색 이름표를 누르면 분류가 바뀌어요. 📋 오늘 탭과 같은 할 일이에요(🏠 일상 것은 빼고 보여요).</p>`;
+}
+function ktMemo() {
+  const all = cls('mm').sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.date || '').localeCompare(a.date || '') || (b.at || 0) - (a.at || 0)), tags = ktTags(all.map(x => x.text));
+  return `<div class="card"><textarea class="fld" id="kmT" rows="3" placeholder="메모 (예: 1학년 놀이 자료는 연구실 둘째 칸 #자료 #놀이)" style="margin-top:0"></textarea><div class="bar"><button class="p" data-kt="memo">넣기</button></div></div>${tags}
+  ${all.filter(x => !ktTag || tagsOf(x.text).includes(ktTag)).map(x => `<div class="card"><div class="meta">${x.pin ? '📌 ' : ''}${esc(dLabel(x.date))} ${tagsOf(x.text).map(t => `<span class="ktag">${esc(t)}</span>`).join(' ')}</div><textarea class="fld" data-kmm="${esc(x.id)}" rows="2" aria-label="메모 고치기">${esc(x.text)}</textarea><div class="bar" style="margin-top:6px"><button class="chip" data-kmp="${esc(x.id)}">${x.pin ? '📌 떼기' : '📌 위에 붙이기'}</button><button class="chip" data-kmt="${esc(x.id)}">☑️ 할 일로</button><button class="chip" data-kmd="${esc(x.id)}">🗑️</button></div></div>`).join('') || '<div class="box"><div class="none">메모가 없어요</div></div>'}
+  <p class="hint">글 안에 #상담 #자료처럼 적으면 위에 태그 단추가 생겨요. 여기 메모는 AI에게 보내지 않아요.</p>`;
+}
+const lineOf = d => CL('line_' + d)?.text || '';
+const lineIn = d => `<input class="fld" data-kl="${d}" maxlength="200" value="${esc(lineOf(d))}" placeholder="오늘을 한 줄로 (예: 비 와서 강당에서 피구, 모두 신남)" aria-label="하루 한 줄">`;
+function ktLine() {
+  const l = cls('line').filter(x => x.text).sort((a, b) => b.d.localeCompare(a.d));
+  return `<div class="calhead"><button data-kld="-1">‹</button><b style="font-size:15px">${dLabel(klDay)}</b><button data-kld="0" style="font-size:13px">오늘</button><button data-kld="1">›</button></div>${lineIn(klDay)}
+  <div class="dhead">지난 한 줄 <small class="hint">${l.length}개</small></div><div class="box">${l.slice(0, 60).map(x => `<div class="row kyrec" data-klg="${x.d}"><span class="when">${esc(dLabel(x.d))}</span><div class="t">${esc(x.text)}</div></div>`).join('') || '<div class="none">아직 없어요</div>'}</div>${l.length > 60 ? '<p class="hint">더 옛날 것은 🔎 조회에서 볼 수 있어요.</p>' : ''}<p class="hint">적으면 저절로 저장돼요. ☀️ 오늘 화면에서도 적을 수 있어요.</p>`;
+}
+CFN.kt = () => { koFlush(); return `<div class="kyv">${[['todo', '☑️ 할 일'], ['mm', '🏷️ 메모'], ['line', '✍️ 하루 한 줄']].map(([k, l]) => `<button class="chip ${ktView === k ? 'on' : ''}" data-ktv="${k}">${l}</button>`).join('')}</div>` + (ktView === 'mm' ? ktMemo() : ktView === 'line' ? ktLine() : ktTodo()); };
+// ☀️ 오늘 화면: 급한 할 일(⭐·7일 안) + 하루 한 줄
+{
+  const _today = CFN.today;
+  CFN.today = () => {
+    koFlush();
+    const near = ktOwn().filter(x => !x.done && (x.star || (x.due && x.due <= addDays(today(), 7)))).sort(ktBy).slice(0, 6), mark = '<div class="dhead">🏫 다가오는 학사일정';
+    const add = `<div class="dhead">✍️ 하루 한 줄</div>${lineIn(clsDay)}<div class="dhead">☑️ 급한 할 일 <small class="hint">⭐·7일 안</small></div><div class="box">${near.map(x => `<div class="row"><button class="ktck" data-ktck="${esc(x.id)}" aria-label="끝냄">⬜</button><div class="t">${x.star ? '⭐ ' : ''}${tagH(x.title)}</div>${ddH(x.due)}</div>`).join('') || '<div class="none">급한 일이 없어요</div>'}<div style="padding:6px 0"><button class="chip" data-ct-go="kt">할 일 모두 보기</button></div></div>`;
+    return _today().replace(mark, () => add + mark);
+  };
+}
+function ktAct(a) {
+  if (a === 'done') { ktDone = !ktDone; return cRender(); }
+  if (a === 'cancel') { ktEdit = ''; return cRender(); }
+  if (a === 'add') {
+    const title = $('ktT').value.trim(); if (!title) return $('ktT').focus();
+    const o = { id: uid('t'), title, due: okDate($('ktD').value) ? $('ktD').value : '', done: false, made: today(), mode: 'school', from: 'ddalgi', ...($('ktS').checked ? { star: true } : {}) };
+    tagNew(o); put('todo', o); toast('✅ 넣었어요'); cRender(); return $('ktT').focus();
+  }
+  if (a === 'memo') { const text = $('kmT').value.trim(); if (!text) return $('kmT').focus(); put('class', { id: uid('mm'), t: 'mm', text, date: today(), at: Date.now() }); toast('🏷️ 메모를 넣었어요'); return cRender(); }
+  const x = S.todos.find(y => y.id === ktEdit); if (!x) return;
+  if (a === 'save') { put('todo', { ...x, title: $('keT').value.trim() || x.title, due: okDate($('keD').value) ? $('keD').value : '', memo: $('keM').value.trim() }); toast('저장했어요'); }
+  if (a === 'del') { if (!confirm(`「${x.title}」을(를) 지울까요?`)) return; remove('todo', x.id); toast('🗑️ 지웠어요'); }
+  ktEdit = ''; cRender();
+}
+async function ktCool(id) {
+  const c = C.find(x => String(x.id) === id); if (!c) return;
+  const { error } = await sb.from('ai_cool').update({ done: true, done_src: 'app' }).eq('id', id);
+  if (error) return toast('⚠️ 못 했어요: ' + error.message, 4000);
+  c.done = true; toast('✔️ 쿨메신저 할 일 끝냄'); cRender();
+}
+// 탭 더하기: ☀️ 오늘 다음에 ☑️ 할 일·메모, ✅ 출결 다음에 🔎 조회
+CTABS.splice(1, 0, ['kt', '☑️ 할 일·메모']);
+CTABS.splice(CTABS.findIndex(x => x[0] === 'att') + 1, 0, ['find', '🔎 조회']);
+
+$('pClass').addEventListener('click', e => {
+  const g = k => e.target.closest(`[data-${k}]`)?.dataset; let d;
+  if ((d = g('kav'))) { kaView = d.kav; return cRender(); }
+  if ((d = g('kaw'))) { const w = +d.kaw; kaW.has(w) ? kaW.delete(w) : kaW.add(w); e.target.closest('button').classList.toggle('on', kaW.has(w)); return; } // 다시 그리지 않아요(적던 칸이 남게)
+  if ((d = g('ka'))) return kaAct(d.ka);
+  if ((d = g('kaok'))) { const [day, no, f] = d.kaok.split('|'); for (const x of attRun(no, day)) attSave(no, { [f]: true }, x); toast('📄 받음으로 표시했어요'); return cRender(); }
+  if ((d = g('kamsg'))) { const s = kaMissing().find(x => String(x.no) === d.kamsg); if (s) copyText(`안녕하세요. ${s.name} 학생의 아래 서류를 아직 받지 못했습니다. 확인 후 보내 주시면 감사하겠습니다.\n${s.items.map(it => '- ' + kaWhat(it)).join('\n')}`, '💬 안내 문구를 복사했어요'); return; }
+  if ((d = g('kfr'))) { if (d.kfr === 'd') { const [a, b] = kfRange(); kf.f = a; kf.t = b; } kf.rng = d.kfr; return cRender(); }
+  if ((d = g('kfk')) && 'kfk' in d) { kf.k = d.kfk; return cRender(); }
+  if ((d = g('kfa'))) return kfAct(d.kfa);
+  if ((d = g('kfgo'))) return kfLast[+d.kfgo] && kfGo(kfLast[+d.kfgo]);
+  if ((d = g('ktv'))) { ktView = d.ktv; ls.set('ktView', ktView); ktTag = ''; ktEdit = ''; return cRender(); }
+  if ((d = g('kttag')) && 'kttag' in d) { ktTag = d.kttag; return cRender(); }
+  if ((d = g('kt'))) return ktAct(d.kt);
+  if ((d = g('ktck'))) { const x = S.todos.find(y => y.id === d.ktck); if (x) { put('todo', { ...x, done: !x.done, doneAt: x.done ? '' : today() }); toast(x.done ? '다시 할 일로 돌렸어요' : '수고했어요! 🎉'); cRender(); } return; }
+  if ((d = g('ktcool'))) return ktCool(d.ktcool);
+  if ((d = g('kte'))) { ktEdit = d.kte; return cRender(); }
+  if ((d = g('kmp'))) { koFlush(); const x = CL(d.kmp); if (x) put('class', { ...x, pin: !x.pin }); return cRender(); }
+  if ((d = g('kmt'))) { koFlush(); const x = CL(d.kmt); if (!x) return; const [a, ...b] = x.text.split('\n'), o = { id: uid('t'), title: a.slice(0, 80), memo: [a.slice(80), ...b].join('\n').trim(), due: '', done: false, made: today(), mode: 'school', from: 'ddalgi' }; tagNew(o); put('todo', o); return toast('☑️ 할 일에도 넣었어요 (메모는 그대로 있어요)', 3000); }
+  if ((d = g('kmd'))) { if (confirm('이 메모를 지울까요?')) { koFlush(); remove('class', d.kmd); cRender(); } return; }
+  if ((d = g('kld'))) { klDay = +d.kld ? addDays(klDay, +d.kld) : today(); return cRender(); }
+  if ((d = g('klg'))) { klDay = d.klg; cRender(); $('pClass').scrollTop = 0; }
+});
+function ktLater(key, run) { clearTimeout(koWait.get(key)?.t); const f = () => { koWait.delete(key); run(); }; koWait.set(key, { run: f, t: setTimeout(f, 700) }); }
+let kfT = 0;
+$('pClass').addEventListener('input', e => {
+  const t = e.target, d = t.dataset, v = t.value;
+  if (d.kl) ktLater('line|' + d.kl, () => { const id = 'line_' + d.kl, s = v.trim(); if (s) put('class', { id, t: 'line', d: d.kl, text: s }); else if (CL(id)) remove('class', id); });
+  else if (d.kmm) { koSize(t); ktLater('mm|' + d.kmm, () => { const x = CL(d.kmm); if (x && v.trim()) put('class', { ...x, text: v.trim() }); }); }
+  else if (t.id === 'kfQ') { kf.q = v; clearTimeout(kfT); kfT = setTimeout(() => { if ($('kfOut')) $('kfOut').innerHTML = kfOut(); }, 250); }
+});
+$('pClass').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.kl || t.dataset.kmm) koFlush();
+  else if (t.id === 'kfAY') { kf.ay = +t.value; kf.no = ''; if (['m', 'd'].includes(kf.rng)) kf.rng = 'y'; cRender(); }
+  else if (t.id === 'kfNo') { kf.no = t.value; $('kfOut').innerHTML = kfOut(); }
+  else if (t.id === 'kfF' || t.id === 'kfT') { kf[t.id === 'kfF' ? 'f' : 't'] = t.value; $('kfOut').innerHTML = kfOut(); }
+});
+$('pClass').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.id === 'ktT') ktAct('add'); });
+{
+  const _after = window.cAfter;
+  window.cAfter = tab => { _after?.(tab); if (tab === 'kt') SC_ROOT.querySelectorAll('[data-kmm]').forEach(koSize); };
+}
+
+/* ===================== K7 🎲 교실 도구: 🔢 순서 뽑기 · 🎮 게임 ===================== */
+let kgT = null, kgIn = false; // 게임 시계(폭탄·가위바위보)
+const kgStop = () => { if (kgT) { clearTimeout(kgT); kgT = null; } };
+const KG = [['bomb', '💣 폭탄 돌리기'], ['updown', '🔢 업다운'], ['rps', '✊ 선생님을 이겨라'], ['cho', '🔤 초성 퀴즈']];
+const KG_W = { 동물: '강아지 고양이 코끼리 기린 호랑이 다람쥐 거북이 펭귄 원숭이 얼룩말 하마 고슴도치 너구리 독수리 돌고래', 음식: '떡볶이 김밥 비빔밥 불고기 잡채 짜장면 돈가스 만두 볶음밥 미역국 샌드위치 수제비 갈비탕 식혜 송편', 나라: '대한민국 일본 중국 베트남 몽골 프랑스 독일 이탈리아 스페인 브라질 캐나다 이집트 케냐 인도 호주', 학교: '운동장 도서관 급식실 칠판 지우개 필통 색연필 실내화 시간표 방학 체육관 가위 공책 교과서 받아쓰기' };
+const choOf = s => [...s].map(c => { const n = c.charCodeAt(0) - 44032; return n >= 0 && n < 11172 ? 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[Math.floor(n / 588)] : c; }).join('');
+const absToday = () => new Set((attGroups(today())['결석'] || []).map(x => String(x.no)));
+const kgHead = t => `<div class="th"><b>${t}</b><button data-tx="1">✕ 닫기</button></div>`;
+function kgOrder() {
+  const o = TS.order ||= { list: [], i: 0, abs: true }, r = roster(), ab = absToday(), n = o.i, cur = o.list[n - 1];
+  return kgHead('🔢 순서 뽑기') + `<div class="tb"><div class="bar" style="justify-content:center"><button class="p" data-kg="oshuf">🔀 순서 섞기</button>${ab.size ? `<label><input type="checkbox" data-kgabs ${o.abs ? 'checked' : ''}> 오늘 결석 ${ab.size}명 빼기</label>` : ''}${o.list.length ? '<button data-kg="ocopy">📋 복사</button><button data-kg="oprint">🖨️ 인쇄</button>' : ''}</div>
+  ${o.list.length ? `<div class="bign" style="font-size:min(13vw,22vh);min-height:1.2em">${cur ? `<small style="font-size:.4em;color:#aaa">${n}번째</small><br>${esc(cur)}` : '두근두근…'}</div>
+  <div class="bar" style="justify-content:center"><button class="p" data-kg="onext" style="font-size:22px;padding:12px 30px" ${n >= o.list.length ? 'disabled' : ''}>${n >= o.list.length ? '끝!' : '다음 ▶'}</button><button data-kg="oprev" ${n ? '' : 'disabled'}>◀ 앞</button><button data-kg="oall">모두 보기</button></div>
+  <div class="seats" style="grid-template-columns:repeat(auto-fill,minmax(112px,1fr))">${o.list.map((x, i) => `<div style="font-size:18px;padding:10px 4px;${i === n - 1 ? 'background:var(--main)' : ''}">${i + 1}. ${i < n ? esc(x) : '?'}</div>`).join('')}</div>` : `<div style="color:#aaa;text-align:center">${r.length ? '「순서 섞기」를 누르면 발표·놀이 순서를 정해 줘요' : '📋 명렬표를 먼저 넣어 주세요'}</div>`}</div>`;
+}
+function kgGame() {
+  const G0 = TS.game ||= { k: 'bomb' }, k = G0.k, big = (s, st = '') => `<div class="bign" id="kgBig" style="flex:1;display:flex;align-items:center;justify-content:center;${st}">${s}</div>`, go = (a, l, off) => `<button class="p" data-kg="${a}" style="font-size:22px;padding:12px 30px" ${off ? 'disabled' : ''}>${l}</button>`;
+  let h = kgHead('🎮 게임') + `<div class="tb"><div class="bar" style="justify-content:center">${KG.map(([v, l]) => `<button class="${k === v ? 'p' : ''}" data-kg="g:${v}">${l}</button>`).join('')}</div>`;
+  if (k === 'bomb') { const b = G0.bomb ||= { len: 'm', st: '' }; h += `<div class="bar" style="justify-content:center">${[['s', '짧게 5~15초'], ['m', '보통 15~40초'], ['l', '길게 40~90초']].map(([v, l]) => `<button class="${b.len === v ? 'p' : ''}" data-kg="bl:${v}" ${kgT ? 'disabled' : ''}>${l}</button>`).join('')}</div>${big(kgT ? '<span class="kgsh">💣</span>' : b.st === 'end' ? '💥 펑!' : '💣')}${kgT ? '<button data-kg="bstop">⏹ 멈춤</button>' : go('bgo', '▶ 시작')}<div style="color:#aaa;text-align:center">물건을 옆으로 돌리다가 「펑!」 할 때 들고 있는 사람이 걸려요. 남은 시간은 아무도 몰라요.</div>`; }
+  if (k === 'updown') { const u = G0.ud ||= { max: 100 }; if (!u.n) { kgNewUD(u); tsave(); } const last = u.log[u.log.length - 1], ok = last && last[0] === u.n; h += `<div class="bar" style="justify-content:center">${[50, 100, 1000].map(m => `<button class="${u.max === m ? 'p' : ''}" data-kg="um:${m}">1~${m}</button>`).join('')}<button data-kg="unew">새 숫자</button><button data-kg="ushow">정답 보기</button></div>${big(u.show ? `정답 ${u.n}` : ok ? `🎉 ${u.n}!` : last ? (last[1] === 'up' ? '⬆️ 업!' : '⬇️ 다운!') : '?')}<div style="font-size:24px;font-weight:700">${u.lo} ~ ${u.hi}</div>${ok || u.show ? '' : `<div class="bar" style="justify-content:center"><input id="kgU" type="text" inputmode="numeric" placeholder="숫자" style="width:120px;font-size:24px;text-align:center" aria-label="부른 숫자">${go('utry', '확인')}</div>`}<div style="color:#aaa;text-align:center">${u.log.length ? `${u.log.length}번: ` + u.log.map(x => x[0] + (x[1] === 'up' ? '⬆️' : x[1] === 'down' ? '⬇️' : '🎉')).join(' ') : '숫자를 하나 정해 뒀어요. 아이들이 부르는 숫자를 넣어 보세요'}</div>`; }
+  if (k === 'rps') { const p = G0.rps ||= { r: 0, h: '' }; h += `${big(p.cnt ? String(p.cnt) : p.h || '✊✌️🖐️')}<div style="font-size:20px">${p.r ? `${p.r}번째 판` : ''}</div><div class="bar" style="justify-content:center">${go('rgo', p.r ? '다음 판' : '▶ 시작', !!p.cnt)}<button data-kg="rnew" ${p.cnt ? 'disabled' : ''}>처음부터</button></div><div style="color:#aaa;text-align:center">모두 일어서서 화면(선생님)과 가위바위보! 이긴 사람만 남고 비기거나 지면 앉아요.</div>`; }
+  if (k === 'cho') { const c = G0.cho ||= { cat: '동물', mine: '', l: [], i: 0, open: 0 }, w = c.l[c.i]; h += `<div class="bar" style="justify-content:center">${[...Object.keys(KG_W), '내 낱말'].map(v => `<button class="${c.cat === v ? 'p' : ''}" data-kg="cc:${v}">${v}</button>`).join('')}</div>`; h += kgIn && c.cat === '내 낱말' ? `<textarea id="kgW" rows="6" style="width:min(500px,100%)" placeholder="낱말을 띄어 쓰거나 한 줄에 하나씩 (예: 분수 통분 약분)">${esc(c.mine)}</textarea>${go('cmine', '이 낱말로 시작')}` : w ? `${big(c.open === 2 ? esc(w) : c.open === 1 ? esc(w[0] + choOf(w.slice(1))) : esc(choOf(w)), 'letter-spacing:.08em')}<div style="color:#aaa">${c.i + 1} / ${c.l.length}</div><div class="bar" style="justify-content:center"><button data-kg="chint" ${c.open ? 'disabled' : ''}>💡 첫 글자</button><button data-kg="cans" ${c.open === 2 ? 'disabled' : ''}>정답</button>${go('cnext', c.i + 1 < c.l.length ? '다음 ▶' : '다시 섞기')}</div>` : go('cstart', '▶ 시작'); }
+  return h + '</div>';
+}
+function kgNewUD(u) { Object.assign(u, { n: 1 + Math.floor(Math.random() * u.max), lo: 1, hi: u.max, log: [], show: false }); }
+function kgAct(s) {
+  const [a, v] = s.split(':'), o = TS.order, G0 = TS.game, again = () => { tsave(); tRender(); };
+  if (a === 'oshuf') { const ab = o.abs ? absToday() : new Set(); o.list = shuffle(roster().filter(x => !ab.has(String(x.no))).map(x => x.name)); o.i = 0; return again(); }
+  if (a === 'onext') { o.i = Math.min(o.list.length, o.i + 1); beep(1); return again(); }
+  if (a === 'oprev') { o.i = Math.max(0, o.i - 1); return again(); }
+  if (a === 'oall') { o.i = o.list.length; return again(); }
+  if (a === 'ocopy') return copyText(o.list.map((x, i) => `${i + 1}. ${x}`).join('\n'), '📋 순서를 복사했어요');
+  if (a === 'oprint') return printH(`순서 (${today()})`, kyTable(['순서', '이름'], o.list.map((x, i) => [i + 1, x])));
+  if (a === 'g') { kgStop(); if (G0.rps) G0.rps.cnt = 0; G0.k = v; kgIn = false; return again(); }
+  if (a === 'bl') { G0.bomb.len = v; G0.bomb.st = ''; return again(); }
+  if (a === 'bstop') { kgStop(); G0.bomb.st = ''; return again(); }
+  if (a === 'bgo') {
+    const [lo, hi] = { s: [5, 15], m: [15, 40], l: [40, 90] }[G0.bomb.len], end = Date.now() + (lo + Math.random() * (hi - lo)) * 1000;
+    const tick = () => { if (Date.now() >= end) { kgStop(); G0.bomb.st = 'end'; beep(4); $('tool').classList.remove('flash'); void $('tool').offsetWidth; $('tool').classList.add('flash'); return again(); } beep(1); kgT = setTimeout(tick, Math.min(1000, Math.max(60, end - Date.now()))); }; // 소리 간격은 늘 1초 — 빨라지면 언제 터질지 들켜요
+    $('tool').classList.remove('flash'); G0.bomb.st = ''; tick(); return again();
+  }
+  const u = G0?.ud;
+  if (a === 'um') { u.max = +v; kgNewUD(u); return again(); }
+  if (a === 'unew') { kgNewUD(u); return again(); }
+  if (a === 'ushow') { u.show = true; return again(); }
+  if (a === 'utry') {
+    const n = +$('kgU').value; if (!Number.isInteger(n) || n < 1 || n > u.max) return toast(`1부터 ${u.max}까지 숫자를 넣어 주세요`);
+    if (n < u.n) { u.log.push([n, 'up']); u.lo = Math.max(u.lo, n + 1); } else if (n > u.n) { u.log.push([n, 'down']); u.hi = Math.min(u.hi, n - 1); } else { u.log.push([n, 'ok']); beep(3); }
+    again(); return $('kgU')?.focus();
+  }
+  const p = G0?.rps;
+  if (a === 'rnew') { p.r = 0; p.h = ''; return again(); }
+  if (a === 'rgo') { p.cnt = 3; const step = () => { beep(1); if (--p.cnt > 0) kgT = setTimeout(step, 800); else { kgT = null; p.cnt = 0; p.r++; p.h = ['✊', '✌️', '🖐️'][Math.floor(Math.random() * 3)]; } again(); }; kgT = setTimeout(step, 800); return again(); }
+  const c = G0?.cho, start = l => { c.l = shuffle([...new Set(l)]); c.i = 0; c.open = 0; kgIn = false; again(); };
+  if (a === 'cc') { c.cat = v; if (v === '내 낱말') { kgIn = true; return again(); } return start(KG_W[v].split(' ')); }
+  if (a === 'cstart') return c.cat === '내 낱말' ? (kgIn = true, again()) : start(KG_W[c.cat].split(' '));
+  if (a === 'cmine') { c.mine = $('kgW').value; const l = c.mine.split(/[\s,]+/).filter(Boolean); return l.length ? start(l) : toast('낱말을 적어 주세요'); }
+  if (a === 'chint') { c.open = 1; return again(); }
+  if (a === 'cans') { c.open = 2; return again(); }
+  if (a === 'cnext') { if (c.i + 1 < c.l.length) { c.i++; c.open = 0; return again(); } return start(c.l); }
+}
+{ const _r = tRender; tRender = () => { if (toolK === 'order') $('tool').innerHTML = kgOrder(); else if (toolK === 'game') $('tool').innerHTML = kgGame(); else _r(); }; }
+{ const _c = closeTool; closeTool = () => { kgStop(); if (TS.game?.rps) TS.game.rps.cnt = 0; _c(); }; }
+{ const _o = openTool; openTool = k => { kgStop(); if (TS.game?.rps) TS.game.rps.cnt = 0; _o(k); }; }
+$('tool').addEventListener('click', e => { const b = e.target.closest('[data-kg]'); if (b && !b.disabled) kgAct(b.dataset.kg); });
+$('tool').addEventListener('change', e => { if ('kgabs' in e.target.dataset) { TS.order.abs = e.target.checked; tsave(); } });
+$('tool').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.id === 'kgU') kgAct('utry'); });
+CFN.tools = () => cTools().replace('</div><p class="hint">', [['order', '🔢 순서 뽑기', '발표·놀이 순서를 섞어 한 명씩 보여 줘요'], ['game', '🎮 게임', '폭탄 돌리기 · 업다운 · 선생님을 이겨라 · 초성 퀴즈']].map(([k, l, s]) => `<button class="g" data-tool="${k}" style="text-align:left;padding:14px"><b>${l}</b> <small style="color:var(--sub)">${s}</small></button>`).join('') + '</div><p class="hint">');
+
+document.head.insertAdjacentHTML('beforeend', `<style id="kyCss5">
+#scRoot .kdd{flex:none;font-size:12px;font-weight:700;border-radius:8px;padding:2px 7px;background:var(--mini,#f1f3f5);color:var(--sub);white-space:nowrap}
+#scRoot .kdd.soon{color:#d9480f}#scRoot .kdd.hot{background:#ffa94d;color:#5c2b00}#scRoot .kdd.late{background:#e03131;color:#fff}
+#scRoot .karow{flex-wrap:wrap}#scRoot .karow .t{flex:1 1 200px}
+#tool{--main:#1c7ed6}#tool .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#scRoot .ktag{display:inline-block;color:var(--main,#4dabf7);font-weight:600}
+#scRoot .ktck{border:0;background:none;font-size:19px;padding:4px 6px 4px 0;cursor:pointer;flex:none}
+#scRoot .ktrow .t{cursor:pointer}#scRoot .ktrow.done .t{text-decoration:line-through;color:var(--sub)}
+#tool button:disabled{opacity:.4}
+#tool .kgsh{display:inline-block;animation:kgsh .25s infinite alternate}@keyframes kgsh{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+</style>`);
