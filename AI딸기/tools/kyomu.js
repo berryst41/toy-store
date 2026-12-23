@@ -13,8 +13,30 @@ const kyToday = () => { const w = dowOf(today()); return w === 0 || w === 6 ? ky
 let kyView = ls.get('kyView', 'week'), kyMon = kyStart(), kyDay = kyToday(), kyMonth = today().slice(0, 7), kyPend = null, kyBusy = false;
 if (!['week', 'month', 'base'].includes(kyView)) kyView = 'week';
 
+// K2: 나이스 시간표는 이번 주·다음 주만 와서 지난 날은 사라져요 → 받은 날을 class 'tth_<학년도>' {days:{날짜:[과목…]}}에 쌓아 둬요.
+//  (그래야 📊 시수를 기본 시간표 어림이 아니라 진짜 나이스 시간표로 세요.) 서버에서 다 받은 뒤에만 써요(다른 기기 것을 덮지 않게).
+const TTH = d => CL('tth_' + curAY(d))?.days?.[d];
+const kyRaw = ttFor; // school.js 그대로(나이스 이번 주 → 기본 시간표)
+const kyBase = d => { // 그날만 바꾸기 전 시간표: 나이스 → 쌓아 둔 나이스 → 기본 시간표
+  const h = TTH(d);
+  if (h && h.some(Boolean) && ttCfg().prefer !== 'me' && !(NC.tt?.[d] || []).some(Boolean)) { const w = dowOf(d); return w && w !== 6 ? h.slice(0, 10) : []; }
+  return kyRaw(d);
+};
+let kySynced = false;
+function kyKeepNeis() {
+  if (!kySynced || !NC.tt) return;
+  const by = {};
+  for (const d in NC.tt) if (okDate(d) && (NC.tt[d] || []).some(Boolean)) (by[curAY(d)] ||= {})[d] = [...NC.tt[d]].map(x => x || '');
+  for (const ay in by) {
+    const o = CL('tth_' + ay), days = { ...(o?.days || {}) }; let ch = false;
+    for (const d in by[ay]) if (JSON.stringify(days[d]) !== JSON.stringify(by[ay][d])) { days[d] = by[ay][d]; ch = true; }
+    if (ch) put('class', { id: 'tth_' + ay, t: 'tth', ay: +ay, days });
+  }
+}
+Store.on(w => { if (!kySynced && ((w === 'state' && Store.state === 'ok') || (w === 'load' && !scOwner()))) { kySynced = true; setTimeout(kyKeepNeis, 500); } });
+{ const _nr = neisRefresh; neisRefresh = async (...a) => { const r = await _nr(...a); kyKeepNeis(); return r; }; }
+
 // 그날만 바꾼 과목을 먼저 (school.js ttFor 감싸기)
-const kyBase = ttFor; // 바꾸기 전 시간표(나이스·기본 시간표)
 ttFor = d => {
   const l = kyBase(d), o = LSN(d)?.s;
   if (!o) return l;
