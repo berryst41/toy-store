@@ -98,9 +98,9 @@ function scTTNow() { // 지금 몇 교시인지 · 쉬는 시간이면 다음 �
   const d = today(); if (!schoolDay(d)) return '오늘은 쉬는 날';
   const tt = ttFor(d), ps = ttCfg().periods, np = nowPeriod(), n = tt.filter(Boolean).length; if (!n) return '';
   const memo = i => { scTTMemo = LSN(d)?.n?.[i] || ''; return i; };
-  if (np >= 0 && tt[np]) return memo(np), `지금 ${np + 1}교시 <b>${esc(tt[np])}</b>`;
+  if (np >= 0 && tt[np]) return memo(np), `지금 ${np + 1}교시 <b>${esc(sjShort(tt[np]))}</b>`;
   const t = new Date(), now = t.getHours() * 60 + t.getMinutes(), nx = tt.findIndex((x, i) => x && ttMins((ps[i] || '').split('-')[0]) > now);
-  return nx >= 0 ? `다음 ${memo(nx) + 1}교시 <b>${esc(tt[nx])}</b>` : '오늘 수업 끝';
+  return nx >= 0 ? `다음 ${memo(nx) + 1}교시 <b>${esc(sjShort(tt[nx]))}</b>` : '오늘 수업 끝';
 }
 const scTTBtn = () => { const now = scTTNow(); return `<button class="sugbar" id="scTT" data-sctt="1"><span>📚 시간표 보기</span>${now ? `<small>${now}</small>` : ''}${scTTMemo ? `<em>✏️ ${esc(scTTMemo)}</em>` : ''}</button>`; };
 function scTTShow() {
@@ -118,10 +118,10 @@ function ttPopHtml() {
   let body;
   if (wk) {
     const ds = [0, 1, 2, 3, 4].map(i => addDays(mon, i)), tb = ds.map(d => schoolDay(d) ? ttFor(d) : []), nt = ds.map(d => LSN(d)?.n || {}), n = Math.max(0, ...tb.map(x => x.reduce((m, v, i) => v ? i + 1 : m, 0)));
-    body = n ? `<table class="ttp-w"><tr><th></th>${ds.map((d, i) => `<th class="${d === t ? 'on' : ''}">${'월화수목금'[i]}</th>`).join('')}</tr>${Array.from({ length: n }, (_, i) => `<tr><th>${i + 1}</th>${tb.map((x, k) => `<td class="${ds[k] === t ? 'on' : ''}${ds[k] === t && i === np ? ' now' : ''}">${esc(x[i] || '')}${x[i] && nt[k][i] ? `<small>${esc(nt[k][i])}</small>` : ''}</td>`).join('')}</tr>`).join('')}</table>` : '';
+    body = n ? `<table class="ttp-w"><tr><th></th>${ds.map((d, i) => `<th class="${d === t ? 'on' : ''}">${'월화수목금'[i]}</th>`).join('')}</tr>${Array.from({ length: n }, (_, i) => `<tr><th>${i + 1}</th>${tb.map((x, k) => `<td class="${ds[k] === t ? 'on' : ''}${ds[k] === t && i === np ? ' now' : ''}">${esc(sjShort(x[i]))}${x[i] && nt[k][i] ? `<small>${esc(nt[k][i])}</small>` : ''}</td>`).join('')}</tr>`).join('')}</table>` : '';
   } else {
     const tt = schoolDay(ttPopDay) ? ttFor(ttPopDay) : [], notes = LSN(ttPopDay)?.n || {};
-    body = tt.map((x, i) => x ? `<div class="ttp-r ${ttPopDay === t && i === np ? 'now' : ''}"><i>${i + 1}</i><div><b>${esc(x)}</b>${notes[i] ? `<small>${esc(notes[i])}</small>` : ''}</div></div>` : '').join('');
+    body = tt.map((x, i) => x ? `<div class="ttp-r ${ttPopDay === t && i === np ? 'now' : ''}"><i>${i + 1}</i><div><b>${esc(sjShort(x))}</b>${notes[i] ? `<small>${esc(notes[i])}</small>` : ''}</div></div>` : '').join('');
     if (!body && !schoolDay(ttPopDay)) body = '<p class="muted" style="text-align:center;padding:18px 0">수업이 없는 날이에요</p>';
   }
   return head + (body || '<p class="muted" style="text-align:center;padding:18px 0">시간표가 아직 없어요. 아래 단추로 넣어 주세요</p>')
@@ -153,7 +153,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="scTTCss">
 .ttp .sh-h b{flex:1}.ttp-v{display:flex;gap:6px}.ttp .chip{min-height:34px}.ttp .chip.on{background:var(--berry);color:#fff;border-color:var(--berry)}
 .ttp-n{display:flex;align-items:center;gap:6px;margin-bottom:8px}.ttp-n b{flex:1}
 .ttp-r{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;border-bottom:1px solid var(--line)}
-.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.ttp-r b{flex:0 0 5em;font-size:var(--fs-tm);word-break:keep-all;overflow-wrap:anywhere}.ttp-r small{flex:1;min-width:0;white-space:pre-wrap;color:var(--gray);font-size:var(--fs-cap)}
+.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.ttp-r b{flex:0 0 3em;font-size:var(--fs-tm);word-break:keep-all;overflow-wrap:anywhere}.ttp-r small{flex:1;min-width:0;white-space:pre-wrap;color:var(--gray);font-size:var(--fs-cap)}
 .ttp-r.now{background:var(--berry);border-color:transparent}.ttp-r.now *{color:#fff}
 .ttp-w{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center}.ttp-w tr>:first-child{width:24px}
 .ttp-w th{font-size:var(--fs-cap);color:var(--gray);padding:4px 0}.ttp-w th.on{color:var(--berry)}

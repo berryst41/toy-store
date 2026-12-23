@@ -119,7 +119,7 @@ function kyMonthHTML() {
   h += `<div class="hint" style="margin-bottom:6px">날짜를 누르면 그 주 🗓️ 주간 수업으로 가요.</div><div class="kymon"><div class="kymh">월</div><div class="kymh">화</div><div class="kymh">수</div><div class="kymh">목</div><div class="kymh">금</div>`;
   for (let mon = monOf(first); mon <= last; mon = addDays(mon, 7)) for (let i = 0; i < 5; i++) {
     const d = addDays(mon, i), out = d.slice(0, 7) !== kyMonth, off = !schoolDay(d), tt = ttFor(d), o = LSN(d) || {};
-    const lines = out ? [] : tt.map((s, p) => s || o.n?.[p] ? `<div class="kyml"><b>${p + 1}</b> ${esc(s || '')}</div>${o.n?.[p] ? `<div class="kymm" title="${esc(o.n[p])}">${esc(o.n[p].replace(/\s*\n\s*/g, ' '))}</div>` : ''}` : '').filter(Boolean);
+    const lines = out ? [] : tt.map((s, p) => s || o.n?.[p] ? `<div class="kyml"><b>${p + 1}</b> ${esc(sjShort(s))}</div>${o.n?.[p] ? `<div class="kymm" title="${esc(o.n[p])}">${esc(o.n[p].replace(/\s*\n\s*/g, ' '))}</div>` : ''}` : '').filter(Boolean);
     h += `<div class="kymc${out ? ' out' : ''}${d === t ? ' now' : ''}${off ? ' off' : ''}" data-kyd="${d}"><div class="kymd">${+d.slice(8)}${off && !out && offName(d) ? ` <small>${esc(offName(d))}</small>` : ''}</div>${lines.join('')}</div>`;
   }
   return h + '</div>';
@@ -128,11 +128,13 @@ function cKyTT() { return kyTabs() + (kyView === 'month' ? kyMonthHTML() : kyVie
 CFN.tt = cKyTT;
 
 // ☀️ 오늘 화면 시간표: 과목 아래에 수업 메모 칸 — 여기서 바로 적어요(저장은 📚 시간표와 같은 data-kn, v0.36.2)
+// 보일 때만 과목 이름 줄이기: 자율·자치활동 → 자율, 동아리활동 → 동아리 (저장된 이름·시수 계산은 그대로)
+const sjShort = s => { const t = String(s || '').trim(); return /^자율.{0,3}자치/.test(t) ? '자율' : t.replace(/^(자율|동아리|진로|봉사)\s*활동$/, '$1'); };
 const kyMemoBox = (d, i, sj, o) => { const v = o.n?.[i] || '', pv = v ? null : kyPrev(d, i, sj); return `<textarea class="kyn kyt" data-kn="${d}:${i}" rows="1" aria-label="${i + 1}교시 수업 메모" placeholder="${esc(pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : '✏️ 수업 메모')}">${esc(v)}</textarea>`; };
 ttTable = d => {
   const tt = ttFor(d), np = d === today() ? nowPeriod() : -1, o = LSN(d) || {};
   if (!tt.some(Boolean)) return '<div class="box"><div class="none">시간표가 없어요 — 📚 시간표에서 넣거나 나이스에서 받아요</div></div>';
-  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:64px">${i + 1}교시</th><td><div class="kyr"><b>${esc(x || '-')}</b>${x || o.n?.[i] ? kyMemoBox(d, i, x, o) : ''}</div></td></tr>`).join('')}</tbody></table>`; // 교시 시각은 📚 시간표(주간 수업·기본)에만 (사용자 요청 v0.36.2)
+  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:54px">${i + 1}교시</th><td><div class="kyr"><b>${esc(sjShort(x) || '-')}</b>${x || o.n?.[i] ? kyMemoBox(d, i, x, o) : ''}</div></td></tr>`).join('')}</tbody></table>`; // 교시 시각은 📚 시간표(주간 수업·기본)에만 (사용자 요청 v0.36.2)
 };
 
 // 📷 주간학습안내 사진·PDF → AI가 그 주 과목과 배울 내용을 읽어요 (무료 제미나이, 학생 이름 없음)
@@ -1137,7 +1139,7 @@ const cgOf = k => CGRP.find(g => cgTabs(g).includes(k)) || CGRP[0];
   });
 }
 document.head.insertAdjacentHTML('beforeend', `<style id="kyCss6">
-#scRoot .kyr{display:flex;align-items:center;gap:8px;text-align:left;padding:0 3px}#scRoot .kyr b{flex:0 0 5em;font-weight:600;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
+#scRoot .kyr{display:flex;align-items:center;gap:8px;text-align:left;padding:0 3px}#scRoot .kyr b{flex:0 0 3em;font-weight:600;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
 #scRoot textarea.kyt{display:block;flex:1;width:auto;min-width:0;min-height:0;margin:0;padding:5px 7px;border:1px dashed var(--line);border-radius:8px;background:transparent;font-size:13px;font-weight:400;line-height:1.4;resize:none;overflow:hidden}
 #scRoot textarea.kyt:placeholder-shown{white-space:nowrap}
 @media (prefers-color-scheme:dark){html.school:not([data-theme=light]) #scRoot .tt th{background:#1e3350;color:var(--text)}}
