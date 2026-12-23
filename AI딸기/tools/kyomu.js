@@ -1098,3 +1098,42 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss5">
 #tool button:disabled{opacity:.4}
 #tool .kgsh{display:inline-block;animation:kgsh .25s infinite alternate}@keyframes kgsh{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
 </style>`);
+
+/* ───────── 🗂️ 학급 메뉴 묶기 (v0.36.0, 사용자 요청 2026-12-23) ─────────
+   단추 17개를 윗줄 묶음 6개 + 아랫줄 그 묶음의 화면으로. 화면 이름표(clsTab)는 그대로라 다른 곳에서 바로 가기(data-ct-go 등)도 그대로 돼요.
+   묶음을 누르면 그 묶음에서 마지막에 보던 화면이 열려요(ls cgLast). 새 화면을 만들면 CGRP에도 넣어요(빠뜨리면 📁 서류에 보여요). */
+const CGRP = [
+  ['day', '☀️ 오늘', ['today', 'kt', 'log']],
+  ['stu', '🧒 학생', ['att', 'counsel', 'chk', 'roster']],
+  ['les', '📚 수업', ['tt', 'prog', 'res', 'tools']],
+  ['evl', '📊 평가', ['eval', 'sgb']],
+  ['doc', '📁 서류', ['files', 'bud', 'pw']],
+  ['fnd', '🔎 조회', ['find']],
+];
+const cgTabs = g => { const known = CGRP.flatMap(x => x[2]); return [...g[2], ...(g[0] === 'doc' ? CTABS.map(x => x[0]).filter(k => !known.includes(k)) : [])].filter(k => CFN[k]); };
+const cgLast = () => { try { return JSON.parse(ls.get('cgLast') || '{}'); } catch (e) { return {}; } }; // ls는 글자만 담아서 JSON으로
+const cgOf = k => CGRP.find(g => cgTabs(g).includes(k)) || CGRP[0];
+{
+  const _r = cRender;
+  cRender = (...a) => {
+    const out = _r(...a), cur = CFN[clsTab] ? clsTab : 'today', g = cgOf(cur), last = cgLast(), tabs = cgTabs(g);
+    if (last[g[0]] !== cur) ls.set('cgLast', JSON.stringify({ ...last, [g[0]]: cur }));
+    const name = k => CTABS.find(x => x[0] === k)?.[1] || k;
+    $('clsSub').innerHTML = `<div class="cg">${CGRP.map(x => `<button class="chip ${x === g ? 'on' : ''}" data-cg="${x[0]}">${x[1]}</button>`).join('')}</div>`
+      + (tabs.length > 1 ? `<div class="cs">${tabs.map(k => `<button class="${k === cur ? 'on' : ''}" data-ct="${k}">${name(k)}</button>`).join('')}</div>` : '');
+    return out;
+  };
+  $('clsSub').addEventListener('click', e => {
+    const b = e.target.closest('[data-cg]'); if (!b) return;
+    const g = CGRP.find(x => x[0] === b.dataset.cg), tabs = cgTabs(g), was = cgLast()[g[0]];
+    clsTab = tabs.includes(was) ? was : tabs[0]; ls.set('clsTab', clsTab); cRender(); $('pClass').scrollTop = 0;
+  });
+}
+document.head.insertAdjacentHTML('beforeend', `<style id="kyCss6">
+#scRoot #clsSub{display:block;padding:0;margin-bottom:10px}
+#scRoot #clsSub .cg{display:flex;flex-wrap:wrap;gap:6px}
+#scRoot #clsSub .cg .chip{font-size:13.5px;padding:7px 12px}
+#scRoot #clsSub .cs{display:flex;flex-wrap:wrap;gap:0 4px;margin-top:6px;border-bottom:1px solid var(--line)}
+#scRoot #clsSub .cs button{border:0;background:none;color:var(--sub);font:inherit;font-size:13px;font-weight:600;padding:8px 9px;margin-bottom:-1px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+#scRoot #clsSub .cs button.on{color:var(--main);border-color:var(--main);font-weight:800}
+</style>`);
