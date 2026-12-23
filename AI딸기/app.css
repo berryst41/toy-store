@@ -342,10 +342,12 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 
 /* 메뉴 서랍·알림 */
 .scrim{position:absolute;inset:0;background:rgba(43,37,71,.25);opacity:0;pointer-events:none;transition:opacity .3s;z-index:5}
-.drawer{position:absolute;top:0;bottom:0;left:0;width:78%;background:var(--card);z-index:6;transform:translateX(-102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding:60px 18px 20px;box-shadow:8px 0 30px rgba(0,0,0,.1)}
+.drawer{position:absolute;top:0;bottom:0;left:0;width:78%;background:var(--card);z-index:6;transform:translateX(-102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding:60px 18px calc(16px + env(safe-area-inset-bottom));box-shadow:8px 0 30px rgba(0,0,0,.1);display:flex;flex-direction:column}
+/* v0.38.3: 대화 목록만 따로 굴러가고, 계정(이메일·로그아웃)은 늘 맨 아래 — 창이 낮으면 겹치던 것 */
+.drawer > *{flex:none}.drawer #pastList{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .open .scrim{opacity:1;pointer-events:auto}.open .drawer{transform:none}
 .drawer h3{margin:0 0 12px;font-size:var(--fs-tm)}
-.drawer .past{padding:12px 10px;border-radius:14px;font-size:var(--fs-body)}
+.drawer .past{padding:8px 10px;border-radius:12px;font-size:var(--fs-cap);line-height:1.4}.drawer .newchat{font-size:14px}
 .drawer .past small{display:block;color:var(--gray);font-size:var(--fs-xs)}
 .drawer .past:hover{background:var(--pink50)}
 .toast{position:absolute;left:50%;bottom:150px;transform:translate(-50%,10px);background:var(--btnDark);color:var(--btnDarkText);font-size:var(--fs-cap);padding:9px 14px;border-radius:999px;opacity:0;transition:.3s;z-index:80;white-space:nowrap;pointer-events:none}
@@ -384,8 +386,8 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .sheet .btns{flex-direction:column;margin-top:4px}
 .sheet .btn{flex:none}
 .btn[disabled]{opacity:.55}
-.acct{position:absolute;left:18px;right:18px;bottom:22px;border-top:1px solid var(--line);padding-top:14px;font-size:var(--fs-cap);color:var(--gray)}
-.acct b{display:block;color:var(--text);font-size:var(--fs-body);margin-bottom:8px;word-break:break-all}
+.acct{border-top:1px solid var(--line);margin-top:8px;padding:12px 10px 0;font-size:var(--fs-cap);color:var(--gray)}
+.acct b{display:block;color:var(--text);font-size:var(--fs-cap);margin-bottom:6px;word-break:break-all}
 .acct button{color:var(--berry);font-weight:700}
 
 /* ── 8단계 딸기 꾸미기 ── */
