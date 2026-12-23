@@ -2563,13 +2563,13 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss">
 #scRoot textarea.kyn.saved{border-color:#40c057}
 #scRoot .kymon{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 #scRoot .kymh{text-align:center;font-size:12px;color:var(--sub);font-weight:600}
-#scRoot .kymc{background:var(--card);border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:4px 5px;min-height:74px;cursor:pointer;overflow:hidden}
+#scRoot .kymc{background:var(--card);border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:4px 4px;min-height:74px;cursor:pointer;overflow:hidden}
 #scRoot .kymc.out{opacity:.35}#scRoot .kymc.off{background:var(--mini,#f8f9fa)}
 #scRoot .kymc.now{border-color:var(--main,#4dabf7)}
 #scRoot .kymd{font-weight:700;font-size:13px}#scRoot .kymd small{color:#e03131;font-weight:400;font-size:10.5px}
 #scRoot .kyml{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.45}
 #scRoot .kyml b{color:var(--sub);font-weight:600}
-#scRoot .kymm{font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;padding-left:11px;margin-bottom:1px}
+#scRoot .kymm{font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;padding-left:3px;margin-bottom:1px}
 #scRoot .kyc{display:inline-block;background:var(--card);border-radius:8px;padding:2px 7px;margin:2px 2px 0 0;font-size:13px}
 #scRoot .kyc small{color:var(--sub)}
 #scRoot .kypg{font-size:12.5px;color:var(--sub);margin-top:4px;line-height:1.6}#scRoot .kypg b{color:var(--text)}#scRoot .kypg.done{color:#2b8a3e}
