@@ -86,8 +86,21 @@ function applyMode() {
     _frame(o);
     if (curScreen === 1 || curScreen === 5) { const g = document.querySelector('#phone .head .round.ghost:last-child'); if (g) g.outerHTML = modeBtn(); }
     const inp = document.getElementById('msg'); if (inp && isSchool()) inp.placeholder = '학교 일 부탁하기 (예: 민수 오늘 결석)';
+    // 📚 학교 모드 대화 화면 위: 학교 탭 시간표로 바로 가는 단추 (사용자 요청 2026-12-23)
+    if (curScreen === 1 && isSchool()) { const h = document.querySelector('#phone .head'); if (h && !document.getElementById('scTT')) h.insertAdjacentHTML('afterend', scTTBtn()); }
   };
 }
+function scTTBtn() {
+  const d = today(), tt = ttFor(d), np = nowPeriod(), n = tt.filter(Boolean).length;
+  const now = !schoolDay(d) ? '오늘은 쉬는 날' : np >= 0 && tt[np] ? `지금 ${np + 1}교시 <b>${esc(tt[np])}</b>` : n ? `오늘 ${n}교시` : '';
+  return `<button class="sugbar" id="scTT" data-sctt="1"><span>📚 시간표 보기</span>${now ? `<small>${now}</small>` : ''}</button>`;
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-sctt]')) return;
+  e.preventDefault(); if (typeof buzz === 'function') buzz();
+  clsTab = 'tt'; ls.set('clsTab', 'tt'); kyView = 'week'; ls.set('kyView', 'week'); kyMon = kyStart(); kyDay = kyToday();
+  SC_PAGE = 'pClass'; ls.set('dgScPage', 'pClass'); show(10);
+});
 // 새 일정·할 일엔 지금 모드 꼬리표 + 분류(⭐·업무·회의…) — AI 비서 put()과 같게
 {
   const _put = Store.put;
