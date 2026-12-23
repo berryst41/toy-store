@@ -204,9 +204,10 @@ const scOwner = () => { owner = !!(typeof user !== 'undefined' && user && !DEMO)
 async function gemini(contents, opt = {}) {
   const c = await aiCfg();
   if (!c) throw new Error('로그인하면 AI를 쓸 수 있어요');
+  if (c.fail) throw new Error('인터넷 연결을 확인해 주세요');
   if (!c.key) { openSet(); throw new Error('먼저 🙋 나 → 🤖 AI에서 무료 제미나이 키를 넣어 주세요'); }
   const u = await aiUsage();
-  if (u.limited) throw new Error('오늘 무료 AI 한도를 다 썼어요. 내일 다시 돼요 (돈 드는 길로는 안 넘어가요)');
+  if (u.limited) throw new Error('무료 AI 한도에 걸려서 잠깐 쉬고 있어요. 10분쯤 뒤에 다시 해 주세요 (돈 드는 길로는 안 넘어가요)');
   const free = AI_MODELS.filter(m => !aiRl(m)), models = free.length ? free : AI_MODELS;
   const body = JSON.stringify({
     system_instruction: { parts: [{ text: opt.system || '너는 초등학교 선생님을 돕는 비서 딸기야. 한국어로 짧고 쉽게 답해.' }] }, contents,
@@ -226,7 +227,7 @@ async function gemini(contents, opt = {}) {
     sb.rpc('ai_bump_usage', { p_day: today(), p_limited: false }).then(() => {}, () => {});
     try { return JSON.parse(txt); } catch (e) { return { reply: txt, text: txt }; }
   }
-  if (hit) { sb.rpc('ai_bump_usage', { p_day: today(), p_limited: true }).then(() => {}, () => {}); throw new Error('무료 사용 한도에 걸렸어요. 1분쯤 뒤에 다시 해 주세요'); }
+  if (hit) { sb.rpc('ai_bump_usage', { p_day: today(), p_limited: true }).then(() => {}, () => {}); throw new Error('무료 사용 한도에 걸렸어요. 10분쯤 뒤에 다시 해 주세요'); }
   throw last || new Error('AI가 지금 바빠요. 잠시 뒤에 다시 해 주세요');
 }
 
@@ -3554,7 +3555,7 @@ SCREENS[10] = { name: '🏫 학교', async run(tok) {
   frame({ head: `<header class="head page"><span class="round ghost"></span><b>🏫 학교</b>${modeBtn()}</header>`, foot: `<div class="foot">${tabs(2)}</div>`, rec: false });
   scOwner();
   const m = main(); m.classList.add('sc-main');
-  if (!owner && !DEMO) m.insertAdjacentHTML('beforeend', `<div class="sc-login muted">🔑 로그인하면 AI 비서와 같은 학급 자료(명렬표·출결·노트)가 보여요. 지금 적는 건 이 기기에만 남아요.</div>`);
+  if (!owner && !DEMO) m.insertAdjacentHTML('beforeend', `<div class="sc-login muted">🔑 로그인하면 내 학급 자료(명렬표·출결·노트)가 보여요. 지금 적는 건 이 기기에만 남아요.</div>`);
   if (!isSchool()) m.insertAdjacentHTML('beforeend', `<div class="sc-login muted">🏠 지금은 일상 모드라 아래 가운데 탭이 「🧭 둘러보기」예요. 학교 모드로 바꾸면 「학교」로 돌아와요.</div>`);
   m.appendChild(SC_ROOT);
   scShowPage(SC_PAGE);
@@ -3572,7 +3573,7 @@ function modeRender() {
     <div class="hint">학교 가는 날(평일에서 나이스 학사일정의 방학·휴업일·공휴일을 뺀 날) 이 시간엔 🏫 학교, 나머지는 🏠 일상 모드예요. 위 단추나 머리의 🏫/🏠로 손으로 바꾸면 다음 경계 시각까지 그대로예요.</div>
     <div class="hint" id="maDays"></div>
     <h2>🔗 계정·캘린더 나누기</h2>
-    <div class="hint">구글 계정·폰 캘린더가 어느 모드 것인지 정해요. 아침 브리핑(서버)도 이걸 보고 나눠요. AI 비서와 같은 설정이에요.</div>
+    <div class="hint">구글 계정·폰 캘린더가 어느 모드 것인지 정해요. 아침 브리핑(서버)도 이걸 보고 나눠요.</div>
     <div id="useList"></div>
     <h2>💬 대화방도 따로</h2>
     <div class="hint">🏫 학교 모드와 🏠 일상 모드의 대화는 따로 이어져요. 모드를 바꾸면 💬 대화가 새로 시작되고, ☰ 지난 대화에도 지금 모드 것만 보여요. 학교 모드에선 딸기가 시간표·급식·출결·노트를 알고 대답해요.</div>`;

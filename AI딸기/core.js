@@ -46,12 +46,33 @@
     saveLocal(); schedulePush(); emit(kind);
   }
 
+  // 💾 백업에서 되살리기: 없는 것만 넣고, over면 있는 것도 백업 내용으로 바꿔요. 돌려주는 값 = 넣은 수
+  function restore(d, over) {
+    let n = 0;
+    for (const [kind, key] of Object.entries(LIST)) {
+      const by = new Map(S[key].map(x => [x.id, x]));
+      for (const x of Array.isArray(d?.[key]) ? d[key] : []) {
+        if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id || (by.has(x.id) && !over)) continue;
+        by.set(x.id, x); dirty[x.id] = { kind, deleted: false }; n++;
+      }
+      S[key] = [...by.values()];
+    }
+    S.chat.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    if (n) { saveLocal(); schedulePush(); emit('pull'); }
+    return n;
+  }
+
   // ── 서버와 맞추기 ──
   const canSync = () => !!(sb && user && started === user.id);
   function schedulePush() { if (!canSync()) return; clearTimeout(pushT); pushT = setTimeout(push, 400); }
-  async function push() {
+  // 한 번에 하나씩만 올려요(겹쳐 올리면 옛 내용이 나중에 도착해 새 내용을 덮을 수 있어요). 200개씩 나눠서, 다 올릴 때까지.
+  let pushing = null;
+  function push() { return pushing ||= pushAll().finally(() => { pushing = null; if (!Object.keys(dirty).length || !canSync()) return; clearTimeout(pushT); pushT = setTimeout(push, state === 'off' ? 30000 : 400); }); } // 못 올린 게 있으면 30초 뒤 다시
+  async function pushAll() { let ok; do { ok = await pushSome(); } while (ok && canSync() && Object.keys(dirty).length); return ok; }
+  async function pushSome() {
     if (!canSync()) return false;
-    const ids = Object.keys(dirty); if (!ids.length) return true;
+    const ids = Object.keys(dirty).slice(0, 200); if (!ids.length) return true;
+    const snap = { ...dirty }; // ⚠️ 꼭 올리기 전에 적어 둬요: 올리는 동안 또 고친 것은 표시가 달라져서 남고, 다음에 다시 올라가요 (v0.38.0)
     state = 'busy'; emit('state');
     const rows = ids.map(id => {
       const d = dirty[id], obj = d.deleted ? null : S[LIST[d.kind]].find(x => x.id === id);
@@ -59,9 +80,9 @@
       const { id: _, ...data } = obj || {};
       return { id, kind: d.kind, data: d.deleted ? {} : data, deleted: !!d.deleted, user_id: user.id };
     });
-    const { error } = await from('ai_items').upsert(rows);
+    const q = from('ai_items').upsert(rows), { error } = await (q.abortSignal ? q.abortSignal(AbortSignal.timeout(30000)) : q); // 30초 넘게 멈춰 있으면 그만두고 다시
     if (error) { noteErr?.('자료 올리기', error); state = 'off'; emit('state'); return false; }
-    const snap = { ...dirty }; ids.forEach(id => { if (dirty[id] === snap[id]) delete dirty[id]; });
+    ids.forEach(id => { if (dirty[id] === snap[id]) delete dirty[id]; });
     saveLocal(); state = 'ok'; emit('state'); return true;
   }
   function applyRow(r) {
@@ -76,7 +97,7 @@
     state = 'busy'; emit('state');
     let last = pulledAt, changed = false, off = 0;
     for (;;) {
-      const { data, error } = await from('ai_items').select('*').gt('updated_at', pulledAt).order('updated_at').range(off, off + 499);
+      const { data, error } = await from('ai_items').select('*').gt('updated_at', pulledAt).order('updated_at').order('id').range(off, off + 499);
       if (error) { noteErr?.('자료 받기', error); state = 'off'; emit('state'); return; }
       for (const r of data) { if (applyRow(r)) changed = true; if (r.updated_at > last) last = r.updated_at; }
       if (data.length < 500) break; off += 500;
@@ -114,7 +135,7 @@
   }
 
   window.Store = {
-    S, LIST, put, remove, push, pull, start, stop, clear, loaded,
+    S, LIST, put, remove, restore, push, pull, start, stop, clear, loaded,
     on: f => (subs.add(f), () => subs.delete(f)),
     get state() { return state; }, get ready() { return ready; }, get pending() { return Object.keys(dirty).length; },
     uid: p => p + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 6),

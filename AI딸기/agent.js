@@ -125,6 +125,7 @@
   async function ask(contents, { force } = {}) {
     const c = await aiCfg();
     if (!c) return { stop: 'login' };
+    if (c.fail) return { stop: 'error' };
     if (!c.key) return { stop: 'nokey' };
     const u = await aiUsage();
     if (u.limited) return { stop: 'limit', u, c };
@@ -185,10 +186,8 @@
   // ── 바로 하는 것 ──
   const DAYS = v => { const s = (Array.isArray(v) ? v : [v]).join(','); if (!s || /매일|날마다/.test(s)) return [0, 1, 2, 3, 4, 5, 6]; const o = new Set(); if (/평일|주중/.test(s)) [1, 2, 3, 4, 5].forEach(d => o.add(d)); if (/주말/.test(s)) [0, 6].forEach(d => o.add(d)); [...WD].forEach((w, i) => { if (new RegExp(w + '(요일)?(?![가-힣])').test(s)) o.add(i); }); return o.size ? [...o].sort() : [0, 1, 2, 3, 4, 5, 6]; };
   async function profPatch(patch, hint) {
-    const { data } = await sb.from('ai_profile').select('settings').maybeSingle(); const st = data?.settings || {};
-    if (hint) actHint(hint);
-    const { error } = await sb.from('ai_profile').update({ settings: { ...st, ...patch(st) } }).eq('user_id', user.id); if (error) throw error;
-    X && (X.st = { ...st, ...patch(st) });
+    const st = await profEdit(patch, hint); // 못 읽으면 저장하지 않아요 (app.js)
+    if (X) X.st = st;
   }
   async function applyNow(a, said) {
     const s = S(), title = String(a.title || '').trim(), find = arr => arr.find(x => x.id === a.id), St = window.Store;

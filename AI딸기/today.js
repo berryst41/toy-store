@@ -136,7 +136,7 @@
       const b = e.target.closest('[data-e]')?.dataset.e; if (!b) return; buzz();
       if (b === 'save') { const title = $('#teT').value.trim() || x.title, due = $('#teD').value; const n = $('#teN').value.trim(), memo = n === (x.memo || '').replace(/\s*\n\s*/g, ' ') ? x.memo || '' : n; Store.put('todo', { ...x, title, due: okDate(due) ? due : '', star: $('#teS').checked, memo }); log(`☑️ 할 일 바꿈: ${title}`); toast('저장했어요'); }
       if (b === 'done') { Store.put('todo', { ...x, done: !x.done, doneAt: x.done ? '' : ymd() }); toast(x.done ? '다시 할 일로 돌렸어요' : '수고했어요! 🎉'); }
-      if (b === 'del') { $('.sh-scrim')?.remove(); if (!await guard({ title: '할 일 지우기', rows: [['할 일', x.title]], warn: 'AI 비서에서도 지워져요.', danger: true })) return; Store.remove('todo', x.id); log(`🗑️ 할 일 지움: ${x.title}`); toast('🗑️ 지웠어요'); }
+      if (b === 'del') { $('.sh-scrim')?.remove(); if (!await guard({ title: '할 일 지우기', rows: [['할 일', x.title]], warn: '지우면 되돌릴 수 없어요.', danger: true })) return; Store.remove('todo', x.id); log(`🗑️ 할 일 지움: ${x.title}`); toast('🗑️ 지웠어요'); }
       $('.sh-scrim')?.remove();
     };
   }
@@ -146,7 +146,7 @@
     el.onclick = async e => {
       const b = e.target.closest('[data-e]')?.dataset.e; if (!b) return; buzz();
       if (b === 'save') { const date = $('#teD').value; if (!okDate(date)) return toast('날짜를 골라 주세요'); Store.put('event', { ...x, title: $('#teT').value.trim() || x.title, date, time: okTime($('#teM').value) }); log(`📅 일정 바꿈: ${x.title}`); toast('저장했어요'); }
-      if (b === 'del') { $('.sh-scrim')?.remove(); if (!await guard({ title: '일정 지우기', rows: [['일정', `${dayLab(x.date)} ${x.time || ''} ${x.title}`]], warn: 'AI 비서에서도 지워져요.', danger: true })) return; Store.remove('event', x.id); log(`🗑️ 일정 지움: ${x.title}`); toast('🗑️ 지웠어요'); }
+      if (b === 'del') { $('.sh-scrim')?.remove(); if (!await guard({ title: '일정 지우기', rows: [['일정', `${dayLab(x.date)} ${x.time || ''} ${x.title}`]], warn: '지우면 되돌릴 수 없어요.', danger: true })) return; Store.remove('event', x.id); log(`🗑️ 일정 지움: ${x.title}`); toast('🗑️ 지웠어요'); }
       $('.sh-scrim')?.remove();
     };
   }

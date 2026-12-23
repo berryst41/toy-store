@@ -594,9 +594,9 @@ async function loadBrief() {
     sb.from('ai_phone_cal').select('calendars,events'),
   ]);
   const got = (r, what) => { if (r.status === 'fulfilled' && !r.value.error) return r.value.data; B.errors.push(what); return null; };
-  for (const r of got(it, 'AI 비서 일정·할 일') || []) {
+  for (const r of got(it, '일정·할 일') || []) {
     const x = r.data || {};
-    if (r.kind === 'event' && onDay(x, t)) B.events.push({ key: 'i' + r.id, title: x.title, time: x.time || '', end: x.end || '', label: 'AI 비서', loc: x.loc || '' });
+    if (r.kind === 'event' && onDay(x, t)) B.events.push({ key: 'i' + r.id, title: x.title, time: x.time || '', end: x.end || '', label: '내 일정', loc: x.loc || '' });
     if (r.kind === 'todo' && x.kind !== 'remember' && x.title && (!x.done || x.doneAt === t))
       B.todos.push({ key: 'i' + r.id, id: r.id, src: 'todo', title: x.title, due: x.due || '', done: !!x.done, raw: x });
   }
@@ -686,7 +686,7 @@ function briefInner(B) {
   const pills = Object.keys(MAILCAT).filter(k => cnt[k]).map(k => `<span class="mp">${MAILCAT[k]} ${cnt[k]}</span>`).join('');
   const mails = [...(M?.reply || []).slice(0, 3).map(m => ({ ...m, k: 'reply' })), ...(M?.todo || []).slice(0, 2).map(m => ({ ...m, k: 'todo' }))]
     .map(m => `<div class="li" data-bl="${L({ type: 'mail', x: m })}"><span class="tx">${m.k === 'reply' ? '✍️' : '✅'} ${esc(m.s)}</span>${m.due ? dTag(m) : `<span class="from">${esc(m.f)}</span>`}</div>`).join('');
-  const mailSec = (M || B.unread) ? `<div class="sec"><div class="sec-t">✉️ 메일${B.unread ? ` <small>안 읽은 ${B.unread}통</small>` : ''}</div>${pills ? `<div class="mps">${pills}</div>` : ''}${mails}${M?.at ? `<div class="muted" style="padding-top:3px">AI 비서가 ${agoTxt(M.at)} 나눠 둔 거예요</div>` : ''}</div>` : '';
+  const mailSec = (M || B.unread) ? `<div class="sec"><div class="sec-t">✉️ 메일${B.unread ? ` <small>안 읽은 ${B.unread}통</small>` : ''}</div>${pills ? `<div class="mps">${pills}</div>` : ''}${mails}${M?.at ? `<div class="muted" style="padding-top:3px">${agoTxt(M.at)} 나눠 둔 거예요</div>` : ''}</div>` : '';
   const W = B.wx;
   const wx = W ? `<div class="bf-wx">${WXT(W.code)}${W.name ? ` · ${esc(W.name)}` : ''} · 지금 ${W.now}° (${W.lo}°~${W.hi}°)${W.pop != null ? ` · 비 ${W.pop}%` : ''}${W.pop >= 50 ? ' <b>☂️ 우산 챙겨요</b>' : W.lo <= -5 ? ' <b>🧣 많이 추워요</b>' : ''}</div>` : '';
   const warn = B.errors?.length ? `<div class="muted" style="color:var(--berry)">⚠️ ${esc(B.errors.join(', '))}을(를) 못 읽었어요</div>` : '';
@@ -695,7 +695,7 @@ function briefInner(B) {
       ${B.todos.length ? `<div class="ring" style="--p:${pct}%" title="오늘 할 일 ${doneN}/${B.todos.length}"><span>${doneN}/${B.todos.length}</span></div>` : ''}</div>
     ${wx}<div class="bf-sum">${briefSum(B)}</div>${warn}
     <div class="sec"><div class="sec-t">📅 오늘 일정</div>${evs || '<div class="muted">오늘 일정이 없어요</div>'}</div>
-    <div class="sec"><div class="sec-t">✅ 남은 일 <small>눌러서 체크${B.real ? ' · AI 비서에도 체크돼요' : ''}</small></div>${tds || '<div class="muted">남은 일이 없어요 🎉</div>'}</div>
+    <div class="sec"><div class="sec-t">✅ 남은 일 <small>눌러서 체크</small></div>${tds || '<div class="muted">남은 일이 없어요 🎉</div>'}</div>
     ${mailSec}
     <div class="bf-act"><button class="chip press" data-bf="say">🔊 들려줘</button><button class="chip press" data-bf="re">🔄 새로 보기</button></div>`;
 }
@@ -747,19 +747,41 @@ function reviveBriefs(root) {
     wake();
   });
 }
-// 할 일 체크 → AI 비서(ai_items) / 쿨메신저(ai_cool)에도 그대로
+// 자료 한 줄에서 몇 칸만 바꾸기: 카드가 기억하는 옛 내용이 아니라 서버의 지금 내용을 읽어서 그 위에 바꿔요 (v0.38.0)
+// change = 바꿀 칸들, 또는 지금 내용을 받아 바꿀 칸들을 돌려주는 함수
+async function itemPatch(kind, id, change) {
+  try {
+    await window.Store?.push?.(); // 📋 오늘 탭에서 방금 고친 것이 아직 안 올라갔으면 먼저 올려요
+    const r = await sb.from('ai_items').select('data,deleted').eq('id', id).maybeSingle();
+    if (r.error) return { error: r.error };
+    if (!r.data || r.data.deleted) return { error: new Error('gone'), gone: true };
+    const data = { ...r.data.data, ...(typeof change === 'function' ? change(r.data.data) : change) };
+    const { error } = await sb.from('ai_items').upsert({ id, kind, data, deleted: false, user_id: user.id });
+    return { error, data };
+  } catch (e) { return { error: e }; }
+}
+// 서버 설정(ai_profile.settings) 몇 칸만 바꾸기. 읽지 못하면 절대 저장하지 않아요(빈 설정으로 덮으면 키·학교가 다 지워져요) (v0.38.0)
+async function profEdit(change, hint) {
+  const { data, error } = await sb.from('ai_profile').select('settings').maybeSingle(); if (error) throw error;
+  const st = data?.settings || {}, next = { ...st, ...change(st) };
+  const h = typeof hint === 'function' ? hint(st) : hint; if (h) actHint(h);
+  const r = data ? await sb.from('ai_profile').update({ settings: next }).eq('user_id', user.id) : await sb.from('ai_profile').upsert({ user_id: user.id, settings: next });
+  if (r.error) throw r.error;
+  return next;
+}
+// 할 일 체크 → 서버(ai_items) / 쿨메신저(ai_cool)에도 그대로
 async function toggleTodo(B, x, redraw) {
   const was = !!x.done; x.done = !was;
   B.popNow = x; redraw(); B.popNow = null; // 카드를 통째로 다시 그려도 방금 누른 칸만 움직이게
   if (x.done) { setState('happy'); buzz('ok'); later(() => setState(''), 1200); } else buzz();
   if (!B.real) { toast(x.done ? '끝! 🎉 (둘러보기라 저장은 안 해요)' : '다시 할 일로 돌렸어요'); return true; }
-  let error = null;
+  let error = null, gone = false;
   try {
-    if (x.src === 'todo') { const data = { ...x.raw, done: x.done, doneAt: x.done ? ymd() : '' }; ({ error } = await sb.from('ai_items').upsert({ id: x.id, kind: 'todo', data, deleted: false, user_id: user.id })); if (!error) x.raw = data; }
+    if (x.src === 'todo') { const r = await itemPatch('todo', x.id, { done: x.done, doneAt: x.done ? ymd() : '' }); error = r.error; gone = !!r.gone; if (!error) x.raw = r.data; }
     else ({ error } = await sb.from('ai_cool').update({ done: x.done, done_src: 'app' }).eq('id', x.id));
   } catch (e) { error = e; }
-  if (error) { x.done = was; redraw(); toast('⚠️ 저장하지 못했어요. 인터넷을 확인해 주세요'); return false; }
-  saveBrief(B); toast(x.done ? (x.src === 'cool' ? '끝! 쿨메신저 비서에도 체크했어요 ✔️' : '끝! AI 비서에도 체크했어요 ✔️') : '다시 할 일로 돌렸어요'); return true;
+  if (error) { x.done = was; redraw(); toast(gone ? '이미 지운 할 일이에요' : '⚠️ 저장하지 못했어요. 인터넷을 확인해 주세요'); return false; }
+  saveBrief(B); toast(x.done ? (x.src === 'cool' ? '끝! 쿨메신저 비서에도 체크했어요 ✔️' : '끝! 체크했어요 ✔️') : '다시 할 일로 돌렸어요'); return true;
 }
 // 마감 미루기 (내일로)
 async function postpone(B, list, redraw) {
@@ -768,7 +790,7 @@ async function postpone(B, list, redraw) {
     if (!B.real) { x.due = to; continue; }
     let error = null;
     try {
-      if (x.src === 'todo') { const data = { ...x.raw, due: to }; ({ error } = await sb.from('ai_items').upsert({ id: x.id, kind: 'todo', data, deleted: false, user_id: user.id })); if (!error) x.raw = data; }
+      if (x.src === 'todo') { const r = await itemPatch('todo', x.id, { due: to }); error = r.error; if (!error) x.raw = r.data; }
       else ({ error } = await sb.from('ai_cool').update({ due: to }).eq('id', x.id));
     } catch (e) { error = e; }
     if (error) fail++; else x.due = to;
@@ -806,7 +828,7 @@ async function suggest(tok, B) {
   const op = openTodos(B), over = op.filter(x => x.due && dDiff(x.due) < 0), rep = B.mail?.reply || [], nx = nextEvent(B);
   if (over.length) {
     if (!await botSays(tok, `마감이 지난 할 일이 ${over.length}개 있어요. 내일로 미뤄 둘까요?`)) return;
-    actChips([['📆 내일로 미뤄 줘', async t => { const f = await postpone(B, over, redraw); await botSays(t, f ? `⚠️ ${f}개는 못 미뤘어요` : `내일로 미뤘어요 ✔️${B.real ? ' AI 비서에도 바뀌었어요.' : ''}`); }], ['괜찮아', null]]);
+    actChips([['📆 내일로 미뤄 줘', async t => { const f = await postpone(B, over, redraw); await botSays(t, f ? `⚠️ ${f}개는 못 미뤘어요` : '내일로 미뤘어요 ✔️'); }], ['괜찮아', null]]);
   } else if (rep.length) {
     if (!await botSays(tok, `답장할 메일이 ${B.mail.cnt?.reply || rep.length}통 있어요. 같이 볼까요?`)) return;
     actChips([['응, 보여 줘', async t => { await botSays(t, rep.map(m => `✍️ <b>${esc(m.s)}</b><br><span class="muted">${esc(m.f)}${m.due ? ' · ' + dueTxt(m.due) + '까지' : ''}</span>`).join('<br>') + '<br>📋 오늘 → 📬 메일에서 눌러 보면 답장 초안을 쓸 수 있어요.'); actChips([['📬 메일 보기', async () => { show(9, { tab: 'mail' }); }]]); }], ['나중에', null]]);
@@ -825,14 +847,14 @@ async function talkAbout(B, it, redraw) {
     await botSays(tok, `📅 <b>${esc(x.title)}</b><br>${x.time ? esc(x.time) + (x.end ? '~' + esc(x.end) : '') : '하루 종일'}${x.loc ? ' · 📍 ' + esc(x.loc) : ''}<br><span class="muted">${esc(x.label)} 캘린더</span>${left}`);
   } else if (it.type === 'todo') {
     add('me', `「${esc(x.title)}」 어떻게 돼?`);
-    const where = x.src === 'cool' ? `📨 쿨메신저${x.from ? ' · ' + esc(x.from) : ''}` : '✅ AI 비서 할 일';
+    const where = x.src === 'cool' ? `📨 쿨메신저${x.from ? ' · ' + esc(x.from) : ''}` : '✅ 내 할 일';
     if (!await botSays(tok, `<b>${esc(x.title)}</b><br>${x.due ? `마감 ${esc(x.due.slice(5).replace('-', '/'))} (${dueTxt(x.due)})` : '마감 없음'}${x.done ? ' · 끝냈어요 ✔️' : ''}<br><span class="muted">${where}</span>`)) return;
     actChips(x.done ? [['↩️ 다시 할 일로', async t => { await toggleTodo(B, x, redraw); }]]
       : [['✔️ 끝냈어요', async t => { if (await toggleTodo(B, x, redraw)) await botSays(t, '수고했어요! 🎉', { state: 'happy', think: 400 }); }],
          ['📆 내일로 미루기', async t => { const f = await postpone(B, [x], redraw); await botSays(t, f ? '⚠️ 미루지 못했어요' : '내일로 미뤘어요 ✔️', { think: 400 }); }]]);
   } else if (it.type === 'mail') {
     add('me', `「${esc(x.s)}」 메일 알려 줘`);
-    if (!await botSays(tok, `✉️ <b>${esc(x.s)}</b><br>보낸 사람: ${esc(x.f || '?')}${x.due ? `<br>⏰ ${dueTxt(x.due)}까지` : ''}<br><span class="muted">${x.k === 'reply' ? '답장이 필요한 메일' : '할 일이 들어 있는 메일'}이에요. 본문은 AI 비서 메일 탭에서 볼 수 있어요.</span>`)) return;
+    if (!await botSays(tok, `✉️ <b>${esc(x.s)}</b><br>보낸 사람: ${esc(x.f || '?')}${x.due ? `<br>⏰ ${dueTxt(x.due)}까지` : ''}<br><span class="muted">${x.k === 'reply' ? '답장이 필요한 메일' : '할 일이 들어 있는 메일'}이에요. 본문은 📋 오늘 탭 → ✉️ 메일에서 볼 수 있어요.</span>`)) return;
     actChips([['📬 메일 보기', async () => { show(9, { tab: 'mail' }); }]]);
   }
 }
@@ -902,7 +924,7 @@ async function shopFlow(tok, L) {
   const prices = store('ddalgi.prices', {}), ship = store('ddalgi.ship', { addr: '', msg: '', shop: 'coupang' });
   if (!SHOPS[ship.shop]) ship.shop = 'coupang';
   let items = L.items.map(n => ({ n, on: true, p: prices[priceKey(n)] ?? L.prices?.[n] ?? null, old: prices[priceKey(n)] ?? null }));
-  const ask = L.sample ? `살 것 목록을 아직 못 찾았어요. 예시로 보여 드릴게요 🍓<br><span class="muted">「우유, 계란, 휴지 사야 해」처럼 말하거나, AI 비서 메모에 「살 것: …」을 적어 두면 거기서 찾아요.</span>`
+  const ask = L.sample ? `살 것 목록을 아직 못 찾았어요. 예시로 보여 드릴게요 🍓<br><span class="muted">「우유, 계란, 휴지 사야 해」처럼 말하거나, 기억·할 일에 「살 것: …」을 적어 두면 거기서 찾아요.</span>`
     : `${L.from}에서 살 것 ${items.length}개를 찾았어요.<br><span class="muted">「${esc(L.text.length > 40 ? L.text.slice(0, 40) + '…' : L.text)}」</span><br>모자란 것만 골라서 주문할까요?`;
   if (!await botSays(tok, ask, { think: 700 })) return;
   // ① 모자란 것 고르기 + 쇼핑몰
@@ -1020,7 +1042,7 @@ async function shopFlow(tok, L) {
     await botSays(t, `쇼핑몰 주문도 꼭 취소해 주세요. 주문 내역을 열어 드릴게요.`, { think: 400 }) && actChips([[`🧾 ${S.name} 주문 내역`, async () => { window.open(S.track, '_blank', 'noopener'); }]]);
   };
   await sleep(700); if (tok !== token) return;
-  await botSays(tok, `주문 기록했어요! ${when.getMonth() + 1}월 ${when.getDate()}일쯤 ${ship.addr ? esc(ship.addr) + josa(ship.addr, '으로', '로') + ' ' : ''}와요 📦${order.todo ? '<br><span class="muted">AI 비서 할 일에 「도착 확인」도 넣었어요.</span>' : ''}`, { state: 'happy', think: 600 });
+  await botSays(tok, `주문 기록했어요! ${when.getMonth() + 1}월 ${when.getDate()}일쯤 ${ship.addr ? esc(ship.addr) + josa(ship.addr, '으로', '로') + ' ' : ''}와요 📦${order.todo ? '<br><span class="muted">할 일에 「도착 확인」도 넣었어요.</span>' : ''}`, { state: 'happy', think: 600 });
 }
 
 // 📦 도착 확인 저절로 체크 (v0.7.0)
@@ -1079,7 +1101,7 @@ async function tellDeliveries(tok) {
   setState('happy');
   if (!await botSays(tok, `📦 ${ok.map(f => `<b>${esc(f.todo.data.title.replace(/^📦\s*/, '').replace(' 주문 도착 확인', ''))}</b> — ${esc(f.note.from)}에서 「배송 완료」를 찾았어요`).join('<br>')}<br>도착 확인을 체크했어요 ✔️`, { state: 'happy' })) return;
   actChips([['👍 고마워', null], ['↩️ 아직 안 왔어', async t => {
-    for (const f of ok) { const data = { ...f.todo.data, done: false, doneAt: '', doneBy: '' }; await sb.from('ai_items').upsert({ id: f.todo.id, kind: 'todo', data, deleted: false, user_id: user.id }); }
+    for (const f of ok) await itemPatch('todo', f.todo.id, { done: false, doneAt: '', doneBy: '' });
     await botSays(t, '되돌렸어요. 도착하면 다시 알려 드릴게요 🍓', { think: 400 });
   }]]);
 }
@@ -1210,7 +1232,7 @@ const SVC = [
   { k: 'pc', mark: 'PC', color: '#495057', name: 'PC 일꾼', line: '딸기의 브라우저 — 가격·빈자리 지켜보기', cat: '업무', reads: 'PC 창에서 연 지켜볼 페이지 화면', does: '찾는 글자가 나오면 폰으로 알림', how: 'pc' },
   { k: 'naver', mark: 'N', color: '#03c75a', name: '네이버 쇼핑', line: '살 것 찾아 주기·배송 완료 확인', cat: '쇼핑', reads: '없음 (검색 링크만 열어요)', does: '장바구니·결제는 내가 직접', how: 'free' },
   { k: 'coupang', mark: 'C', color: '#e52528', name: '쿠팡', line: '살 것 찾아 주기·배송 완료 확인', cat: '쇼핑', reads: '없음 (검색 링크만 열어요)', does: '장바구니·결제는 내가 직접', how: 'free' },
-  { k: 'neis', mark: '나', color: '#0ea5e9', name: '나이스', line: '아직 못 해요', cat: '학교', how: 'no', why: '학교 업무 시스템은 보안 때문에 딸기가 들어갈 수 없어요. 출결·생기부 점검은 AI 비서 학급 탭에서 해요.' },
+  { k: 'neis', mark: '나', color: '#0ea5e9', name: '나이스', line: '아직 못 해요', cat: '학교', how: 'no', why: '학교 업무 시스템은 보안 때문에 딸기가 들어갈 수 없어요. 출결은 🏫 학교 탭에서 적어 둘 수 있어요.' },
   { k: 'gov', mark: '24', color: '#1e3a8a', name: '정부24', line: '아직 못 해요', cat: '정부', how: 'no', why: '공동인증서·본인 인증이 필요해서 딸기가 대신할 수 없어요.' },
   { k: 'card', mark: '카', color: '#f08c00', name: '카드·은행', line: '아직 못 해요', cat: '금융', how: 'no', why: '돈과 관련된 곳은 안전을 위해 연결하지 않아요.' },
 ];
@@ -1272,7 +1294,7 @@ function sheet(html) {
   const sc = $('.sh-scrim'); sc.onclick = e => { if (e.target === sc || e.target.closest('[data-close]')) sc.remove(); };
   return sc.querySelector('.csheet');
 }
-const howTxt = { ai: ['🙋 나 → 🛠️ 설정 → 🔗 구글 계정에서 연결해요.', '🔗 구글 계정 열기', '?s=8'], apk: ['폰에 캘린더 다리 앱을 깔고 AI 비서 계정으로 로그인해요.', '⬇️ 캘린더 다리 받기', APK_URL],
+const howTxt = { ai: ['🙋 나 → 🛠️ 설정 → 🔗 구글 계정에서 연결해요.', '🔗 구글 계정 열기', '?s=8'], apk: ['폰에 캘린더 다리 앱을 깔고 딸기와 같은 계정으로 로그인해요.', '⬇️ 캘린더 다리 받기', APK_URL],
   pc: ['학교 PC나 집 PC에 PC 일꾼을 깔고 켜 두면 돼요.', '🖥️ PC 일꾼 설치법', WORKER_URL], worker: ['학교 PC의 PC 일꾼이 쿨메신저 비서에서 가져와요. 학교 PC에서 일꾼을 켜 두세요.', '🖥️ PC 일꾼 설치법', WORKER_URL] };
 function openSvc(s, st) {
   buzz();
@@ -1294,7 +1316,7 @@ function openSvc(s, st) {
     if (e.target.closest('[data-cutinfo]')) { el.querySelector('.btns').insertAdjacentHTML('beforebegin', `<p class="muted">${s.how === 'apk' ? '폰의 캘린더 다리 앱에서 로그아웃하거나 앱을 지우면 끊겨요.' : 'PC 일꾼 창을 닫고 「자동켜기-끄기」를 실행하면 끊겨요.'}</p>`); e.target.remove(); return; }
     const b = e.target.closest('[data-cut]'); if (!b) return;
     const who = b.closest('.it')?.querySelector('small')?.textContent || '';
-    if (!await guard({ title: '구글 계정 연결 끊기', rows: [['계정', who]], warn: 'AI 비서와 딸기 둘 다 이 계정의 일정·메일·드라이브를 못 읽게 돼요. 다시 연결은 AI 비서 ⚙️에서 해요.', danger: true, ok: '꾹 눌러 끊기' })) return; // 🛡️
+    if (!await guard({ title: '구글 계정 연결 끊기', rows: [['계정', who]], warn: '이 계정의 일정·메일·드라이브를 못 읽게 돼요. 다시 연결은 🙋 나 → 🛠️ 설정 → 🔗 구글 계정에서 해요.', danger: true, ok: '꾹 눌러 끊기' })) return; // 🛡️
     b.textContent = '끊는 중...';
     try { const { data, error } = await sb.functions.invoke('ai-google', { body: { action: 'remove', id: b.dataset.cut } }); if (error || data?.error) throw new Error(data?.error || error.message); }
     catch (err) { toast('⚠️ 끊지 못했어요: ' + err.message); b.textContent = '연결 끊기'; return; }
@@ -1329,10 +1351,10 @@ async function findSuggestions() {
   const over = open.filter(x => x.due && dDiff(x.due) < 0 && !x.raw?.shopOrder); // 주문 도착 확인은 ⑥에서 따로
   if (over.length) S.push({ k: 'over:' + t, emo: '⏰', title: `마감이 지난 할 일이 ${over.length}개 있어요`, desc: over.slice(0, 3).map(x => `· ${x.title}`).join('\n') + '\n내일로 미뤄 둘까요?',
     run: async tok => { if (!await botSays(tok, `마감이 지난 할 일이에요.<br>${over.map(x => `· ${esc(x.title)} <span class="muted">(${dueTxt(x.due)})</span>`).join('<br>')}`)) return;
-      actChips([['📆 모두 내일로', async t2 => { const f = await postpone(B, over, redraw); await botSays(t2, f ? `⚠️ ${f}개는 못 미뤘어요` : '내일로 미뤘어요 ✔️ AI 비서에도 바뀌었어요.'); }], ['괜찮아', null]]); } });
+      actChips([['📆 모두 내일로', async t2 => { const f = await postpone(B, over, redraw); await botSays(t2, f ? `⚠️ ${f}개는 못 미뤘어요` : '내일로 미뤘어요 ✔️'); }], ['괜찮아', null]]); } });
   // ② 곧 마감인 글쓰기 일 (보고서·계획서·안내문…)
   for (const x of open.filter(x => x.due && dDiff(x.due) >= 0 && dDiff(x.due) <= 3 && DOCWORD.test(x.title)).slice(0, 2))
-    S.push({ k: 'doc:' + x.key, emo: '📝', title: `「${x.title}」 ${dDiff(x.due) === 0 ? '마감이 오늘이에요' : dDiff(x.due) === 1 ? '마감이 내일이에요' : `마감까지 ${dDiff(x.due)}일 남았어요`}`, desc: `${x.src === 'cool' ? '쿨메신저에서 온 일이에요. ' : ''}초안을 써 둘까요?\nAI 비서에게 부탁할 말을 준비해 드릴게요.`,
+    S.push({ k: 'doc:' + x.key, emo: '📝', title: `「${x.title}」 ${dDiff(x.due) === 0 ? '마감이 오늘이에요' : dDiff(x.due) === 1 ? '마감이 내일이에요' : `마감까지 ${dDiff(x.due)}일 남았어요`}`, desc: `${x.src === 'cool' ? '쿨메신저에서 온 일이에요. ' : ''}초안을 써 둘까요?\n부탁할 말을 준비해 드릴게요.`,
       run: async tok => { const ask = `「${x.title}」 초안을 써 줘. 마감은 ${x.due}이야.`;
         if (!await botSays(tok, `딸기에게 이렇게 맡기면 돼요.<br><b>${esc(ask)}</b>`)) return;
         actChips([['✍️ 딸기에게 맡기기', async t2 => { add('me', esc(ask)); (window.agentReply || aiReply)(t2, ask); }], ['✔️ 이미 했어', async t2 => { if (await toggleTodo(B, x, redraw)) await botSays(t2, '수고했어요! 🎉', { state: 'happy', think: 400 }); }]]); } });
@@ -1351,8 +1373,8 @@ async function findSuggestions() {
   // ③-2 결석 서류가 아직인 학생 (AI 비서 학급 출결)
   if (att.length) S.push({ k: 'att:' + att.map(a => a.no + a.days[0]).join(','), emo: '🧾', title: `결석 서류 ${att.length}명이 아직이에요`, desc: att.slice(0, 3).map(a => `· ${a.name} ${a.days[0].slice(5).replace('-', '/')}${a.days.length > 1 ? ` 외 ${a.days.length - 1}일` : ''} ${a.trip ? `체험학습(${tripLeft(a).join('·') || '계획서·보고서'})` : a.k}`).join('\n'),
     run: async tok => {
-      if (!await botSays(tok, `서류가 아직인 학생이에요.<br>${att.map(a => `· <b>${esc(a.name)}</b> ${a.days.map(d => d.slice(5).replace('-', '/')).join(', ')} ${esc(a.trip ? `교외체험학습 — ${tripLeft(a).join('·') || '계획서·보고서'} 아직` : a.k + (a.why ? ' · ' + a.why : ''))}`).join('<br>')}<br><span class="muted">받았으면 아래에서 눌러 주세요. AI 비서 출결에도 바로 체크돼요.${att.some(a => a.trip) ? ' 체험학습은 기간 모든 날에 함께 체크돼요.' : ''}</span>`)) return;
-      actChips([...att.slice(0, 4).flatMap(a => a.trip ? tripLeft(a).map(w => [`📄 ${a.name} ${w} 받음`, async t2 => { const f = await attMarkTrip(a, w === '계획서' ? 'plan' : 'report'); await botSays(t2, f ? '⚠️ 저장하지 못했어요' : `${esc(a.name)} 체험학습 ${w} 받음으로 체크했어요 ✔️ AI 비서 출결에도 보여요.`, { think: 400 }); }])
+      if (!await botSays(tok, `서류가 아직인 학생이에요.<br>${att.map(a => `· <b>${esc(a.name)}</b> ${a.days.map(d => d.slice(5).replace('-', '/')).join(', ')} ${esc(a.trip ? `교외체험학습 — ${tripLeft(a).join('·') || '계획서·보고서'} 아직` : a.k + (a.why ? ' · ' + a.why : ''))}`).join('<br>')}<br><span class="muted">받았으면 아래에서 눌러 주세요. 🏫 학교 탭 출결에도 바로 체크돼요.${att.some(a => a.trip) ? ' 체험학습은 기간 모든 날에 함께 체크돼요.' : ''}</span>`)) return;
+      actChips([...att.slice(0, 4).flatMap(a => a.trip ? tripLeft(a).map(w => [`📄 ${a.name} ${w} 받음`, async t2 => { const f = await attMarkTrip(a, w === '계획서' ? 'plan' : 'report'); await botSays(t2, f ? '⚠️ 저장하지 못했어요' : `${esc(a.name)} 체험학습 ${w} 받음으로 체크했어요 ✔️ 🏫 학교 탭 출결에도 보여요.`, { think: 400 }); }])
         : [[`✔️ ${a.name} 서류 받음`, async t2 => { const f = await attMarkDoc(a); await botSays(t2, f ? '⚠️ 저장하지 못했어요' : `${esc(a.name)} 서류 받음으로 체크했어요 ✔️`, { think: 400 }); }]]),
         ['🏫 학급 출결 열기', async () => { window.goAtt ? goAtt() : show(10); }]]); // H5: 딸기 🏫 학교 탭 ✅ 출결로 바로
     } });
@@ -1375,7 +1397,7 @@ async function findSuggestions() {
   // ⑨ 오늘 다음 일정 준비물
   const nx = nextEvent(B);
   if (nx) S.push({ k: 'next:' + nx.key, emo: '🗓️', title: `${nx.time} 「${nx.title}」`, desc: `${leftTxt(hm2m(nx.time) - nowM())} 남았어요${nx.loc ? ' · 📍 ' + nx.loc : ''}\n챙길 것이 있으면 할 일로 적어 둘까요?`,
-    run: async tok => { await botSays(tok, `📅 <b>${esc(nx.title)}</b> ${esc(nx.time)}${nx.end ? '~' + esc(nx.end) : ''}${nx.loc ? '<br>📍 ' + esc(nx.loc) : ''}<br>챙길 것은 대화창에 「~ 사야 해」나 AI 비서 할 일로 적어 주세요.`); } });
+    run: async tok => { await botSays(tok, `📅 <b>${esc(nx.title)}</b> ${esc(nx.time)}${nx.end ? '~' + esc(nx.end) : ''}${nx.loc ? '<br>📍 ' + esc(nx.loc) : ''}<br>챙길 것은 대화창에 「~ 사야 해」나 할 일로 적어 주세요.`); } });
   return S.filter(s => nopeOk(s.k));
 }
 // 🧾 결석 서류 챙기기 (v0.10.1): AI 비서 학급 출결(ai_items kind=class, id att_날짜, marks{번호:{k,why,memo,doc,plan,report,neis}})을 읽어요.
@@ -1403,9 +1425,8 @@ async function attMissing() {
 async function attMarkDoc(s) {
   let fail = 0;
   for (const r of s.row) {
-    const x = r.data, v = x.marks?.[s.no]; if (!v) continue;
-    const data = { ...x, marks: { ...x.marks, [s.no]: { ...v, doc: true } } };
-    const { error } = await sb.from('ai_items').upsert({ id: r.id, kind: 'class', data, deleted: false, user_id: user.id });
+    if (!r.data.marks?.[s.no]) continue;
+    const { error, data } = await itemPatch('class', r.id, x => x.marks?.[s.no] ? { marks: { ...x.marks, [s.no]: { ...x.marks[s.no], doc: true } } } : {}); // 그 사이 다른 학생 출결을 고쳤어도 그대로
     if (error) fail++; else r.data = data;
   }
   return fail;
@@ -1416,9 +1437,10 @@ async function attMarkTrip(s, field) {
   let fail = 0;
   for (const r of s.row) {
     const x = r.data, v = x.marks?.[s.no]; if (!v || !attTripV(v) || v[field]) continue;
-    const data = { ...x, marks: { ...x.marks, [s.no]: { ...v, [field]: true } } };
-    actHint(`🧾 ${s.name} 체험학습 ${field === 'plan' ? '계획서' : '보고서'} 받음 체크 (${x.date})`);
-    const { error } = await sb.from('ai_items').upsert({ id: r.id, kind: 'class', data, deleted: false, user_id: user.id });
+    const { error, data } = await itemPatch('class', r.id, y => {
+      actHint(`🧾 ${s.name} 체험학습 ${field === 'plan' ? '계획서' : '보고서'} 받음 체크 (${x.date})`);
+      return y.marks?.[s.no] ? { marks: { ...y.marks, [s.no]: { ...y.marks[s.no], [field]: true } } } : {};
+    });
     if (error) fail++; else r.data = data;
   }
   return fail;
@@ -1871,7 +1893,7 @@ async function openSet(k, D, redraw) {
       <div class="kv"><span>🏠 쉬는 날(주말·방학) <small class="muted">비우면 같은 시각</small></span><input type="time" id="bTime2" value="${esc(br.time_off || '')}" class="field" style="width:120px;height:38px;margin:0"></div>
       <div class="kv"><span>알림 받는 기기</span><b>${D.subs.length}대</b></div>
       <div class="kv"><span>📱 이 기기에서 딸기로 받기</span><button class="tg" id="pHere" aria-label="이 기기 알림 켜기·끄기"><i></i></button></div>
-      <p class="muted">알림은 AI 비서와 같은 곳에서 와요(아침 브리핑·반복 알림·PC 일꾼 소식). 「✋ 허락이 필요해요」 알림은 알림에서 바로 [허락]/[안 함]을 눌러요. 딸기로 받기를 켜면 이 기기의 옛 AI 비서 알림은 저절로 꺼져요(두 번 오지 않게).</p>
+      <p class="muted">아침 브리핑·반복 알림·PC 일꾼 소식이 와요. 「✋ 허락이 필요해요」 알림은 알림에서 바로 [허락]/[안 함]을 눌러요. 딸기로 받기를 켜면 이 기기의 옛 AI 비서 알림은 저절로 꺼져요(두 번 오지 않게).</p>
       <div class="btns"><button class="btn white" id="bTest">📨 시험 알림</button><button class="btn berry" id="bSave">저장</button></div>`);
     el.querySelector('#bTest').onclick = async e => {
       if (D.sample) return toast('로그인하면 받아 볼 수 있어요'); const b = e.currentTarget; b.disabled = true;
@@ -1885,11 +1907,9 @@ async function openSet(k, D, redraw) {
       if (D.sample) { $('.sh-scrim')?.remove(); return toast('로그인하면 진짜로 바뀌어요'); }
       const t2 = el.querySelector('#bTime2').value, nb = { ...br, on: el.querySelector('#bOn').classList.contains('on'), time: el.querySelector('#bTime').value || '07:30' };
       if (t2 && t2 !== nb.time) nb.time_off = t2; else delete nb.time_off;
-      try { // AI 비서와 같은 방법: 서버 설정을 읽고 brief 칸만 바꿔요
-        const { data } = await sb.from('ai_profile').select('settings').maybeSingle();
-        actHint(nb.on ? `🔔 아침 브리핑 ${nb.time}로 맞춤` : '🔕 아침 브리핑 끔');
-        const { error } = await sb.from('ai_profile').update({ settings: { ...(data?.settings || {}), brief: nb } }).eq('user_id', user.id);
-        if (error) throw error; D.prof.brief = nb; $('.sh-scrim')?.remove(); toast(nb.on ? `☀️ 아침 ${nb.time}에 브리핑 알림을 보내요` : '아침 브리핑 알림을 껐어요'); redraw();
+      try {
+        await profEdit(() => ({ brief: nb }), nb.on ? `🔔 아침 브리핑 ${nb.time}로 맞춤` : '🔕 아침 브리핑 끔');
+        D.prof.brief = nb; $('.sh-scrim')?.remove(); toast(nb.on ? `☀️ 아침 ${nb.time}에 브리핑 알림을 보내요` : '아침 브리핑 알림을 껐어요'); redraw();
       } catch (e) { toast('⚠️ 저장하지 못했어요. 인터넷을 확인해 주세요'); }
     };
   }
@@ -1905,7 +1925,7 @@ async function openSet(k, D, redraw) {
     const el = sheet(`<div class="sh-h">🔒 <b>개인정보</b></div>
       <p class="lead">무엇을 어디에 두나요</p>
       <div class="kv"><span>📱 이 기기 안에만</span><b>${window.VSync?.on ? '배송지 · 배송 메시지(잠가 둬요)' : '대화록 · 사진 · 파일 · 브리핑 기록 · 주문 기록'}</b></div>
-      <div class="kv"><span>☁️ AI 비서 서버(내 계정만 봐요)</span><b>할 일 · 일정 · 기억 · 지켜보기 일 · 딸기 모습·설정${window.VSync?.on ? ' · 대화록 · 사진 · 파일 · 브리핑 · 주문 기록' : ''}</b></div>
+      <div class="kv"><span>☁️ 내 서버(내 계정만 봐요)</span><b>할 일 · 일정 · 기억 · 지켜보기 일 · 딸기 모습·설정${window.VSync?.on ? ' · 대화록 · 사진 · 파일 · 브리핑 · 주문 기록' : ''}</b></div>
       <p>딸기는 돈을 쓰지 않고, 결제·개인정보 보내기는 늘 먼저 물어봐요(예약은 하지 않아요). 비밀번호는 저장하지 않아요.</p>
       <div class="btns"><button class="btn white" id="wipe">🧹 ${window.VSync?.on ? '보관함 모두 비우기' : '이 기기 보관함 비우기'}</button></div>`);
     el.querySelector('#wipe').onclick = async e => {
@@ -1924,12 +1944,12 @@ async function openSet(k, D, redraw) {
   }
   if (k === 'del') {
     const el = sheet(`<div class="sh-h">🗑️ <b>계정 삭제</b></div>
-      <p>딸기는 <b>AI 비서와 같은 계정</b>을 써요. 계정을 지우면 AI 비서의 할 일·일정·기억·출결도 모두 사라져요.</p>
+      <p>계정을 지우면 서버에 있는 할 일·일정·기억·출결이 모두 사라져요.</p>
       <p class="muted">그래서 지금은 딸기에서 바로 지우지 않아요. 딸기만 그만 쓰려면 아래 단추로 이 기기의 딸기 자료를 지우고 로그아웃해요.</p>
       <div class="btns"><button class="btn white" data-close="1">그만두기</button><button class="btn berry" id="bye">딸기 자료 지우고 로그아웃</button></div>`);
     el.querySelector('#bye').onclick = async e => {
       flushConvo(); await SAVEQ; if (window.VSync?.on) await VSync.sync(); const left = window.VSync?.on ? await VSync.pending() : -1; // 나가기 전에 서버에 올려 둬요
-      if (!await guard({ title: '딸기 자료 지우고 로그아웃', rows: [['지우는 것', '이 기기의 딸기 보관함·설정'], ['남는 것', left < 0 ? 'AI 비서 자료·계정' : 'AI 비서 자료·계정 · 서버에 올린 대화·사진']], warn: left < 0 ? '이 기기의 대화록·사진·파일은 되돌릴 수 없어요.' : left ? `아직 서버에 못 올린 ${left}개는 되돌릴 수 없어요.` : '다시 로그인하면 대화·사진이 돌아와요.', danger: true, ok: '꾹 눌러 지우기' })) return; // 🛡️
+      if (!await guard({ title: '딸기 자료 지우고 로그아웃', rows: [['지우는 것', '이 기기의 딸기 보관함·설정'], ['남는 것', left < 0 ? '서버의 할 일·일정·계정' : '서버의 할 일·일정·계정 · 서버에 올린 대화·사진']], warn: left < 0 ? '이 기기의 대화록·사진·파일은 되돌릴 수 없어요.' : left ? `아직 서버에 못 올린 ${left}개는 되돌릴 수 없어요.` : '다시 로그인하면 대화·사진이 돌아와요.', danger: true, ok: '꾹 눌러 지우기' })) return; // 🛡️
       actLog('👋 딸기 자료 지우고 로그아웃'); await LOGQ;
       if (saving()) for (const st of ['convos', 'files']) for (const x of await IDB.all(st).catch(() => [])) if (x.uid === user.id) await IDB.del(st, x.id).catch(() => {});
       Object.keys(localStorage).filter(k => k.startsWith('ddalgi.')).forEach(k => localStorage.removeItem(k));
@@ -2035,7 +2055,7 @@ const SCREENS = {
     if (!L) {
       const think = botSays(tok, '살 것 목록을 찾아볼게요 🔍', { think: 500, state: 'work' });
       const [ok, ls] = await Promise.all([think, DEMO ? [] : findLists()]); if (!ok || tok !== token) return;
-      if (ls === null) toast('⚠️ AI 비서 메모를 읽지 못했어요');
+      if (ls === null) toast('⚠️ 기억을 읽지 못했어요');
       L = ls?.[0] || { from: '예시', text: '', sample: true, items: ['색연필', '스케치북', '물풀', '가위', 'A4 복사지', '크레파스', '지우개'],
         prices: { '색연필': 6500, '스케치북': 3000, '물풀': 1200, '가위': 2500, 'A4 복사지': 24900, '크레파스': 5800, '지우개': 900 } };
     }
@@ -2054,7 +2074,7 @@ const SCREENS = {
       const live = [...fin.slice(-1), ...run].sort((a, b) => a.created_at.localeCompare(b.created_at)); // 25단계: 끝난 카드가 쌓여 맡기기 단추가 밀리지 않게 끝난 건 최근 하나만
       const wTxt = !w ? '🖥️ 아직 PC 일꾼이 연결돼 있지 않아요. 🙋 나 → ⚙️ 설정에서 PC 일꾼을 연결하면 제가 PC 창에서 가격·빈자리를 지켜봐 드려요.'
         : w.on ? `🖥️ <b>${esc(w.name)}</b> PC 일꾼이 켜져 있어요.` : `🖥️ <b>${esc(w.name)}</b> PC 일꾼이 지금 꺼져 있어요. 맡겨 두면 일꾼이 켜질 때 시작해요.`;
-      if (!await botSays(tok, `${wTxt}${run.length ? ` 지금 하는 일 ${run.length}개를 보여 드릴게요.` : ''}${fin.length > 1 ? `<br><span class="muted">끝난 일 ${fin.length}개 중 마지막 것만 보여요. 나머지는 AI 비서 🖥️ 일 탭에 있어요.</span>` : ''}`, { think: 500 })) return;
+      if (!await botSays(tok, `${wTxt}${run.length ? ` 지금 하는 일 ${run.length}개를 보여 드릴게요.` : ''}${fin.length > 1 ? `<br><span class="muted">끝난 일 ${fin.length}개 중 마지막 것만 보여요.</span>` : ''}`, { think: 500 })) return;
       for (const t of live) watchTask(tok, t);
       if (!await botSays(tok, '지켜볼 페이지 주소와 찾을 글자(가격·「예약가능」 같은)를 알려 주시면, 나오는 순간 폰으로 알려 드려요.', { think: 500 })) return;
       brMenu();
@@ -2285,7 +2305,7 @@ const SCREENS = {
         buzz(); if (D.sample) { row.remove(); return toast('예시라서 화면에서만 지웠어요'); }
         const { error } = await sb.from('ai_items').update({ deleted: true }).eq('id', row.dataset.mem);
         if (error) return toast('⚠️ 지우지 못했어요');
-        D.mem = D.mem.filter(m => m.id !== row.dataset.mem); row.classList.add('bye'); setTimeout(() => draw(), 300); toast('🧠 잊었어요 · AI 비서에서도 지워졌어요'); return;
+        D.mem = D.mem.filter(m => m.id !== row.dataset.mem); row.classList.add('bye'); setTimeout(() => draw(), 300); toast('🧠 잊었어요'); return;
       }
       const rx = e.target.closest('[data-rt] .x'); // ⏰ 알림 지우기 (v0.36.4: 전엔 AI 비서에서 고쳤어요)
       if (rx) {
@@ -2293,11 +2313,7 @@ const SCREENS = {
         if (!row.classList.contains('sure')) { buzz(); row.classList.add('sure'); rx.textContent = '지우기'; setTimeout(() => { row.classList.remove('sure'); rx.textContent = '✕'; }, 3000); return; }
         buzz(); if (D.sample) { row.remove(); return toast('예시라서 화면에서만 지웠어요'); }
         try {
-          const { data } = await sb.from('ai_profile').select('settings').maybeSingle(); const st = data?.settings || {};
-          const r = (st.routines || []).find(x => x.id === row.dataset.rt);
-          actHint(`⏰ 알림 지움: ${r?.title || r?.text || ''}`);
-          const { error } = await sb.from('ai_profile').update({ settings: { ...st, routines: (st.routines || []).filter(x => x.id !== row.dataset.rt) } }).eq('user_id', user.id);
-          if (error) throw error;
+          await profEdit(st => ({ routines: (st.routines || []).filter(x => x.id !== row.dataset.rt) }), st => { const r = (st.routines || []).find(x => x.id === row.dataset.rt); return `⏰ 알림 지움: ${r?.title || r?.text || ''}`; });
           D.prof.routines = (D.prof.routines || []).filter(x => x.id !== row.dataset.rt); row.classList.add('bye'); setTimeout(() => draw(), 300); toast('⏰ 알림을 지웠어요');
         } catch (err) { toast('⚠️ 지우지 못했어요'); }
         return;
@@ -2469,12 +2485,16 @@ let AI_CFG = null, AI_HIST = [];
 async function aiCfg() {
   if (AI_CFG) return AI_CFG;
   if (DEMO || !await whoAmI()) return null;
-  try { const { data } = await sb.from('ai_profile').select('settings').maybeSingle(); const st = data?.settings || {}; AI_CFG = { key: st.gkey || '', limit: +st.limit || 1000 }; } catch (e) { return null; }
+  const { data, error } = await sb.from('ai_profile').select('settings').maybeSingle().then(r => r, e => ({ error: e }));
+  if (error) return { fail: true, key: '', limit: 1000 }; // 잠깐 못 읽은 것 — 외워 두지 않고 다음에 다시 읽어요
+  const st = data?.settings || {}; AI_CFG = { key: st.gkey || '', limit: +st.limit || 1000 };
   return AI_CFG;
 }
 async function aiUsage() {
-  try { const { data } = await sb.from('ai_usage').select('count,limited_at').eq('day', ymd()).maybeSingle(); return { count: data?.count || 0, limited: data?.limited_at != null }; }
-  catch (e) { return { count: 0, limited: false }; }
+  // limited = 지금 이 기기에서 쓸 수 있는 무료 모델이 하나도 없음(모두 10분 쉬는 중). 전엔 한 번 걸리면 그날 내내 막혔어요 (v0.38.0)
+  const limited = AI_MODELS.every(aiRl);
+  try { const { data } = await sb.from('ai_usage').select('count').eq('day', ymd()).maybeSingle(); return { count: data?.count || 0, limited }; }
+  catch (e) { return { count: 0, limited }; }
 }
 const aiRl = m => { try { return Date.now() - (+localStorage.getItem('ai.rl.' + m) || 0) < 600000; } catch (e) { return false; } }; // AI 비서와 같은 열쇠: 한도 걸린 모델은 10분 쉬기
 function aiSys() {
@@ -2484,7 +2504,7 @@ function aiSys() {
 - 오늘은 ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일이야.
 - 너는 대화로 직접 예약·예매·결제·삭제·메일 보내기·일정 넣기를 못 해. 예약·예매(식당·버스표·기차표 등)는 딸기가 하지 않으니 사용자가 직접 하도록 안내해. 다른 일을 시키면 이렇게 안내해:
   · 살 것 → "○○ 사야 해"라고 말하면 주문 카드가 떠요(결제는 사용자가 직접).
-  · 일정·할 일 넣기 → AI 비서 앱에서 해요.
+  · 일정·할 일 넣기 → 대화창에 "내일 3시 치과 넣어 줘"처럼 글로 적으면 돼요.
 - 모르는 건 지어내지 말고 모른다고 해.${aiToday()}`;
 }
 // 25단계: 「오늘 뭐 해야 해?」에 답할 수 있게 오늘 브리핑(이 기기에 저장된 진짜 자료)을 같이 줘요
@@ -2493,11 +2513,12 @@ function aiToday() {
   const NL = '\n';
   const ev = (b.events || []).slice(0, 10).map(([t, n]) => `  · ${t || '하루 종일'} ${n}`).join(NL);
   const td = (b.todos || []).filter(x => !x[2]).slice(0, 12).map(([n, d]) => `  · ${n}${d ? ` (마감 ${+d.slice(5, 7)}/${+d.slice(8)})` : ''}`).join(NL);
-  return [NL + '- 사용자의 오늘 자료(AI 비서에서 가져온 것). 오늘 할 일·일정을 물으면 이걸로 짧게 골라 답해:', ' 일정:', ev || '  · 없음', ' 남은 할 일:', td || '  · 없음'].join(NL);
+  return [NL + '- 사용자의 오늘 자료. 오늘 할 일·일정을 물으면 이걸로 짧게 골라 답해:', ' 일정:', ev || '  · 없음', ' 남은 할 일:', td || '  · 없음'].join(NL);
 }
 async function aiAsk(text, { force } = {}) {
   const c = await aiCfg();
   if (!c) return { stop: 'login' };
+  if (c.fail) return { stop: 'error' };
   if (!c.key) return { stop: 'nokey' };
   const u = await aiUsage();
   if (u.limited) return { stop: 'limit', u, c };
@@ -2529,7 +2550,7 @@ function aiStopMsg(r) {
     login: '로그인하면 무료 AI로 대답할게요 🍓 지금은 미리 보기 대답만 해요.',
     nokey: '🙋 나 → 🤖 AI 설정에 무료 Gemini 키를 넣으면 저도 대답할 수 있어요.',
     badkey: '넣어 둔 Gemini 키가 맞지 않아요. 🙋 나 → 🤖 AI에서 확인해 주세요.',
-    limit: '오늘 무료 AI 한도를 다 썼어요. 1분쯤 뒤나 내일 오후 5시쯤 다시 돼요. 돈이 드는 방법으로는 넘어가지 않아요 💰',
+    limit: '무료 AI 한도에 걸려서 잠깐 쉬고 있어요. 10분쯤 뒤에 다시 해 주세요. 그래도 안 되면 내일 오후 5시쯤 풀려요. 돈이 드는 방법으로는 넘어가지 않아요 💰',
     error: 'AI가 지금 바빠요. 잠시 뒤에 다시 말해 주세요.',
   }[r.stop] || '지금은 미리 보기라서 정해진 화면만 보여 드려요 🍓';
 }
@@ -2556,13 +2577,13 @@ async function aiReply(tok, v) {
 async function costSheet() {
   const c = await aiCfg(), u = c ? await aiUsage() : null;
   sheet(`<div class="sh-h">💰 <b>비용 — 모두 무료</b></div>
-    <div class="kv"><span>🤖 AI 대답</span><b>${!c ? '로그인하면 써요' : !c.key ? 'Gemini 키 없음' : u.limited ? `⛔ 오늘 한도 (${u.count}번)` : `오늘 ${u.count}/${c.limit}번`}</b></div>
+    <div class="kv"><span>🤖 AI 대답</span><b>${!c ? '로그인하면 써요' : c.fail ? '⚠️ 지금 확인하지 못했어요' : !c.key ? 'Gemini 키 없음' : u.limited ? `⛔ 잠깐 쉬는 중 (오늘 ${u.count}번)` : `오늘 ${u.count}/${c.limit}번`}</b></div>
     <div class="kv"><span>🗄️ 서버</span><b>Supabase 무료</b></div>
     <div class="kv"><span>🌐 앱 집</span><b>GitHub Pages 무료</b></div>
     <div class="kv"><span>🗣️ 말하기·듣기</span><b>브라우저 기본 (무료)</b></div>
     <div class="kv"><span>🔔 알림</span><b>웹 푸시 (무료)</b></div>
     <div class="kv"><span>💳 구독·결제</span><b>없어요</b></div>
-    <p class="muted">AI는 AI 비서와 같은 무료 Gemini 키로, 한도가 넉넉한 Flash-Lite부터 써요. 횟수는 AI 비서와 합쳐서 세요. 한도의 90%가 넘으면 먼저 물어보고, 한도에 걸리면 멈춰요. 전화 걸기처럼 돈이 드는 기능은 넣지 않아요.</p>`);
+    <p class="muted">무료 Gemini 키로, 한도가 넉넉한 Flash-Lite부터 써요. 횟수는 폰·PC를 합쳐서 세요. 한도의 90%가 넘으면 먼저 물어보고, 한도에 걸리면 멈춰요. 전화 걸기처럼 돈이 드는 기능은 넣지 않아요.</p>`);
 }
 // ───────── 「~ 말해줘」 = 알람, 「~ 기억해줘」 = 기억 (사용자 결정 2026-12-11) ─────────
 // 알람은 AI 비서와 같은 자리(ai_profile.settings.routines, remind:true, 한 번만)에 넣어서 서버가 그 시각에 알림을 보내요.
@@ -2617,14 +2638,14 @@ const whenLabel = (date, time) => { const t = ymd(), tm = addD(t, 1); const [h, 
 async function doCmd(v) {
   const memo = MEMO_RE.test(v), alarm = !memo && ALARM_RE.test(v);
   if (!memo && !alarm) return null;
-  if (DEMO || !await whoAmI()) return { say: memo ? '로그인하면 AI 비서 🧠 기억에 넣어 둘게요.' : '로그인하면 그 시각에 알림으로 말해 드릴게요.' };
+  if (DEMO || !await whoAmI()) return { say: memo ? '로그인하면 🧠 기억에 넣어 둘게요.' : '로그인하면 그 시각에 알림으로 말해 드릴게요.' };
   if (memo) {
     const text = cmdTitle(v).replace(/(을|를)\s*$/, '').replace(/\s*(거|것)$/, '').replace(/다는$/, '다').replace(/(이)?라는$/, '').trim();
     if (!text) return { say: '무엇을 기억할까요? "○○ 기억해줘"처럼 말해 주세요.' };
     const id = cmdUid('m'), data = { text, created: ymd(), from: 'ddalgi' };
     const { error } = await sb.from('ai_items').upsert({ id, kind: 'memo', data, deleted: false, user_id: user.id });
     if (error) return { say: '⚠️ 기억하지 못했어요. 인터넷을 확인해 주세요.' };
-    return { say: `🧠 기억했어요: ${text}`, sub: 'AI 비서 🧠 기억에도 들어갔어요.', undo: async () => sb.from('ai_items').update({ deleted: true }).eq('id', id) };
+    return { say: `🧠 기억했어요: ${text}`, sub: '🙋 나 → 🧠 기억에서 볼 수 있어요.', undo: async () => sb.from('ai_items').update({ deleted: true }).eq('id', id) };
   }
   const w = parseWhen(v);
   if (w.past) return { say: `오늘 ${w.time}은 벌써 지났어요. 다른 시각을 말해 주세요.` };
@@ -2634,17 +2655,13 @@ async function doCmd(v) {
   const r = { id: cmdUid('r'), title, text: title, time: w.time, days: [day], on: true, until: w.date, remind: true, once: true, src: 'ddalgi' };
   if (w.date > ymd()) r.from = w.date;
   try {
-    const { data } = await sb.from('ai_profile').select('settings').maybeSingle();
-    const st = data?.settings || {};
-    actHint(`⏰ 알람 맞춤: ${whenLabel(w.date, w.time)} ${title}`);
-    const { error } = await sb.from('ai_profile').update({ settings: { ...st, routines: [...(st.routines || []), r] } }).eq('user_id', user.id);
-    if (error) throw error;
+    await profEdit(st => ({ routines: [...(st.routines || []), r] }), `⏰ 알람 맞춤: ${whenLabel(w.date, w.time)} ${title}`);
   } catch (e) { return { say: '⚠️ 알람을 맞추지 못했어요. 인터넷을 확인해 주세요.' }; }
   const { count } = await sb.from('ai_push_subs').select('id', { count: 'exact', head: true }).then(x => x, () => ({ count: null }));
   return {
     say: `⏰ ${whenLabel(w.date, w.time)}에 「${title}」 말해 드릴게요.`,
-    sub: count === 0 ? '⚠️ 지금 알림 받는 기기가 0대라 알림이 안 울려요. 나 → 🔔 알림에서 「이 기기에서 딸기로 받기」를 켜 주세요.' : '그 시각에 폰으로 알림이 가요(5분쯤 늦을 수 있어요). AI 비서 ⏰ 반복 일에도 보여요.',
-    undo: async () => { const { data } = await sb.from('ai_profile').select('settings').maybeSingle(); const st = data?.settings || {}; actHint(`↩️ 알람 취소: ${title}`); return sb.from('ai_profile').update({ settings: { ...st, routines: (st.routines || []).filter(x => x.id !== r.id) } }).eq('user_id', user.id); },
+    sub: count === 0 ? '⚠️ 지금 알림 받는 기기가 0대라 알림이 안 울려요. 나 → 🔔 알림에서 「이 기기에서 딸기로 받기」를 켜 주세요.' : '그 시각에 폰으로 알림이 가요(5분쯤 늦을 수 있어요). 🙋 나 탭 ⏰ 알림에서 지울 수 있어요.',
+    undo: async () => { try { await profEdit(st => ({ routines: (st.routines || []).filter(x => x.id !== r.id) }), `↩️ 알람 취소: ${title}`); return { error: null }; } catch (error) { return { error }; } },
   };
 }
 // 대화창에서: 대답 + 「↩️ 취소」 단추
@@ -2795,7 +2812,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (sb) sb.auth.getSession().then(r => { user = r.data?.session?.user || null; renderAcct(); }).catch(() => {});
   if (DEMO) { for (;;) for (const n of [0, 6, 1, 9, 2, 3, 4, 5, 7, 8]) { if (!await show(n)) return; await sleep(2200); } }
   else {
-    const start = SCREENS[Q.get('s')] ? +Q.get('s') : 0; // 주소에 ?s= 가 없으면 첫 실행부터
+    const start = SCREENS[Q.get('s')] ? +Q.get('s') : Q.get('state') && (Q.get('code') || Q.get('error')) ? 8 : 0; // 주소에 ?s= 가 없으면 첫 실행부터 (구글 연결에서 돌아왔으면 🙋 나)
     const ans = Q.get('ans'), voice = Q.get('voice');
     if (ans || voice || Q.get('brief')) history.replaceState(null, '', location.pathname + '?s=' + start); // 새로 고침해도 또 하지 않게
     show(start).then(() => {});

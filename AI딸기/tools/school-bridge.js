@@ -59,9 +59,10 @@ const scOwner = () => { owner = !!(typeof user !== 'undefined' && user && !DEMO)
 async function gemini(contents, opt = {}) {
   const c = await aiCfg();
   if (!c) throw new Error('로그인하면 AI를 쓸 수 있어요');
+  if (c.fail) throw new Error('인터넷 연결을 확인해 주세요');
   if (!c.key) { openSet(); throw new Error('먼저 🙋 나 → 🤖 AI에서 무료 제미나이 키를 넣어 주세요'); }
   const u = await aiUsage();
-  if (u.limited) throw new Error('오늘 무료 AI 한도를 다 썼어요. 내일 다시 돼요 (돈 드는 길로는 안 넘어가요)');
+  if (u.limited) throw new Error('무료 AI 한도에 걸려서 잠깐 쉬고 있어요. 10분쯤 뒤에 다시 해 주세요 (돈 드는 길로는 안 넘어가요)');
   const free = AI_MODELS.filter(m => !aiRl(m)), models = free.length ? free : AI_MODELS;
   const body = JSON.stringify({
     system_instruction: { parts: [{ text: opt.system || '너는 초등학교 선생님을 돕는 비서 딸기야. 한국어로 짧고 쉽게 답해.' }] }, contents,
@@ -81,7 +82,7 @@ async function gemini(contents, opt = {}) {
     sb.rpc('ai_bump_usage', { p_day: today(), p_limited: false }).then(() => {}, () => {});
     try { return JSON.parse(txt); } catch (e) { return { reply: txt, text: txt }; }
   }
-  if (hit) { sb.rpc('ai_bump_usage', { p_day: today(), p_limited: true }).then(() => {}, () => {}); throw new Error('무료 사용 한도에 걸렸어요. 1분쯤 뒤에 다시 해 주세요'); }
+  if (hit) { sb.rpc('ai_bump_usage', { p_day: today(), p_limited: true }).then(() => {}, () => {}); throw new Error('무료 사용 한도에 걸렸어요. 10분쯤 뒤에 다시 해 주세요'); }
   throw last || new Error('AI가 지금 바빠요. 잠시 뒤에 다시 해 주세요');
 }
 

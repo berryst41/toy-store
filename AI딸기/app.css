@@ -348,7 +348,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .drawer .past{padding:12px 10px;border-radius:14px;font-size:var(--fs-body)}
 .drawer .past small{display:block;color:var(--gray);font-size:var(--fs-xs)}
 .drawer .past:hover{background:var(--pink50)}
-.toast{position:absolute;left:50%;bottom:150px;transform:translate(-50%,10px);background:var(--btnDark);color:var(--btnDarkText);font-size:var(--fs-cap);padding:9px 14px;border-radius:999px;opacity:0;transition:.3s;z-index:7;white-space:nowrap;pointer-events:none}
+.toast{position:absolute;left:50%;bottom:150px;transform:translate(-50%,10px);background:var(--btnDark);color:var(--btnDarkText);font-size:var(--fs-cap);padding:9px 14px;border-radius:999px;opacity:0;transition:.3s;z-index:80;white-space:nowrap;pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ── 7단계 첫 실행·가입 ── */
@@ -486,7 +486,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .ts-bar.wait i{animation-duration:3s;opacity:.5}
 @keyframes tsRun{from{left:-40%}to{left:100%}}
 /* 22단계 보호 화면 · 기록 */
-.guard{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:64px 20px 26px;background:linear-gradient(180deg,#2b2547,#1d1a2e);color:#fff;animation:vIn .25s var(--spring) both}
+.guard{position:absolute;inset:0;z-index:70;display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:64px 20px 26px;background:linear-gradient(180deg,#2b2547,#1d1a2e);color:#fff;animation:vIn .25s var(--spring) both}
 .guard.out{opacity:0;transition:.18s}
 .g-top{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
 .g-shield{font-size:44px;line-height:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
