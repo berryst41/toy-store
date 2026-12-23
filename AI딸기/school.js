@@ -3687,6 +3687,7 @@ function openTTPop() {
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-sctt]')) { e.preventDefault(); if (typeof buzz === 'function') buzz(); openTTPop(); } });
 document.head.insertAdjacentHTML('beforeend', `<style id="scTTCss">
+#scRoot .card{width:auto} /* 대화 카드의 너비 92%(app.css)가 학교 탭 카드에도 먹던 것 */
 #scTT{flex-wrap:wrap}#scTT em{flex:0 0 100%;min-width:0;font-style:normal;font-weight:500;color:var(--gray);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ttp-w td small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px;font-size:10px;font-weight:500;line-height:1.35;color:var(--gray)}.ttp-w td.now small{color:#fff}
 .ttp .sh-h b{flex:1}.ttp-v{display:flex;gap:6px}.ttp .chip{min-height:34px}.ttp .chip.on{background:var(--berry);color:#fff;border-color:var(--berry)}
