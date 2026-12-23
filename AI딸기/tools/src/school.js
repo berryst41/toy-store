@@ -370,11 +370,12 @@ function cToday() {
   h += `<div class="bar" style="margin-top:12px"><button class="g" data-tool="timer">⏱️ 타이머</button><button class="g" data-tool="draw">🎲 뽑기</button><button class="g" data-ct-go="log">📝 오늘 학급 일지</button></div>`;
   return h;
 }
+const ttLong = v => (n => n > 4 ? 'lg xl' : n > 3 ? 'lg' : '')(sjShort(v).length); // 긴 과목 이름은 작은 글씨로
 function cTT() {
   const c = ttCfg(), n = Math.max(c.periods.length, 1);
   let h = `<div class="hint" style="margin-bottom:6px">칸을 눌러 과목을 적어요(저절로 저장). 나이스에 이번 주 시간표가 있으면 그날은 나이스 것을 써요.</div>`;
-  h += `<table class="tt"><thead><tr><th style="width:84px">교시</th>${['월', '화', '수', '목', '금'].map(w => `<th>${w}</th>`).join('')}</tr></thead><tbody>`;
-  for (let p = 0; p < n; p++) h += `<tr><th><input data-pt="${p}" value="${esc(c.periods[p] || '')}" style="font-size:11px" placeholder="09:00-09:40"><div>${p + 1}교시</div></th>${[1, 2, 3, 4, 5].map(w => `<td><input data-tt="${w}:${p}" value="${esc(c.week[w]?.[p] || '')}"></td>`).join('')}</tr>`;
+  h += `<table class="tt"><thead><tr><th class="pt">교시</th>${['월', '화', '수', '목', '금'].map(w => `<th>${w}</th>`).join('')}</tr></thead><tbody>`;
+  for (let p = 0; p < n; p++) h += `<tr><th><input data-pt="${p}" value="${esc(c.periods[p] || '')}" aria-label="${p + 1}교시 시각" placeholder="09:00-09:40"><div>${p + 1}교시</div></th>${[1, 2, 3, 4, 5].map(w => { const v = c.week[w]?.[p] || ''; return `<td><input data-tt="${w}:${p}" data-full="${esc(v)}" class="${ttLong(v)}" value="${esc(sjShort(v))}"></td>`; }).join('')}</tr>`;
   h += `</tbody></table><div class="bar"><button class="g" data-tta="add">＋ 교시</button><button class="g" data-tta="del">－ 교시</button><button class="g" data-tta="paste">📋 엑셀에서 붙여넣기</button><button class="g" data-tta="neis">🏫 나이스 이번 주로 채우기</button><button class="g" data-tta="print">🖨️ 인쇄</button></div>`;
   h += `<div class="row2"><label style="font-size:13.5px">날마다 쓸 시간표:</label><select class="fld" id="ttPrefer" style="max-width:240px"><option value="neis" ${c.prefer === 'neis' ? 'selected' : ''}>나이스 먼저 (없으면 내 시간표)</option><option value="me" ${c.prefer === 'me' ? 'selected' : ''}>내 시간표 먼저</option></select></div>`;
   h += `<div id="ttPaste" style="display:none"><textarea class="fld" id="ttPasteT" rows="6" placeholder="엑셀에서 월~금 시간표 칸을 복사해서 붙여넣기 (한 줄 = 한 교시)"></textarea><div class="bar"><button class="p" data-tta="pasteok">넣기</button><button class="g" data-filein="ttPasteT">📂 파일에서 넣기</button></div></div>`;
@@ -449,7 +450,7 @@ function cAtt() {
   h += dayNav(clsDay, 'cls') + '<div class="box">';
   for (const s of r) {
     const m = a.marks?.[s.no] || {};
-    h += `<div class="stu"><span class="nm">${s.no}. ${esc(s.name)}</span>${ATT_K.map(k => `<button class="chip ${m.k === k ? 'on' : ''}" data-att="${s.no}:${k}">${k}</button>`).join('')}${m.k ? `<select data-attw="${s.no}">${ATT_WHY.map(w => `<option ${m.why === w ? 'selected' : ''}>${w}</option>`).join('')}</select><input data-attm="${s.no}" value="${esc(m.memo || '')}" placeholder="메모 (예: 체험학습, 장염)" style="flex:1;min-width:90px">${attChips(m, `${clsDay}|${s.no}`)}${(rn => rn.length > 1 ? `<small class="hint" style="width:100%">📅 ${esc(dLabel(rn[0]))}~${esc(dLabel(rn[rn.length - 1]))} ${rn.length}일이 한 묶음이라 사유·메모를 바꾸면 함께 바뀌어요</small>` : '')(attRun(String(s.no), clsDay))}` : ''}</div>`;
+    h += `<div class="stu"><button class="nm" data-one="${s.no}" title="이 학생 한눈에 보기">${s.no}. ${esc(s.name)}</button>${ATT_K.map(k => `<button class="chip ${m.k === k ? 'on' : ''}" data-att="${s.no}:${k}">${k}</button>`).join('')}${m.k ? `<select data-attw="${s.no}">${ATT_WHY.map(w => `<option ${m.why === w ? 'selected' : ''}>${w}</option>`).join('')}</select><input data-attm="${s.no}" value="${esc(m.memo || '')}" placeholder="메모 (예: 체험학습, 장염)" style="flex:1;min-width:90px">${attChips(m, `${clsDay}|${s.no}`)}${(rn => rn.length > 1 ? `<small class="hint" style="width:100%">📅 ${esc(dLabel(rn[0]))}~${esc(dLabel(rn[rn.length - 1]))} ${rn.length}일이 한 묶음이라 사유·메모를 바꾸면 함께 바뀌어요</small>` : '')(attRun(String(s.no), clsDay))}` : ''}</div>`;
   }
   h += '</div>';
   h += `<details class="card" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">📅 여러 날 한 번에 (체험학습·며칠 결석)</summary>
@@ -616,7 +617,7 @@ function csByStudent() {
 function csStudentCard(no) {
   const s = rosterFor(csAY).find(z => String(z.no) === no); if (!s) return '';
   const l = csRecs().filter(y => String(y.no) === no), obs = l.filter(y => rkOf(y) === '관찰·누가기록'), beh = behOf(no, csAY);
-  return `<div class="card" style="background:var(--soft)"><h4>👤 ${s.no}. ${esc(s.name)}</h4><div class="meta">${RK.map(([v, i]) => `${i} ${v} ${l.filter(y => rkOf(y) === v).length}`).join(' · ')}</div>
+  return `<div class="card" style="background:var(--soft)"><h4>👤 ${s.no}. ${esc(s.name)} <button class="chip" data-one="${s.no}">출결·평가까지 한눈에</button></h4><div class="meta">${RK.map(([v, i]) => `${i} ${v} ${l.filter(y => rkOf(y) === v).length}`).join(' · ')}</div>
   <div class="bar"><button class="g" data-cs="nice">📋 누가기록 복사 (나이스 붙여넣기용)</button><button class="g" data-cs="beh">✨ 행동특성 및 종합의견 초안</button></div>
   ${beh?.text || obs.length ? `<textarea class="fld" id="behT" rows="4" placeholder="✨ 초안을 누르면 관찰·누가기록과 상담 기록을 바탕으로 써 줘요 (이름은 AI에게 보내지 않아요)">${esc(beh?.text || '')}</textarea><div class="hint">${beh?.text ? `${beh.text.length}자 · 고치면 저절로 저장 · ` : ''}나이스엔 직접 붙여넣어요(앱이 나이스에 바로 넣을 수는 없어요)</div>` : ''}</div>`;
 }

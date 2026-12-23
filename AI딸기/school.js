@@ -777,11 +777,12 @@ function cToday() {
   h += `<div class="bar" style="margin-top:12px"><button class="g" data-tool="timer">⏱️ 타이머</button><button class="g" data-tool="draw">🎲 뽑기</button><button class="g" data-ct-go="log">📝 오늘 학급 일지</button></div>`;
   return h;
 }
+const ttLong = v => (n => n > 4 ? 'lg xl' : n > 3 ? 'lg' : '')(sjShort(v).length); // 긴 과목 이름은 작은 글씨로
 function cTT() {
   const c = ttCfg(), n = Math.max(c.periods.length, 1);
   let h = `<div class="hint" style="margin-bottom:6px">칸을 눌러 과목을 적어요(저절로 저장). 나이스에 이번 주 시간표가 있으면 그날은 나이스 것을 써요.</div>`;
-  h += `<table class="tt"><thead><tr><th style="width:84px">교시</th>${['월', '화', '수', '목', '금'].map(w => `<th>${w}</th>`).join('')}</tr></thead><tbody>`;
-  for (let p = 0; p < n; p++) h += `<tr><th><input data-pt="${p}" value="${esc(c.periods[p] || '')}" style="font-size:11px" placeholder="09:00-09:40"><div>${p + 1}교시</div></th>${[1, 2, 3, 4, 5].map(w => `<td><input data-tt="${w}:${p}" value="${esc(c.week[w]?.[p] || '')}"></td>`).join('')}</tr>`;
+  h += `<table class="tt"><thead><tr><th class="pt">교시</th>${['월', '화', '수', '목', '금'].map(w => `<th>${w}</th>`).join('')}</tr></thead><tbody>`;
+  for (let p = 0; p < n; p++) h += `<tr><th><input data-pt="${p}" value="${esc(c.periods[p] || '')}" aria-label="${p + 1}교시 시각" placeholder="09:00-09:40"><div>${p + 1}교시</div></th>${[1, 2, 3, 4, 5].map(w => { const v = c.week[w]?.[p] || ''; return `<td><input data-tt="${w}:${p}" data-full="${esc(v)}" class="${ttLong(v)}" value="${esc(sjShort(v))}"></td>`; }).join('')}</tr>`;
   h += `</tbody></table><div class="bar"><button class="g" data-tta="add">＋ 교시</button><button class="g" data-tta="del">－ 교시</button><button class="g" data-tta="paste">📋 엑셀에서 붙여넣기</button><button class="g" data-tta="neis">🏫 나이스 이번 주로 채우기</button><button class="g" data-tta="print">🖨️ 인쇄</button></div>`;
   h += `<div class="row2"><label style="font-size:13.5px">날마다 쓸 시간표:</label><select class="fld" id="ttPrefer" style="max-width:240px"><option value="neis" ${c.prefer === 'neis' ? 'selected' : ''}>나이스 먼저 (없으면 내 시간표)</option><option value="me" ${c.prefer === 'me' ? 'selected' : ''}>내 시간표 먼저</option></select></div>`;
   h += `<div id="ttPaste" style="display:none"><textarea class="fld" id="ttPasteT" rows="6" placeholder="엑셀에서 월~금 시간표 칸을 복사해서 붙여넣기 (한 줄 = 한 교시)"></textarea><div class="bar"><button class="p" data-tta="pasteok">넣기</button><button class="g" data-filein="ttPasteT">📂 파일에서 넣기</button></div></div>`;
@@ -856,7 +857,7 @@ function cAtt() {
   h += dayNav(clsDay, 'cls') + '<div class="box">';
   for (const s of r) {
     const m = a.marks?.[s.no] || {};
-    h += `<div class="stu"><span class="nm">${s.no}. ${esc(s.name)}</span>${ATT_K.map(k => `<button class="chip ${m.k === k ? 'on' : ''}" data-att="${s.no}:${k}">${k}</button>`).join('')}${m.k ? `<select data-attw="${s.no}">${ATT_WHY.map(w => `<option ${m.why === w ? 'selected' : ''}>${w}</option>`).join('')}</select><input data-attm="${s.no}" value="${esc(m.memo || '')}" placeholder="메모 (예: 체험학습, 장염)" style="flex:1;min-width:90px">${attChips(m, `${clsDay}|${s.no}`)}${(rn => rn.length > 1 ? `<small class="hint" style="width:100%">📅 ${esc(dLabel(rn[0]))}~${esc(dLabel(rn[rn.length - 1]))} ${rn.length}일이 한 묶음이라 사유·메모를 바꾸면 함께 바뀌어요</small>` : '')(attRun(String(s.no), clsDay))}` : ''}</div>`;
+    h += `<div class="stu"><button class="nm" data-one="${s.no}" title="이 학생 한눈에 보기">${s.no}. ${esc(s.name)}</button>${ATT_K.map(k => `<button class="chip ${m.k === k ? 'on' : ''}" data-att="${s.no}:${k}">${k}</button>`).join('')}${m.k ? `<select data-attw="${s.no}">${ATT_WHY.map(w => `<option ${m.why === w ? 'selected' : ''}>${w}</option>`).join('')}</select><input data-attm="${s.no}" value="${esc(m.memo || '')}" placeholder="메모 (예: 체험학습, 장염)" style="flex:1;min-width:90px">${attChips(m, `${clsDay}|${s.no}`)}${(rn => rn.length > 1 ? `<small class="hint" style="width:100%">📅 ${esc(dLabel(rn[0]))}~${esc(dLabel(rn[rn.length - 1]))} ${rn.length}일이 한 묶음이라 사유·메모를 바꾸면 함께 바뀌어요</small>` : '')(attRun(String(s.no), clsDay))}` : ''}</div>`;
   }
   h += '</div>';
   h += `<details class="card" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">📅 여러 날 한 번에 (체험학습·며칠 결석)</summary>
@@ -1027,7 +1028,7 @@ function csByStudent() {
 function csStudentCard(no) {
   const s = rosterFor(csAY).find(z => String(z.no) === no); if (!s) return '';
   const l = csRecs().filter(y => String(y.no) === no), obs = l.filter(y => rkOf(y) === '관찰·누가기록'), beh = behOf(no, csAY);
-  return `<div class="card" style="background:var(--soft)"><h4>👤 ${s.no}. ${esc(s.name)}</h4><div class="meta">${RK.map(([v, i]) => `${i} ${v} ${l.filter(y => rkOf(y) === v).length}`).join(' · ')}</div>
+  return `<div class="card" style="background:var(--soft)"><h4>👤 ${s.no}. ${esc(s.name)} <button class="chip" data-one="${s.no}">출결·평가까지 한눈에</button></h4><div class="meta">${RK.map(([v, i]) => `${i} ${v} ${l.filter(y => rkOf(y) === v).length}`).join(' · ')}</div>
   <div class="bar"><button class="g" data-cs="nice">📋 누가기록 복사 (나이스 붙여넣기용)</button><button class="g" data-cs="beh">✨ 행동특성 및 종합의견 초안</button></div>
   ${beh?.text || obs.length ? `<textarea class="fld" id="behT" rows="4" placeholder="✨ 초안을 누르면 관찰·누가기록과 상담 기록을 바탕으로 써 줘요 (이름은 AI에게 보내지 않아요)">${esc(beh?.text || '')}</textarea><div class="hint">${beh?.text ? `${beh.text.length}자 · 고치면 저절로 저장 · ` : ''}나이스엔 직접 붙여넣어요(앱이 나이스에 바로 넣을 수는 없어요)</div>` : ''}</div>`;
 }
@@ -1911,7 +1912,7 @@ function evStudents() {
   if (!l.length) return '<div class="box"><div class="none">이번 학기 평가가 없어요</div></div>';
   const subs = [...new Set(evals().map(y => y.subj))];
   return `<div class="sub" style="flex-wrap:wrap"><button class="chip ${!evSubj ? 'on' : ''}" data-xevs="">전체</button>${subs.map(s => `<button class="chip ${evSubj === s ? 'on' : ''}" data-xevs="${esc(s)}">${esc(s)}</button>`).join('')}<button class="chip" data-xev="stucsv">⬇️ 엑셀</button></div>
-  ${needRoster() || `<div style="overflow-x:auto"><table class="tt" style="min-width:${120 + l.length * 90}px"><thead><tr><th style="width:110px">학생</th>${l.map(y => `<th title="${esc(y.title)}" style="font-size:12px">${esc(y.subj)}<br>${esc((y.title || y.kind).slice(0, 10))}</th>`).join('')}</tr></thead><tbody>${r.map(s => `<tr><td style="text-align:left">${s.no}. ${esc(s.name)}</td>${l.map(y => `<td>${esc(y.res?.[s.no] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}`;
+  ${needRoster() || `<div style="overflow-x:auto"><table class="tt" style="min-width:${120 + l.length * 90}px"><thead><tr><th style="width:110px">학생</th>${l.map(y => `<th title="${esc(y.title)}" style="font-size:12px">${esc(y.subj)}<br>${esc((y.title || y.kind).slice(0, 10))}</th>`).join('')}</tr></thead><tbody>${r.map(s => `<tr><td style="text-align:left"><button class="nm" data-one="${s.no}" title="이 학생 한눈에 보기">${s.no}. ${esc(s.name)}</button></td>${l.map(y => `<td>${esc(y.res?.[s.no] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}`;
 }
 const opId = (sem, subj) => `op_${sem}_${subj}`;
 function evOpinions() {
@@ -3159,7 +3160,7 @@ function kaDocs() {
   if (!l.length) return '<div class="box"><div class="none">안 낸 서류가 없어요 🎉</div></div>';
   return `<div class="hint">서류를 받으면 그 줄의 단추를 누르세요. 체험학습 보고서는 다녀온 다음 날부터, 미인정은 서류가 필요 없어서 안 나와요.</div>
   <div class="bar"><button class="g" data-ka="copy">📋 모두 복사</button><button class="g" data-ka="csv">⬇️ 엑셀 받기</button><button class="g" data-ka="print">🖨️ 인쇄</button></div>
-  ${l.map(s => `<div class="card"><h4>${esc(s.no)}. ${esc(s.name)} <small class="hint">${s.items.length}건</small></h4>${s.items.map(it => { const ago = kaAgo(it); return `<div class="row karow"><div class="t"><div>${esc(kaSpan(it))} ${esc(it.v.k)}(${esc(it.v.memo || it.v.why || '')})</div><small style="${ago >= 7 ? 'color:#e03131' : ''}">${ago > 0 ? `${ago}일 지남` : ago === 0 ? '오늘' : it.d <= today() ? '기간 중' : '아직 가기 전'}</small></div>${it.need.map(n => `<button class="chip" data-kaok="${it.d}|${s.no}|${n === '계획서' ? 'plan' : n === '보고서' ? 'report' : 'doc'}">📄 ${esc(n)} 받음</button>`).join('')}</div>`; }).join('')}
+  ${l.map(s => `<div class="card"><h4><button class="nm" data-one="${esc(s.no)}" title="이 학생 한눈에 보기">${esc(s.no)}. ${esc(s.name)}</button> <small class="hint">${s.items.length}건</small></h4>${s.items.map(it => { const ago = kaAgo(it); return `<div class="row karow"><div class="t"><div>${esc(kaSpan(it))} ${esc(it.v.k)}(${esc(it.v.memo || it.v.why || '')})</div><small style="${ago >= 7 ? 'color:#e03131' : ''}">${ago > 0 ? `${ago}일 지남` : ago === 0 ? '오늘' : it.d <= today() ? '기간 중' : '아직 가기 전'}</small></div>${it.need.map(n => `<button class="chip" data-kaok="${it.d}|${s.no}|${n === '계획서' ? 'plan' : n === '보고서' ? 'report' : 'doc'}">📄 ${esc(n)} 받음</button>`).join('')}</div>`; }).join('')}
   <div class="bar"><button class="g" data-kamsg="${esc(s.no)}">💬 안내 문구 복사</button></div></div>`).join('')}`;
 }
 function kaApply() { // 📅 여러 날 한 번에 + 고른 요일만
@@ -3202,17 +3203,17 @@ const KF = [['att', '✅ 출결'], ['cs', '🗣️ 학생 기록'], ['eval', '�
 const kfDef = () => ({ ay: curAY(), rng: String(semOf()), f: '', t: '', no: '', k: '', q: '' });
 let kf = kfDef();
 const kfEnd = ay => addDays(`${ay + 1}-03-01`, -1);
-function kfRange() {
-  const ay = +kf.ay;
-  if (kf.rng === '1') return [`${ay}-03-01`, `${ay}-08-31`];
-  if (kf.rng === '2') return [`${ay}-09-01`, kfEnd(ay)];
-  if (kf.rng === 'm') { const [y, m] = today().split('-').map(Number); return [today().slice(0, 8) + '01', ymd(new Date(y, m, 0))]; }
-  if (kf.rng === 'd') { const a = kf.f || `${ay}-03-01`, b = kf.t || kfEnd(ay); return a <= b ? [a, b] : [b, a]; }
+function kfRange(fl = kf) {
+  const ay = +fl.ay;
+  if (fl.rng === '1') return [`${ay}-03-01`, `${ay}-08-31`];
+  if (fl.rng === '2') return [`${ay}-09-01`, kfEnd(ay)];
+  if (fl.rng === 'm') { const [y, m] = today().split('-').map(Number); return [today().slice(0, 8) + '01', ymd(new Date(y, m, 0))]; }
+  if (fl.rng === 'd') { const a = fl.f || `${ay}-03-01`, b = fl.t || kfEnd(ay); return a <= b ? [a, b] : [b, a]; }
   return [`${ay}-03-01`, kfEnd(ay)];
 }
-function kfItems() { // → [{d, d2, k, no, text, go}] (날짜 새것부터)
-  const [f, t] = kfRange(), no = kf.no, out = [], add = (k, d, o) => { if (d && (o.d2 || d) >= f && d <= t && (!no || String(o.no ?? '') === no)) out.push({ k, d, ...o }); };
-  const want = k => !kf.k || kf.k === k, rs = d => rosterFor(curAY(d));
+function kfItems(fl = kf) { // → [{d, d2, k, no, text, go}] (날짜 새것부터)
+  const [f, t] = kfRange(fl), no = fl.no, out = [], add = (k, d, o) => { if (d && (o.d2 || d) >= f && d <= t && (!no || String(o.no ?? '') === no)) out.push({ k, d, ...o }); };
+  const want = k => !fl.k || fl.k === k, rs = d => rosterFor(curAY(d));
   if (want('att')) {
     const seen = new Set();
     for (const x of S.cls) if (x.t === 'att' && x.date >= f && x.date <= t) for (const [n, v] of Object.entries(x.marks || {})) {
@@ -3242,7 +3243,7 @@ function kfItems() { // → [{d, d2, k, no, text, go}] (날짜 새것부터)
   }
   if (want('todo')) for (const x of S.todos) if (x.mode !== 'life' && x.kind !== 'remember') add('todo', x.due || x.doneAt || x.made, { text: `${x.done ? '✔️ ' : ''}${x.star ? '⭐ ' : ''}${x.title}${x.memo ? ' · ' + x.memo : ''}` });
   for (const o of out) if (o.no != null && !o.name) o.name = rs(o.d).find(s => String(s.no) === String(o.no))?.name || (o.no === 'etc' ? '그 밖' : `${o.no}번`);
-  const q = kf.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const q = fl.q.toLowerCase().split(/\s+/).filter(Boolean);
   return out.filter(o => { const s = `${o.name || ''} ${o.text}`.toLowerCase(); return q.every(w => s.includes(w)); }).sort((a, b) => b.d.localeCompare(a.d) || (+a.no || 0) - (+b.no || 0));
 }
 const kfWhen = o => o.when || (o.d2 && o.d2 !== o.d ? `${mdOf(o.d)}~${mdOf(o.d2)}` : mdOf(o.d));
@@ -3286,6 +3287,64 @@ function kfGo(o) { // 찾은 줄 → 그 화면
   ktView = o.k; ktTag = ''; if (o.k === 'line') klDay = o.d; return go('kt');
 }
 CFN.find = cFind;
+
+/* ---------- 👤 한 명 보기: 한 학생의 출결·안 낸 서류·평가·관찰 기록을 한 화면에 (v0.39.0) ---------- */
+let oneNo = '', oneAY = 0, oneRng = 'y', oneFrom = '', oneL = [];
+const onePick = () => { const r = rosterFor(oneAY ||= curAY()); if (!r.some(s => String(s.no) === oneNo)) oneNo = String(r[0]?.no ?? ''); return r; };
+const oneItems = () => kfItems({ ay: oneAY, rng: oneRng, f: '', t: '', no: oneNo, k: '', q: '' });
+const oneAtt = l => { // 출결 일수: '결석 3일(질병 2·출석인정 1)'
+  return ATT_K.map(k => { const x = l.filter(o => o.v.k === k), n = x.reduce((a, o) => a + o.n, 0), w = {}; x.forEach(o => { const y = o.v.why || '기타'; w[y] = (w[y] || 0) + o.n; }); return { k, n, w: Object.entries(w).map(([a, c]) => `${a} ${c}`).join(' · ') }; });
+};
+const oneChk = () => oneAY === curAY() ? S.cls.filter(x => x.t === 'chk' && !x.closed && !x.got?.[oneNo]).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')) : [];
+const oneDocs = () => oneAY === curAY() ? kaMissing().find(s => String(s.no) === oneNo)?.items || [] : [];
+function cOne() {
+  const r = onePick(), ys = csYears();
+  if (!r.length) return needRoster() || '<div class="box"><div class="none">그 학년도 명렬표가 없어요</div></div>';
+  const l = oneL = oneItems(), of = k => l.filter(o => o.k === k), att = of('att'), ev = of('eval'), op = of('op'), cs = of('cs'), beh = of('beh'), docs = oneDocs(), chk = oneChk(), got = of('chk').length;
+  const row = o => `<div class="row kyrec" data-onego="${l.indexOf(o)}" title="그 화면으로 가기"><span class="when">${esc(kfWhen(o))}</span><div class="t" style="white-space:pre-wrap">${esc(o.text)}</div></div>`;
+  const rows = (a, none) => a.length ? a.slice(0, 5).map(row).join('') + (a.length > 5 ? `<details class="fold"><summary>${a.length - 5}건 더 보기</summary>${a.slice(5).map(row).join('')}</details>` : '') : `<div class="none">${none}</div>`;
+  const card = (t, n, body) => `<div class="card onec"><h4>${t}${n ? ` <small class="hint">${n}</small>` : ''}</h4>${body}</div>`;
+  return `${oneFrom ? `<div class="bar" style="margin-top:0"><button class="g" data-onea="back">← ${esc((CTABS.find(x => x[0] === oneFrom)?.[1] || '').replace(/^\S+\s/, ''))} 화면으로</button></div>` : ''}
+  <div class="onep"><button class="g" data-onea="prev" aria-label="앞 학생">◀</button><select class="fld" id="oneNo" aria-label="학생">${r.map(s => `<option value="${esc(s.no)}" ${oneNo === String(s.no) ? 'selected' : ''}>${esc(s.no)}. ${esc(s.name)}</option>`).join('')}</select><button class="g" data-onea="next" aria-label="다음 학생">▶</button></div>
+  <div class="sub" style="flex-wrap:wrap;margin:8px 0">${ys.length > 1 ? `<select class="fld" id="oneAY" aria-label="학년도" style="width:auto;margin:0">${ys.map(y => `<option value="${y}" ${y === oneAY ? 'selected' : ''}>${y}학년도</option>`).join('')}</select>` : ''}${[['1', '1학기'], ['2', '2학기'], ['y', '학년도 전체']].map(([k, t]) => `<button class="chip ${oneRng === k ? 'on' : ''}" data-oner="${k}">${t}</button>`).join('')}<button class="chip" data-onea="print">🖨️ 인쇄</button></div>
+  <div class="oneg">
+  ${card('✅ 출결', '', `<div class="ones">${oneAtt(att).map(a => `<div class="${a.n ? 'has' : ''}"><b>${a.n}</b><span>${a.k}</span>${a.w ? `<small>${esc(a.w)}</small>` : ''}</div>`).join('')}</div>${rows(att, '모두 출석했어요')}`)}
+  ${card('📄 안 낸 서류', oneAY === curAY() ? '기간과 상관없이 지금 안 낸 것' : '', (docs.map(it => `<div class="row karow"><div class="t">${esc(kaSpan(it))} ${esc(it.v.k)}(${esc(it.v.memo || it.v.why || '')})</div>${it.need.map(n => `<button class="chip" data-kaok="${it.d}|${esc(oneNo)}|${n === '계획서' ? 'plan' : n === '보고서' ? 'report' : 'doc'}">📄 ${esc(n)} 받음</button>`).join('')}</div>`).join('') + chk.map(x => `<div class="row karow"><div class="t">📮 ${esc(x.title)}${x.due ? ` <small class="hint">마감 ${esc(mdOf(x.due))}</small>` : ''}</div><button class="chip" data-onechk="${esc(x.id)}">✅ 냄</button></div>`).join('')) || `<div class="none">${oneAY === curAY() ? '안 낸 것이 없어요 🎉' : '지난 학년도는 여기서 챙기지 않아요'}</div>`)}
+  ${card('📊 평가', ev.length ? `${ev.length}건` : '', rows(ev, '적은 평가가 없어요') + (op.length ? `<details class="fold"><summary>📝 교과 평어 ${op.length}개</summary>${op.map(row).join('')}</details>` : ''))}
+  ${card('🗣️ 관찰·상담 기록', cs.length ? `${cs.length}건` : '', rows(cs, '적은 기록이 없어요') + (beh.length ? `<details class="fold"><summary>🧒 행동특성 및 종합의견</summary>${beh.map(row).join('')}</details>` : '') + '<div class="bar"><button class="g" data-onea="write">✏️ 이 학생 기록 쓰러 가기</button></div>')}
+  </div>${got ? `<div class="hint">📮 제출 확인 ${got}건은 🔎 조회에서 날짜별로 볼 수 있어요.</div>` : ''}`;
+}
+function oneOpen(no) { // 어느 화면에서든 학생 이름을 누르면
+  if (clsTab !== 'one') oneFrom = clsTab;
+  oneAY = clsTab === 'eval' ? +(evSem || nowSem()).split('-')[0] : clsTab === 'counsel' ? +csAY : curAY();
+  oneNo = String(no); clsTab = 'one'; ls.set('clsTab', 'one'); cRender(); $('clsBody').scrollIntoView({ block: 'start' });
+}
+function oneAct(a) {
+  const r = onePick(), i = r.findIndex(s => String(s.no) === oneNo), go = t => { clsTab = t; ls.set('clsTab', t); cRender(); $('pClass').scrollTop = 0; };
+  if (a === 'prev' || a === 'next') { oneNo = String(r[(i + (a === 'next' ? 1 : r.length - 1)) % r.length].no); return cRender(); }
+  if (a === 'back') { const t = oneFrom; oneFrom = ''; return go(t); }
+  if (a === 'write') { csAY = oneAY; csF = oneNo; csK = ''; csView = 'list'; return go('counsel'); }
+  if (a === 'print') {
+    const l = oneItems(), s = r[i], miss = [...oneDocs().map(kaWhat), ...oneChk().map(x => x.title)], part = (t, ks) => { const x = l.filter(o => ks.includes(o.k)); return `<h3>${t}</h3>${x.length ? kyTable(['날짜', '내용'], x.map(o => [kfWhen(o), o.text])) : '<p>없음</p>'}`; };
+    return printH(`${s.no}번 ${s.name} (${kfRange({ ay: oneAY, rng: oneRng }).join(' ~ ')})`, `<h3>출결</h3><p>${oneAtt(l.filter(o => o.k === 'att')).map(x => `${x.k} ${x.n}일${x.w ? `(${esc(x.w)})` : ''}`).join(' · ')}</p>${part('출결 기록', ['att'])}<h3>안 낸 서류</h3><p>${miss.map(esc).join('<br>') || '없음'}</p>${part('평가', ['eval', 'op'])}${part('관찰·상담 기록', ['cs', 'beh'])}`);
+  }
+}
+CFN.one = cOne;
+$('pClass').addEventListener('click', e => {
+  const g = k => e.target.closest(`[data-${k}]`)?.dataset; let d;
+  if ((d = g('one'))) return oneOpen(d.one);
+  if ((d = g('onea'))) return oneAct(d.onea);
+  if ((d = g('oner'))) { oneRng = d.oner; return cRender(); }
+  if ((d = g('onego'))) { const o = oneL[+d.onego]; return o && kfGo(o); }
+  if ((d = g('onechk'))) { const x = CL(d.onechk); if (!x) return; put('class', { ...x, got: { ...x.got, [oneNo]: today() } }); toast('✅ 냄으로 표시했어요'); return cRender(); }
+});
+$('pClass').addEventListener('change', e => {
+  if (e.target.id === 'oneNo') { oneNo = e.target.value; cRender(); }
+  else if (e.target.id === 'oneAY') { oneAY = +e.target.value; oneNo = ''; cRender(); }
+});
+// 📚 기본 시간표: 평소엔 줄인 과목 이름, 누르면 저장된 이름 그대로 (저장은 change가 먼저, 그다음 다시 줄여 보여요)
+$('pClass').addEventListener('focusin', e => { const t = e.target; if (t.dataset.tt && t.value !== t.dataset.full && t.value === sjShort(t.dataset.full)) { t.value = t.dataset.full; t.select(); } });
+$('pClass').addEventListener('focusout', e => { const t = e.target; if (t.dataset.tt) { t.dataset.full = t.value.trim(); t.className = ttLong(t.value); t.value = sjShort(t.value); } });
 
 /* ===================== K6 ☑️ 할 일(D-day·⭐·메모) · 🏷️ 메모(태그) · ✍️ 하루 한 줄 ===================== */
 // 할 일은 📋 오늘 탭과 같은 자료(Store todo). memo 칸만 새로 더했어요. 메모 = class t:'mm' {text, date, pin}, 하루 한 줄 = class 'line_날짜' {t:'line', d, text}
@@ -3359,6 +3418,7 @@ async function ktCool(id) {
 // 탭 더하기: ☀️ 오늘 다음에 ☑️ 할 일·메모, ✅ 출결 다음에 🔎 조회
 CTABS.splice(1, 0, ['kt', '☑️ 할 일·메모']);
 CTABS.splice(CTABS.findIndex(x => x[0] === 'att') + 1, 0, ['find', '🔎 조회']);
+CTABS.splice(CTABS.findIndex(x => x[0] === 'att') + 1, 0, ['one', '👤 한 명 보기']);
 
 $('pClass').addEventListener('click', e => {
   const g = k => e.target.closest(`[data-${k}]`)?.dataset; let d;
@@ -3490,7 +3550,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="kyCss5">
    단추를 누르면 늘 그 아래 항목 중 맨 앞이 열려요(사용자 요청 v0.38.7, 전엔 마지막에 보던 화면). 새로 보기(하위 단추)를 만들면 cgFirst에도 넣어요. 새 화면을 만들면 CGRP에도 넣어요(빠뜨리면 📁 서류에 보여요). */
 const CGRP = [
   ['day', '☀️ 오늘', ['today', 'kt', 'log']],
-  ['stu', '🧒 학생', ['att', 'counsel', 'chk', 'roster']],
+  ['stu', '🧒 학생', ['att', 'one', 'counsel', 'chk', 'roster']],
   ['les', '📚 수업', ['tt', 'prog', 'res', 'tools']],
   ['evl', '📊 평가', ['eval', 'sgb']],
   ['doc', '📁 서류', ['files', 'bud', 'pw']],
@@ -3498,7 +3558,7 @@ const CGRP = [
 ];
 const cgTabs = g => { const known = CGRP.flatMap(x => x[2]); return [...g[2], ...(g[0] === 'doc' ? CTABS.map(x => x[0]).filter(k => !known.includes(k)) : [])].filter(k => CFN[k]); };
 // 화면 안의 보기를 모두 맨 앞으로 (날짜·학생 고르기는 그대로 둬요). 바로 가기(data-ct-go·조회 결과)는 이걸 안 거쳐서 가리킨 곳이 그대로 열려요
-function cgFirst() { kyView = 'week'; kpView = 'prog'; ktView = 'todo'; csView = 'list'; evView = 'list'; kaView = 'day'; evOpen = ''; ckOpen = ''; rsF = ''; for (const [k, v] of [['kyView', 'week'], ['kpView', 'prog'], ['ktView', 'todo'], ['csView', 'list'], ['evView', 'list']]) ls.set(k, v); }
+function cgFirst() { oneFrom = ''; kyView = 'week'; kpView = 'prog'; ktView = 'todo'; csView = 'list'; evView = 'list'; kaView = 'day'; evOpen = ''; ckOpen = ''; rsF = ''; for (const [k, v] of [['kyView', 'week'], ['kpView', 'prog'], ['ktView', 'todo'], ['csView', 'list'], ['evView', 'list']]) ls.set(k, v); }
 const cgOf = k => CGRP.find(g => cgTabs(g).includes(k)) || CGRP[0];
 {
   const _r = cRender;
@@ -3528,6 +3588,32 @@ html.school[data-theme=dark] #scRoot .tt th{background:#1e3350;color:var(--text)
 #scRoot #clsSub .cs{display:flex;flex-wrap:wrap;gap:0 4px;margin-top:6px;border-bottom:1px solid var(--line)}
 #scRoot #clsSub .cs button{border:0;background:none;color:var(--sub);font:inherit;font-size:13px;font-weight:600;padding:8px 9px;margin-bottom:-1px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
 #scRoot #clsSub .cs button.on{color:var(--main);border-color:var(--main);font-weight:800}
+/* v0.39.0 기본 시간표: 교시 시각이 칸 밖으로 나와 월요일을 덮던 것 */
+#scRoot .tt th.pt{width:84px}
+#scRoot .tt th input{display:block;box-sizing:border-box;width:100%;min-width:0;border:0;padding:2px 0;background:transparent;color:inherit;font:400 11px/1.4 inherit;font-family:inherit;text-align:center;letter-spacing:-.3px}
+#scRoot .tt td input{box-sizing:border-box;min-width:0;color:inherit}#scRoot .tt td input.lg{font-size:11.5px;letter-spacing:-.4px}#scRoot .tt td input.xl{font-size:clamp(9.5px,2.5vw,11.5px);letter-spacing:-.6px}
+#scRoot .tt :is(th,td) input:focus{outline:2px solid var(--main);outline-offset:1px;border-radius:4px}
+#scRoot .fld{box-sizing:border-box;font-size:14px}
+/* 학생 이름 단추 → 👤 한 명 보기 */
+#scRoot button.nm{border:0;background:none;padding:6px 0;margin:0;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer;text-decoration:underline dotted var(--sub);text-underline-offset:4px}
+#scRoot .onep{display:flex;gap:6px;max-width:460px}#scRoot .onep .fld{flex:1;min-width:0;margin:0;font-weight:700}#scRoot .onep button{flex:none;min-width:46px;padding:8px 0}
+#scRoot .oneg{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}#scRoot .onec{margin:0}#scRoot .onec .when{min-width:64px}
+#scRoot .ones{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 8px}#scRoot .ones>div{border:1px solid var(--line);border-radius:10px;padding:7px 4px;text-align:center;color:var(--sub);font-size:12.5px;display:flex;flex-direction:column}#scRoot .ones b{font-size:19px;line-height:1.25}#scRoot .ones .has b{color:var(--main)}#scRoot .ones small{font-size:11px;word-break:keep-all}
+@media (min-width:900px){#scRoot .oneg{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+/* 단추 키우기: 손가락으로 누르는 화면은 더 크게 */
+#scRoot .stu .chip,#scRoot .attrow .chip,#scRoot .karow .chip,#scRoot .erow .chip{min-height:34px;padding:5px 11px}
+#scRoot .stu :is(select,input),#scRoot .erow input{min-height:34px;box-sizing:border-box;background:var(--card);color:var(--text)}
+@media (max-width:700px),(pointer:coarse){
+#scRoot .chip,#scRoot #clsSub .cg .chip,#scRoot .sub .chip{min-height:38px}
+#scRoot .stu{gap:7px 6px}#scRoot .stu .nm{min-width:72px}
+#scRoot .stu .chip,#scRoot .attrow .chip,#scRoot .karow .chip,#scRoot .erow .chip{min-height:42px;min-width:46px;padding:6px 10px;font-size:14px}
+#scRoot .stu :is(select,input),#scRoot .erow input{min-height:42px;font-size:14px}
+#scRoot .bar button,#scRoot #clsSub .cs button{min-height:40px}
+#scRoot .tt th.pt{width:66px}#scRoot .tt th input{font-size:10px}
+}
+/* 어두운 화면: 빨강·주황 글자가 흐리던 것 */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #scRoot [style*="color:#e03131"]{color:#ff8787!important}:root:not([data-theme=light]) #scRoot .kdd.soon{color:#ffa94d}html.school:not([data-theme=light]) #scRoot :is(.when,.ones .has b,#clsSub .cs button.on){color:#74b4ff}}
+:root[data-theme=dark] #scRoot [style*="color:#e03131"]{color:#ff8787!important}:root[data-theme=dark] #scRoot .kdd.soon{color:#ffa94d}html.school[data-theme=dark] #scRoot :is(.when,.ones .has b,#clsSub .cs button.on){color:#74b4ff}
 </style>`);
 
 /* ===================== 딸기에 붙이기 (tools/school-tab.js) ===================== */

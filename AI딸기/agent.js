@@ -351,7 +351,7 @@
     const o = r.out;
     remember(v, o);
     if (!await botSays(tok, aiHtml(o.reply || '알겠어요!'), { think: 150 })) return;
-    const { done, wait } = await runActs(o, v);
+    const { done, wait } = await runActs(o, v.replace(/([^)])\s*\n\s*/g, '$1 '));
     if (done.length) { addEl(`<div class="muted ag-done pop">${done.map(esc).join('<br>')}</div>`); buzz(done.some(t => t.startsWith('⚠️')) ? 'fail' : 'ok'); }
     if (wait.length) {
       // 무료 모델이 허락 전인데 "넣어 뒀어요"라고 말할 때가 있어서, 허락이 필요한 일은 따로 한 줄로 분명히 (v0.23.1)
