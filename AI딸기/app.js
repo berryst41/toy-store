@@ -680,7 +680,7 @@ function briefInner(B) {
   const dTag = x => !x.due ? '' : `<span class="tag ${dDiff(x.due) <= 0 ? 'red' : ''}">${dueTxt(x.due)}</span>`;
   const MAX = B.showAll ? 99 : 6;
   const tds = B.todos.slice(0, MAX).map(x => { const i = L({ type: 'todo', x });
-    return `<div class="li td ${x.done ? 'done' : ''}" data-bl="${i}"><button class="ck" data-ck="${i}" aria-label="${x.done ? '다시 할 일로' : '끝냄'}">${ic('check', 13, 3.4)}</button><span class="tx">${x.src === 'cool' ? '📨 ' : ''}${esc(x.title)}${x.isNew ? ' ✨' : ''}</span>${x.done ? '' : dTag(x)}</div>`; }).join('')
+    return `<div class="li td ${x.done ? 'done' : ''}${x === B.popNow ? ' now' : ''}" data-bl="${i}"><button class="ck" data-ck="${i}" aria-label="${x.done ? '다시 할 일로' : '끝냄'}">${ic('check', 13, 3.4)}</button><span class="tx">${x.src === 'cool' ? '📨 ' : ''}${esc(x.title)}${x.isNew ? ' ✨' : ''}</span>${x.done ? '' : dTag(x)}</div>`; }).join('')
     + (B.todos.length > MAX ? `<button class="more" data-bf="all">그 밖에 ${B.todos.length - MAX}개 더 보기 ⌄</button>` : B.showAll && B.todos.length > 6 ? '<button class="more" data-bf="all">접기 ⌃</button>' : '');
   const M = B.mail, cnt = M?.cnt || {};
   const pills = Object.keys(MAILCAT).filter(k => cnt[k]).map(k => `<span class="mp">${MAILCAT[k]} ${cnt[k]}</span>`).join('');
@@ -749,7 +749,8 @@ function reviveBriefs(root) {
 }
 // 할 일 체크 → AI 비서(ai_items) / 쿨메신저(ai_cool)에도 그대로
 async function toggleTodo(B, x, redraw) {
-  const was = !!x.done; x.done = !was; redraw();
+  const was = !!x.done; x.done = !was;
+  B.popNow = x; redraw(); B.popNow = null; // 카드를 통째로 다시 그려도 방금 누른 칸만 움직이게
   if (x.done) { setState('happy'); buzz('ok'); later(() => setState(''), 1200); } else buzz();
   if (!B.real) { toast(x.done ? '끝! 🎉 (둘러보기라 저장은 안 해요)' : '다시 할 일로 돌렸어요'); return true; }
   let error = null;
