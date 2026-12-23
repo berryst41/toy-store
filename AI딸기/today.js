@@ -47,11 +47,11 @@
 
   function drawTodo(D) {
     const t = ymd(), items = [];
-    for (const x of D.todos) if (x.kind !== 'remember') items.push({ k: 'own:' + x.id, title: x.title, due: x.due || '', done: !!x.done, doneAt: x.doneAt || '', src: '', om: isOther(x) });
+    for (const x of D.todos) if (x.kind !== 'remember') items.push({ k: 'own:' + x.id, title: (x.star ? '⭐ ' : '') + x.title, star: !!x.star, due: x.due || '', done: !!x.done, doneAt: x.doneAt || '', src: x.memo ? '📝 ' + esc(x.memo.replace(/\s*\n\s*/g, ' ').slice(0, 60)) : '', om: isOther(x) });
     for (const c of D.cool) if (c.kind === 'todo') items.push({ k: 'cool:' + c.id, title: c.text, due: c.due || '', done: !!c.done, src: `📨 쿨메신저${c.sender ? ' · ' + esc(c.sender) : ''}`, om: isOther({ ...c, src: 'cool' }) });
     for (const g of D.gtasks) items.push({ k: 'gt:' + g.id, title: g.title, due: g.due || '', done: false, src: `☑️ 구글${g.label ? ' · ' + esc(g.label) : ''}`, om: isOther({ ...g, src: 'g' }) });
-    const others = items.filter(x => !x.done && x.om), open = items.filter(x => !x.done && !x.om), row = x => tRow(x.k, x.title, [x.due ? dueLab(x.due) : '', x.src].filter(Boolean).join(' · '), { done: x.done, late: x.due && x.due < t && !x.done });
-    const by = (a, b) => (a.due || '9').localeCompare(b.due || '9') || a.title.localeCompare(b.title);
+    const others = items.filter(x => !x.done && x.om), open = items.filter(x => !x.done && !x.om), row = x => tRow(x.k, x.title, [x.due ? dueLab(x.due) + (dDiff(x.due) > 1 && !x.done ? ` · D-${dDiff(x.due)}` : '') : '', x.src].filter(Boolean).join(' · '), { done: x.done, late: x.due && x.due < t && !x.done });
+    const by = (a, b) => (b.star ? 1 : 0) - (a.star ? 1 : 0) || (a.due || '9').localeCompare(b.due || '9') || a.title.localeCompare(b.title);
     const late = open.filter(x => x.due && x.due < t).sort(by), now = open.filter(x => x.due === t).sort(by), soon = open.filter(x => x.due > t).sort(by), none = open.filter(x => !x.due).sort(by);
     const done = items.filter(x => x.done && x.k.startsWith('own:') && (x.doneAt || t) >= addD(t, -7));
     const remember = [...D.todos.filter(x => x.kind === 'remember' && !x.done && !isOther(x)).map(x => tRow('own:' + x.id, x.title, '', { ck: true })),
@@ -130,10 +130,11 @@
   }
   function editTodo(x) {
     const el = sheet(`<div class="sh-h"><b>✏️ 할 일</b></div><input class="field" id="teT" value="${esc(x.title)}"><label class="muted">마감</label><input class="field" id="teD" type="date" value="${esc(x.due || '')}">
+      <label class="muted"><input type="checkbox" id="teS" ${x.star ? 'checked' : ''}> ⭐ 중요 (맨 위로)</label><input class="field" id="teN" placeholder="메모" value="${esc((x.memo || '').replace(/\s*\n\s*/g, ' '))}">
       <div class="btns"><button class="btn white" data-e="del">🗑️ 지우기</button><button class="btn white" data-e="done">${x.done ? '↩️ 다시 하기' : '✔️ 끝냄'}</button><button class="btn berry" data-e="save">저장</button></div>`);
     el.onclick = async e => {
       const b = e.target.closest('[data-e]')?.dataset.e; if (!b) return; buzz();
-      if (b === 'save') { const title = $('#teT').value.trim() || x.title, due = $('#teD').value; Store.put('todo', { ...x, title, due: okDate(due) ? due : '' }); log(`☑️ 할 일 바꿈: ${title}`); toast('저장했어요'); }
+      if (b === 'save') { const title = $('#teT').value.trim() || x.title, due = $('#teD').value; const n = $('#teN').value.trim(), memo = n === (x.memo || '').replace(/\s*\n\s*/g, ' ') ? x.memo || '' : n; Store.put('todo', { ...x, title, due: okDate(due) ? due : '', star: $('#teS').checked, memo }); log(`☑️ 할 일 바꿈: ${title}`); toast('저장했어요'); }
       if (b === 'done') { Store.put('todo', { ...x, done: !x.done, doneAt: x.done ? '' : ymd() }); toast(x.done ? '다시 할 일로 돌렸어요' : '수고했어요! 🎉'); }
       if (b === 'del') { $('.sh-scrim')?.remove(); if (!await guard({ title: '할 일 지우기', rows: [['할 일', x.title]], warn: 'AI 비서에서도 지워져요.', danger: true })) return; Store.remove('todo', x.id); log(`🗑️ 할 일 지움: ${x.title}`); toast('🗑️ 지웠어요'); }
       $('.sh-scrim')?.remove();
