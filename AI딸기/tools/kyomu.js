@@ -188,7 +188,7 @@ $('pClass').addEventListener('input', e => {
   if (t.dataset.kn) {
     t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
     clearTimeout(kyT[t.dataset.kn]);
-    kyT[t.dataset.kn] = setTimeout(() => { const [d, p] = t.dataset.kn.split(':'); kySetMemo(d, +p, t.value.trim()); }, 700);
+    kyT[t.dataset.kn] = setTimeout(() => { const [d, p] = t.dataset.kn.split(':'); kySetMemo(d, +p, t.value.trim()); kyHints(); }, 700);
   }
 });
 $('pClass').addEventListener('change', e => {
