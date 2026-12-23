@@ -2459,7 +2459,7 @@ function kyMonthHTML() {
   h += `<div class="hint" style="margin-bottom:6px">날짜를 누르면 그 주 🗓️ 주간 수업으로 가요.</div><div class="kymon"><div class="kymh">월</div><div class="kymh">화</div><div class="kymh">수</div><div class="kymh">목</div><div class="kymh">금</div>`;
   for (let mon = monOf(first); mon <= last; mon = addDays(mon, 7)) for (let i = 0; i < 5; i++) {
     const d = addDays(mon, i), out = d.slice(0, 7) !== kyMonth, off = !schoolDay(d), tt = ttFor(d), o = LSN(d) || {};
-    const lines = out ? [] : tt.map((s, p) => s || o.n?.[p] ? `<div class="kyml"><b>${p + 1}</b> ${esc(s || '')}</div>${o.n?.[p] ? `<div class="kymm" title="${esc(o.n[p])}">${esc(o.n[p].replace(/\s*\n\s*/g, ' '))}</div>` : ''}` : '').filter(Boolean);
+    const lines = out ? [] : tt.map((s, p) => s || o.n?.[p] ? `<div class="kyml"><b>${p + 1}</b> ${esc(sjShort(s))}</div>${o.n?.[p] ? `<div class="kymm" title="${esc(o.n[p])}">${esc(o.n[p].replace(/\s*\n\s*/g, ' '))}</div>` : ''}` : '').filter(Boolean);
     h += `<div class="kymc${out ? ' out' : ''}${d === t ? ' now' : ''}${off ? ' off' : ''}" data-kyd="${d}"><div class="kymd">${+d.slice(8)}${off && !out && offName(d) ? ` <small>${esc(offName(d))}</small>` : ''}</div>${lines.join('')}</div>`;
   }
   return h + '</div>';
@@ -2467,11 +2467,14 @@ function kyMonthHTML() {
 function cKyTT() { return kyTabs() + (kyView === 'month' ? kyMonthHTML() : kyView === 'base' ? cTT() : kyWeek()); }
 CFN.tt = cKyTT;
 
-// ☀️ 오늘 화면 시간표에도 수업 메모를 같이 (school.js ttTable 바꾸기)
+// ☀️ 오늘 화면 시간표: 과목 아래에 수업 메모 칸 — 여기서 바로 적어요(저장은 📚 시간표와 같은 data-kn, v0.36.2)
+// 보일 때만 과목 이름 줄이기: 자율·자치활동 → 자율, 동아리활동 → 동아리 (저장된 이름·시수 계산은 그대로)
+const sjShort = s => { const t = String(s || '').trim(); return /^자율.{0,3}자치/.test(t) ? '자율' : t.replace(/^(자율|동아리|진로|봉사)\s*활동$/, '$1'); };
+const kyMemoBox = (d, i, sj, o) => { const v = o.n?.[i] || '', pv = v ? null : kyPrev(d, i, sj); return `<textarea class="kyn kyt" data-kn="${d}:${i}" rows="1" aria-label="${i + 1}교시 수업 메모" placeholder="${esc(pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : '✏️ 수업 메모')}">${esc(v)}</textarea>`; };
 ttTable = d => {
-  const tt = ttFor(d), ps = ttCfg().periods, np = d === today() ? nowPeriod() : -1, o = LSN(d) || {};
+  const tt = ttFor(d), np = d === today() ? nowPeriod() : -1, o = LSN(d) || {};
   if (!tt.some(Boolean)) return '<div class="box"><div class="none">시간표가 없어요 — 📚 시간표에서 넣거나 나이스에서 받아요</div></div>';
-  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:64px">${i + 1}교시</th><td style="font-weight:600;text-align:left">${esc(x || '-')}${o.n?.[i] ? `<div style="font-weight:400;font-size:12.5px;color:var(--sub);white-space:pre-wrap">${esc(o.n[i])}</div>` : ''}</td><td style="width:100px;color:var(--sub);font-size:12px">${esc(ps[i] || '')}</td></tr>`).join('')}</tbody></table>`;
+  return `<table class="tt" style="border-radius:12px;overflow:hidden"><tbody>${tt.map((x, i) => `<tr class="${i === np ? 'now' : ''}"><th style="width:54px">${i + 1}교시</th><td><div class="kyr"><b>${esc(sjShort(x) || '-')}</b>${x || o.n?.[i] ? kyMemoBox(d, i, x, o) : ''}</div></td></tr>`).join('')}</tbody></table>`; // 교시 시각은 📚 시간표(주간 수업·기본)에만 (사용자 요청 v0.36.2)
 };
 
 // 📷 주간학습안내 사진·PDF → AI가 그 주 과목과 배울 내용을 읽어요 (무료 제미나이, 학생 이름 없음)
@@ -2565,21 +2568,27 @@ function kyHints() {
   SC_ROOT.querySelectorAll('textarea.kyn').forEach(t => {
     if (t.value) return;
     const [d, p] = t.dataset.kn.split(':'), sj = ttFor(d)[+p] || '', pv = kyPrev(d, +p, sj);
-    t.placeholder = pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? '수업 메모' : '';
+    t.placeholder = pv ? `지난 차시 ${mdOf(pv.d)}: ${pv.t}` : sj ? (t.classList.contains('kyt') ? '✏️ 수업 메모' : '수업 메모') : '';
   });
 }
-const kyT = {};
+const kyT = {}, kyWait = new Map();
 $('pClass').addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.kn) {
-    t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
+    t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px';
     clearTimeout(kyT[t.dataset.kn]);
-    kyT[t.dataset.kn] = setTimeout(() => { const [d, p] = t.dataset.kn.split(':'); kySetMemo(d, +p, t.value.trim()); kyHints(); }, 700);
+    kyT[t.dataset.kn] = setTimeout(() => kyMemoSave(t), 700);
+    kyWait.set(t.dataset.kn, t);
   }
 });
+// 적다가 바로 앱을 닫거나 다른 앱으로 가도 저장돼요
+function kyMemoSave(t) { const k = t.dataset.kn; clearTimeout(kyT[k]); kyWait.delete(k); const [d, p] = k.split(':'); kySetMemo(d, +p, t.value.trim()); kyHints(); }
+const kyFlush = () => { for (const t of [...kyWait.values()]) kyMemoSave(t); };
+addEventListener('pagehide', kyFlush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) kyFlush(); });
 $('pClass').addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.kn) { clearTimeout(kyT[t.dataset.kn]); const [d, p] = t.dataset.kn.split(':'); kySetMemo(d, +p, t.value.trim()); kyHints(); t.classList.add('saved'); setTimeout(() => t.classList.remove('saved'), 900); }
+  if (t.dataset.kn) { kyMemoSave(t); t.classList.add('saved'); setTimeout(() => t.classList.remove('saved'), 900); }
   else if (t.dataset.ks) { const [d, p] = t.dataset.ks.split(':'); kySetSubj(d, +p, t.value.trim()); cRender(); }
   else if (t.id === 'kyImpF' && t.files?.[0]) { const f = t.files[0]; t.value = ''; kyImpFile(f); }
   else if (t.id === 'kyImpSubj' && kyImp) { kyImp.subj = t.value.trim(); cRender(); }
@@ -2588,7 +2597,7 @@ $('pClass').addEventListener('change', e => {
 // 메모 칸 높이를 글에 맞춰요
 {
   const _after = window.cAfter;
-  window.cAfter = tab => { _after?.(tab); if (tab === 'tt') SC_ROOT.querySelectorAll('textarea.kyn').forEach(t => { if (t.value) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } }); };
+  window.cAfter = tab => { _after?.(tab); if (tab === 'tt' || tab === 'today') SC_ROOT.querySelectorAll('textarea.kyn').forEach(t => { if (t.value) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } }); };
 }
 
 /* ===================== K2 📖 진도표: 📊 시수 · 📝 수업 기록 · 하루 칸에서 진도 한 번에 ===================== */
@@ -3470,6 +3479,12 @@ const cgOf = k => CGRP.find(g => cgTabs(g).includes(k)) || CGRP[0];
   });
 }
 document.head.insertAdjacentHTML('beforeend', `<style id="kyCss6">
+#scRoot .kyr{display:flex;align-items:center;gap:6px;padding:0 3px}#scRoot .kyr b{flex:0 0 3.2em;text-align:center;font-weight:600;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
+#scRoot textarea.kyt{display:block;flex:1;width:auto;min-width:0;min-height:0;margin:0;padding:5px 7px;border:1px dashed var(--line);border-radius:8px;background:transparent;font-size:13px;font-weight:400;line-height:1.4;resize:none;overflow:hidden}
+#scRoot textarea.kyt:placeholder-shown{white-space:nowrap}
+@media (prefers-color-scheme:dark){html.school:not([data-theme=light]) #scRoot .tt th{background:#1e3350;color:var(--text)}}
+html.school[data-theme=dark] #scRoot .tt th{background:#1e3350;color:var(--text)}
+#scRoot textarea.kyt:focus{border-style:solid;border-color:var(--main)}
 #scRoot #clsSub{display:block;padding:0;margin-bottom:10px}
 #scRoot #clsSub .cg{display:flex;flex-wrap:wrap;gap:6px}
 #scRoot #clsSub .cg .chip{font-size:13.5px;padding:7px 12px}
@@ -3579,9 +3594,9 @@ function scTTNow() { // 지금 몇 교시인지 · 쉬는 시간이면 다음 �
   const d = today(); if (!schoolDay(d)) return '오늘은 쉬는 날';
   const tt = ttFor(d), ps = ttCfg().periods, np = nowPeriod(), n = tt.filter(Boolean).length; if (!n) return '';
   const memo = i => { scTTMemo = LSN(d)?.n?.[i] || ''; return i; };
-  if (np >= 0 && tt[np]) return memo(np), `지금 ${np + 1}교시 <b>${esc(tt[np])}</b>`;
+  if (np >= 0 && tt[np]) return memo(np), `지금 ${np + 1}교시 <b>${esc(sjShort(tt[np]))}</b>`;
   const t = new Date(), now = t.getHours() * 60 + t.getMinutes(), nx = tt.findIndex((x, i) => x && ttMins((ps[i] || '').split('-')[0]) > now);
-  return nx >= 0 ? `다음 ${memo(nx) + 1}교시 <b>${esc(tt[nx])}</b>` : '오늘 수업 끝';
+  return nx >= 0 ? `다음 ${memo(nx) + 1}교시 <b>${esc(sjShort(tt[nx]))}</b>` : '오늘 수업 끝';
 }
 const scTTBtn = () => { const now = scTTNow(); return `<button class="sugbar" id="scTT" data-sctt="1"><span>📚 시간표 보기</span>${now ? `<small>${now}</small>` : ''}${scTTMemo ? `<em>✏️ ${esc(scTTMemo)}</em>` : ''}</button>`; };
 function scTTShow() {
@@ -3593,16 +3608,16 @@ setInterval(() => { if (!document.hidden) scTTShow(); }, 30e3); // 교시가 바
 Store.on(() => setTimeout(scTTShow, 400)); // 수업 메모·시간표를 고치면 단추에도 바로(누르는 중에 바뀌지 않게 조금 뒤에)
 let ttPopDay = '', ttPopView = ls.get('ttPop', 'day');
 function ttPopHtml() {
-  const ps = ttCfg().periods, t = today(), np = nowPeriod(), wk = ttPopView === 'week', mon = monOf(ttPopDay);
+  const t = today(), np = nowPeriod(), wk = ttPopView === 'week', mon = monOf(ttPopDay);
   const head = `<div class="sh-h"><b>📚 시간표</b><span class="ttp-v"><button class="chip ${wk ? '' : 'on'}" data-ttv="day">하루</button><button class="chip ${wk ? 'on' : ''}" data-ttv="week">한 주</button></span></div>
     <div class="ttp-n"><button class="chip" data-ttd="-1" aria-label="앞">‹</button><b>${wk ? `${dLabel(mon)} ~ ${dLabel(addDays(mon, 4))}` : `${dLabel(ttPopDay)}`}</b><button class="chip" data-ttd="0">오늘</button><button class="chip" data-ttd="1" aria-label="뒤">›</button></div>`;
   let body;
   if (wk) {
     const ds = [0, 1, 2, 3, 4].map(i => addDays(mon, i)), tb = ds.map(d => schoolDay(d) ? ttFor(d) : []), nt = ds.map(d => LSN(d)?.n || {}), n = Math.max(0, ...tb.map(x => x.reduce((m, v, i) => v ? i + 1 : m, 0)));
-    body = n ? `<table class="ttp-w"><tr><th></th>${ds.map((d, i) => `<th class="${d === t ? 'on' : ''}">${'월화수목금'[i]}</th>`).join('')}</tr>${Array.from({ length: n }, (_, i) => `<tr><th>${i + 1}</th>${tb.map((x, k) => `<td class="${ds[k] === t ? 'on' : ''}${ds[k] === t && i === np ? ' now' : ''}">${esc(x[i] || '')}${x[i] && nt[k][i] ? `<small>${esc(nt[k][i])}</small>` : ''}</td>`).join('')}</tr>`).join('')}</table>` : '';
+    body = n ? `<table class="ttp-w"><tr><th></th>${ds.map((d, i) => `<th class="${d === t ? 'on' : ''}">${'월화수목금'[i]}</th>`).join('')}</tr>${Array.from({ length: n }, (_, i) => `<tr><th>${i + 1}</th>${tb.map((x, k) => `<td class="${ds[k] === t ? 'on' : ''}${ds[k] === t && i === np ? ' now' : ''}">${esc(sjShort(x[i]))}${x[i] && nt[k][i] ? `<small>${esc(nt[k][i])}</small>` : ''}</td>`).join('')}</tr>`).join('')}</table>` : '';
   } else {
     const tt = schoolDay(ttPopDay) ? ttFor(ttPopDay) : [], notes = LSN(ttPopDay)?.n || {};
-    body = tt.map((x, i) => x ? `<div class="ttp-r ${ttPopDay === t && i === np ? 'now' : ''}"><i>${i + 1}</i><div><b>${esc(x)}</b>${notes[i] ? `<small>${esc(notes[i])}</small>` : ''}</div><span>${esc(ps[i] || '')}</span></div>` : '').join('');
+    body = tt.map((x, i) => x ? `<div class="ttp-r ${ttPopDay === t && i === np ? 'now' : ''}"><i>${i + 1}</i><div><b>${esc(sjShort(x))}</b>${notes[i] ? `<small>${esc(notes[i])}</small>` : ''}</div></div>` : '').join('');
     if (!body && !schoolDay(ttPopDay)) body = '<p class="muted" style="text-align:center;padding:18px 0">수업이 없는 날이에요</p>';
   }
   return head + (body || '<p class="muted" style="text-align:center;padding:18px 0">시간표가 아직 없어요. 아래 단추로 넣어 주세요</p>')
@@ -3634,7 +3649,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="scTTCss">
 .ttp .sh-h b{flex:1}.ttp-v{display:flex;gap:6px}.ttp .chip{min-height:34px}.ttp .chip.on{background:var(--berry);color:#fff;border-color:var(--berry)}
 .ttp-n{display:flex;align-items:center;gap:6px;margin-bottom:8px}.ttp-n b{flex:1}
 .ttp-r{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;border-bottom:1px solid var(--line)}
-.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0}.ttp-r b{font-size:var(--fs-tm)}.ttp-r small{display:block;color:var(--gray);font-size:var(--fs-cap)}.ttp-r span{color:var(--gray);font-size:var(--fs-xs)}
+.ttp-r i{font-style:normal;font-weight:800;color:var(--gray);width:18px;text-align:center}.ttp-r div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.ttp-r b{flex:0 0 3.2em;text-align:center;font-size:var(--fs-tm);word-break:keep-all;overflow-wrap:anywhere}.ttp-r small{flex:1;min-width:0;white-space:pre-wrap;color:var(--gray);font-size:var(--fs-cap)}
 .ttp-r.now{background:var(--berry);border-color:transparent}.ttp-r.now *{color:#fff}
 .ttp-w{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center}.ttp-w tr>:first-child{width:24px}
 .ttp-w th{font-size:var(--fs-cap);color:var(--gray);padding:4px 0}.ttp-w th.on{color:var(--berry)}
