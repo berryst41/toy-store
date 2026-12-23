@@ -564,7 +564,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 html.school #scRoot{--main:#1c6fc4;--soft:#e3f0fc}
 #scRoot .page{display:none}#scRoot .page.on{display:block}
 .scpills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px 0 10px;padding-bottom:2px}
-.scpills button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:99px;padding:7px 13px;font-size:var(--fs-cap);font-weight:700;font-family:inherit;cursor:pointer}
+.scpills button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:11px;padding:7px 13px;font-size:var(--fs-cap);font-weight:700;font-family:inherit;cursor:pointer}
 .scpills button.on{background:var(--main,var(--berry));color:#fff;border-color:transparent}
 #scRoot .scpills button.on{background:var(--main)}
 .sc-login{background:var(--warnBg);color:var(--warnText);border-radius:12px;padding:9px 12px;margin:0 0 10px;font-size:var(--fs-cap)}
