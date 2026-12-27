@@ -56,7 +56,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .q em{font-style:normal;color:var(--gold)}
 .sub{color:var(--dim);font-size:clamp(15px,1.6vw,22px);margin:0;text-wrap:balance}
 .big{font-family:var(--display);font-size:clamp(48px,10vw,140px);line-height:1.05;margin:0;text-shadow:4px 4px 0 var(--pink)}
-.part-ttl{font-family:var(--body);font-weight:900;font-size:clamp(44px,9vw,124px);line-height:1.15;word-break:keep-all}
+.part-ttl{font-family:var(--body);font-weight:900;font-size:clamp(44px,min(9vw,14vh),124px);line-height:1.15;word-break:keep-all}
+.qcount{font-weight:900;font-size:clamp(24px,3.4vw,46px);line-height:1.2;color:#14151b;background:var(--gold);border-radius:14px;padding:8px 26px}
 .btn{font-family:var(--body);font-weight:700;font-size:clamp(18px,2vw,26px);padding:12px 26px;border-radius:14px;border:3px solid #fff;background:var(--pink);color:#fff;box-shadow:0 6px 0 #3f2a75}
 .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #3f2a75}
 .btn.cyan{background:var(--cyan);color:#001a20;box-shadow:0 6px 0 #0b8ea0}
@@ -361,12 +362,12 @@ const BALANCE = [
 ];
 
 // 3부. 몸으로 말해요 제시어 (한 판 60초)
-const BODY_WORDS = ['슈퍼 마리오','피카츄','팩맨','테트리스','카트라이더','앵그리버드','두더지 잡기','인형 뽑기','펀치 기계','펌프','농구','다트','볼링','당구','탁구','낚시','가위바위보','제기차기','팽이치기','딱지치기','줄넘기','줄다리기','공기놀이','윷놀이','숨바꼭질','무궁화 꽃이 피었습니다','닭싸움','팔씨름','참참참','림보','코끼리 코','젠가','칠판','급식','채점','청소','피구','리코더','지각','출석 부르기'];
+const BODY_WORDS = ['슈퍼 마리오','피카츄','팩맨','테트리스','카트라이더','앵그리버드','두더지 잡기','인형 뽑기','펀치 기계','펌프','농구','다트','볼링','당구','탁구','낚시','가위바위보','제기차기','팽이치기','딱지치기','줄넘기','줄다리기','공기놀이','윷놀이','숨바꼭질','무궁화 꽃이 피었습니다','닭싸움','팔씨름','참참참','림보','코끼리 코','젠가','칠판','급식','채점','청소','피구','리코더','지각','출석 부르기','발표','시험','가위질','지휘자','체조','축구','야구','배구','골프','스키','스케이트','수영','양궁','태권도','씨름','역도','훌라후프','그네','시소','미끄럼틀','비눗방울','종이비행기','요요','주사위','좀비','로봇','닌자','마술사','공룡','총싸움'];
 
 // 시상 이름
 // 시상은 맨 마지막에 한 번, 전체 점수 합계로 해요
 const PARTS = [
-  {id:'lol',     no:'1부',     title:'롤 퀴즈',          desc:'챔피언 이름 · 모자이크 · 스킬 이름'},
+  {id:'lol',     no:'1부',     title:'롤 퀴즈',          desc:'챔피언 이름 8 · 모자이크 3 · 스킬 이름 4'},
   {id:'song',    no:'2부',     title:'노래 맞히기',      desc:'K-pop 20문제(듣기 15 · 가사 5) + 게임 BGM 10문제'},
   {id:'balance', no:'쉬어가기', title:'교사 밸런스 게임', desc:'둘 중 하나만 고른다면? 점수 없이 손 들기', noScore:true},
   {id:'body',    no:'3부',     title:'몸으로 말해요',    desc:'팀마다 60초! 제시어를 몸으로 설명하기'},
@@ -479,6 +480,15 @@ function whereText(s){
   return `${p.no} ${p.title}` + (k>=0 ? ` · ${k+1} / ${same.length}` : '');
 }
 
+// 부·라운드 시작 화면에 보여 줄 문제 수 (문제를 바꾸면 저절로 맞춰짐)
+function countText(s){
+  if (s.part==='body') return '팀마다 60초 한 판씩';
+  let n=0;
+  if (s.type==='part') n = slides.filter(x=>x.part===s.part && QUIZ.includes(x.type)).length;
+  else for (let i=slides.indexOf(s)+1; i<slides.length && QUIZ.includes(slides[i].type); i++) n++;
+  return (s.type==='part'?'총 ':'')+n+'문제';
+}
+
 function chip(id,name,small){
   return `<div class="chip${small?' small':''}"><img src="${IMG}sq_${id}.png" alt=""><span>${esc(name)}</span></div>`;
 }
@@ -509,12 +519,13 @@ function render(){
     const p = PARTS.find(p=>p.id===s.part);
     v.innerHTML = `<div class="eyebrow">STAGE ${PARTS.indexOf(p)+1}</div>
       <h1 class="big part-ttl">${p.no}<br>${p.title}</h1>
+      <div class="qcount">${countText(s)}</div>
       <p class="sub">${p.desc}</p>
       <div class="trophy">${p.noScore?'점수 없이 쉬어 가요':'🏆 점수는 맨 마지막 시상식에서 합쳐요'}</div>`;
   }
 
   else if (s.type==='subpart'){
-    v.innerHTML = `<div class="eyebrow">NEXT ROUND</div><h1 class="q">${s.t}</h1><p class="sub">${s.d}</p>`;
+    v.innerHTML = `<div class="eyebrow">NEXT ROUND</div><h1 class="q">${s.t}</h1><div class="qcount">${countText(s)}</div><p class="sub">${s.d}</p>`;
   }
 
   else if (s.type==='list'){
@@ -610,8 +621,10 @@ function render(){
   }
 
   else if (s.type==='body'){
-    let words = store.get('bodyLeft3', null);
-    if (!Array.isArray(words) || !words.length) words = [...BODY_WORDS].sort(()=>Math.random()-.5);
+    const shuffle = a=>{ a=[...a]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } return a };
+    // words=아직 안 나온 말, passed=패스했거나 시간이 끝나 못 맞힌 말(안 나온 말을 다 쓴 뒤에만 다시 나옴)
+    let words = store.get('bodyLeft4', null), passed = store.get('bodyPass4', []), now = null;
+    if (!Array.isArray(words)) words = shuffle(BODY_WORDS);
     let team = 0, left = 60, timer = null, got = 0;
     v.innerHTML = `<div class="eyebrow">BODY TALK · 60초</div>
       <h1 class="q" style="font-size:clamp(26px,3.6vw,48px)">몸으로 말해요</h1>
@@ -623,12 +636,13 @@ function render(){
     const drawTeams=()=>{ $('#bteams').innerHTML = teams.map((t,i)=>`<button class="tbtn" data-i="${i}" style="${i===team?'border-color:'+COLORS[i%COLORS.length]+';border-width:3px;font-weight:900':''}">${esc(t.name)}</button>`).join('');
       $('#bteams').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(timer) return; team=Number(b.dataset.i); drawTeams() }) };
     drawTeams();
-    const next=()=>{ if(!words.length) words=[...BODY_WORDS].sort(()=>Math.random()-.5); $('#bword').textContent=words.pop(); store.set('bodyLeft3',words) };
-    const stop=()=>{ clearInterval(timer); timer=null; $('#bok').disabled=true; $('#bpass').disabled=true; $('#bstart').disabled=false; $('#bstart').textContent='다음 팀 시작'; $('#bword').textContent=`끝! ${teams[team].name} ${got}개`; };
+    const saveWords=()=>{ store.set('bodyLeft4',words); store.set('bodyPass4',passed) };
+    const next=()=>{ if(!words.length){ words=shuffle(passed.length?passed.filter(w=>w!==now):BODY_WORDS.filter(w=>w!==now)); passed=passed.filter(w=>w===now); if(!words.length){ words=shuffle(BODY_WORDS.filter(w=>w!==now)); passed=[] } } now=words.pop(); $('#bword').textContent=now; saveWords() };
+    const stop=()=>{ passed.push(now); saveWords(); clearInterval(timer); timer=null; $('#bok').disabled=true; $('#bpass').disabled=true; $('#bstart').disabled=false; $('#bstart').textContent='다음 팀 시작'; $('#bword').textContent=`끝! ${teams[team].name} ${got}개`; };
     $('#bstart').onclick=()=>{ left=60; got=0; $('#bgot').textContent=0; $('#bclock').textContent=60; $('#bstart').disabled=true; $('#bok').disabled=false; $('#bpass').disabled=false; next();
       timer=setInterval(()=>{ left--; $('#bclock').textContent=left; if(left<=0) stop() },1000) };
     $('#bok').onclick=()=>{ got++; $('#bgot').textContent=got; scores.body=scores.body||[]; scores.body[team]=(scores.body[team]||0)+1; store.set('scores',scores); renderTeams(); next() };
-    $('#bpass').onclick=next;
+    $('#bpass').onclick=()=>{ passed.push(now); next() };
     cleanup=()=>clearInterval(timer);
   }
 
@@ -738,7 +752,7 @@ $('#formTeams').onsubmit=()=>{
 let resetArm=false;
 $('#resetScores').onclick=e=>{
   if(!resetArm){ resetArm=true; e.target.textContent='한 번 더 누르면 지워져요'; setTimeout(()=>{resetArm=false;e.target.textContent='점수 모두 0으로'},3000); return }
-  scores={}; store.set('scores',scores); resetArm=false; e.target.textContent='점수 모두 0으로'; render();
+  scores={}; store.set('scores',scores); store.set('bodyLeft4',null); store.set('bodyPass4',[]); resetArm=false; e.target.textContent='점수 모두 0으로'; render();
 };
 
 /* ==========================================================
@@ -815,8 +829,8 @@ function qText(s){
   if (s.type==='body') return '몸으로 말해요 (제시어는 큰 화면에 나와요)';
   if (s.type==='lyric') return `가사: ${LYRICS[s.i].l}`;
   if (s.type==='club') return strip(CLUB[s.i].q);
-  if (s.type==='part') return PARTS.find(p=>p.id===s.part).title+' 시작';
-  if (s.type==='subpart') return s.t;
+  if (s.type==='part') return PARTS.find(p=>p.id===s.part).title+' 시작 ('+countText(s)+')';
+  if (s.type==='subpart') return s.t+' ('+countText(s)+')';
   return s.type==='final' ? '최종 순위' : '처음 화면';
 }
 function aText(s){
