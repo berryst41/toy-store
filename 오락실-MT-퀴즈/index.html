@@ -361,7 +361,7 @@ const BALANCE = [
 ];
 
 // 3부. 몸으로 말해요 제시어 (한 판 60초)
-const BODY_WORDS = ['슈퍼 마리오','피카츄','팩맨','테트리스','카트라이더','앵그리버드','배틀그라운드','두더지 잡기','인형 뽑기','펀치 기계','농구 게임','펌프','다트','볼링','당구','탁구','에어하키','낚시 게임','가위바위보','제기차기','팽이치기','딱지치기','줄넘기','줄다리기','공기놀이','윷놀이','숨바꼭질','무궁화 꽃이 피었습니다','닭싸움','팔씨름','말뚝박기','고무줄놀이','눈싸움','수건돌리기','참참참','림보','코끼리 코','젠가','할리갈리','보물찾기'];
+const BODY_WORDS = ['슈퍼 마리오','피카츄','팩맨','테트리스','카트라이더','앵그리버드','두더지 잡기','인형 뽑기','펀치 기계','펌프','농구','다트','볼링','당구','탁구','낚시','가위바위보','제기차기','팽이치기','딱지치기','줄넘기','줄다리기','공기놀이','윷놀이','숨바꼭질','무궁화 꽃이 피었습니다','닭싸움','팔씨름','참참참','림보','코끼리 코','젠가','칠판','급식','채점','청소','피구','리코더','지각','출석 부르기'];
 
 // 시상 이름
 // 시상은 맨 마지막에 한 번, 전체 점수 합계로 해요
@@ -610,7 +610,7 @@ function render(){
   }
 
   else if (s.type==='body'){
-    let words = store.get('bodyLeft2', null);
+    let words = store.get('bodyLeft3', null);
     if (!Array.isArray(words) || !words.length) words = [...BODY_WORDS].sort(()=>Math.random()-.5);
     let team = 0, left = 60, timer = null, got = 0;
     v.innerHTML = `<div class="eyebrow">BODY TALK · 60초</div>
@@ -623,7 +623,7 @@ function render(){
     const drawTeams=()=>{ $('#bteams').innerHTML = teams.map((t,i)=>`<button class="tbtn" data-i="${i}" style="${i===team?'border-color:'+COLORS[i%COLORS.length]+';border-width:3px;font-weight:900':''}">${esc(t.name)}</button>`).join('');
       $('#bteams').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(timer) return; team=Number(b.dataset.i); drawTeams() }) };
     drawTeams();
-    const next=()=>{ if(!words.length) words=[...BODY_WORDS].sort(()=>Math.random()-.5); $('#bword').textContent=words.pop(); store.set('bodyLeft2',words) };
+    const next=()=>{ if(!words.length) words=[...BODY_WORDS].sort(()=>Math.random()-.5); $('#bword').textContent=words.pop(); store.set('bodyLeft3',words) };
     const stop=()=>{ clearInterval(timer); timer=null; $('#bok').disabled=true; $('#bpass').disabled=true; $('#bstart').disabled=false; $('#bstart').textContent='다음 팀 시작'; $('#bword').textContent=`끝! ${teams[team].name} ${got}개`; };
     $('#bstart').onclick=()=>{ left=60; got=0; $('#bgot').textContent=0; $('#bclock').textContent=60; $('#bstart').disabled=true; $('#bok').disabled=false; $('#bpass').disabled=false; next();
       timer=setInterval(()=>{ left--; $('#bclock').textContent=left; if(left<=0) stop() },1000) };
