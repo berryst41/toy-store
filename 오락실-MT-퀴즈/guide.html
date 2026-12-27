@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>오락실 MT 퀴즈쇼 진행자 설명서</title>
+<link rel="icon" href="img/sq_Teemo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap">
+<style>
+:root{--ink:#22232d;--dim:#5d6072;--line:#d9dae4;--pur:#6440b5;--soft:#f3f0fb;--gold:#ffd21f;--warn:#fff5cc;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:#fff;color:var(--ink);font:400 17px/1.75 "Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word}
+.tape{height:14px;background:repeating-linear-gradient(-45deg,var(--gold) 0 18px,#14151b 18px 36px)}
+main{max-width:820px;margin:auto;padding:36px 20px 80px}
+h1{font-size:clamp(30px,6vw,44px);font-weight:900;line-height:1.25;margin:0 0 12px}
+h2{font-size:27px;font-weight:900;line-height:1.35;margin:64px 0 12px;padding-top:20px;border-top:3px solid var(--ink)}
+h3{font-size:20px;font-weight:700;margin:34px 0 6px}
+p{margin:10px 0}ul,ol{padding-left:1.4em;margin:10px 0}li{margin:6px 0}
+a{color:var(--pur)}
+.lead{font-size:19px;color:var(--dim)}
+figure{margin:18px 0}figure img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+figcaption{font-size:14.5px;color:var(--dim);margin-top:6px}
+.phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;max-width:560px}
+.warn{background:var(--warn);border-radius:10px;padding:14px 18px;margin:18px 0}
+.warn b:first-child{display:block}
+nav{background:var(--soft);border-radius:12px;padding:16px 22px;margin:26px 0}
+nav ol{columns:2;column-gap:32px;margin:6px 0}nav li{break-inside:avoid}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:16px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--soft);font-weight:700}td:first-child{font-weight:700;min-width:7em}
+kbd{font:700 14px/1 inherit;font-family:inherit;border:1px solid #9a9cad;border-bottom-width:3px;border-radius:6px;padding:3px 8px;white-space:nowrap;background:#fff}
+.check{list-style:none;padding:0}.check label{display:flex;gap:12px;align-items:flex-start;padding:6px 0;cursor:pointer}
+.check input{width:20px;height:20px;margin-top:5px;flex:none;accent-color:var(--pur)}
+@media (max-width:560px){nav ol{columns:1}body{font-size:16px}}
+@media print{.tape,nav{display:none}h2,h3{break-after:avoid}figure,.warn,tr{break-inside:avoid}figure img{max-height:300px;width:auto;max-width:100%}body{font-size:12pt}}
+</style>
+</head>
+<body>
+<div class="tape"></div>
+<main>
+<h1>오락실 MT 퀴즈쇼<br>진행자 설명서</h1>
+<p class="lead">같이 진행할 분이 처음 봐도 따라 할 수 있게 모든 기능을 순서대로 적었어요.</p>
+<div class="warn"><b>참가자에게는 보내지 마세요</b>설명서 사진과 정답지 링크에 정답이 들어 있어요. 진행자끼리만 봐 주세요.</div>
+
+<nav aria-label="차례"><b>차례</b><ol>
+<li><a href="#what">어떤 퀴즈쇼인가요?</a></li><li><a href="#screens">화면은 네 가지예요</a></li><li><a href="#roles">둘이 나눠 맡기</a></li><li><a href="#before">MT 전에 준비하기</a></li><li><a href="#setup">당일 화면 켜기</a></li><li><a href="#control">넘기기와 정답 보기</a></li><li><a href="#score">점수 주기</a></li><li><a href="#parts">부별 진행 방법</a></li><li><a href="#final">시상식</a></li><li><a href="#phone">팀장 폰 연결</a></li><li><a href="#trouble">막힐 때</a></li><li><a href="#checklist">시작 직전 체크</a></li></ol></nav>
+
+<h2 id="what">1. 어떤 퀴즈쇼인가요?</h2>
+<p>큰 화면(빔이나 TV)에 띄워 놓고 팀끼리 겨루는 퀴즈예요. 설치할 것은 없고, 인터넷 주소만 열면 돼요. 문제는 정해진 순서대로 나와요.</p>
+<div class="scroll"><table>
+<tr><th>순서</th><th>하는 일</th><th>점수</th></tr>
+<tr><td>1부 롤 퀴즈</td><td>15문제. 챔피언 이름 대기 8, 모자이크 3, 스킬 이름 4</td><td>있음</td></tr>
+<tr><td>2부 노래</td><td>30문제. K-pop 듣기 15, 가사 5, 게임 BGM 10</td><td>있음</td></tr>
+<tr><td>쉬어가기</td><td>교사 밸런스 게임 8개. 손 들고 이야기하기</td><td>없음</td></tr>
+<tr><td>3부 몸으로 말해요</td><td>팀마다 60초 동안 몸으로 설명하고 맞히기</td><td>있음</td></tr>
+<tr><td>4부 오락실 퀴즈</td><td>우리 동아리에 대한 5문제</td><td>있음</td></tr>
+<tr><td>시상식</td><td>1~4부 점수를 모두 더해 꼴찌 팀부터 발표</td><td>합계</td></tr>
+</table></div>
+<figure><img src="img/guide/cover.jpg" width="1280" height="720" alt="퀴즈쇼 첫 화면"><figcaption>첫 화면. 가운데 다섯 칸을 누르면 그 부로 바로 갈 수 있어요. 도구 단추는 오른쪽 위, 점수판은 맨 아래에 있어요.</figcaption></figure>
+
+<h2 id="screens">2. 화면은 네 가지예요</h2>
+<div class="scroll"><table>
+<tr><th>화면</th><th>누가, 어디서</th><th>무엇을 하나요</th></tr>
+<tr><td><a href="./">큰 화면</a></td><td>모두가 봄. 노트북에서 열어 빔에 띄움</td><td>문제, 노래, 점수판이 나와요. 진짜 진행은 이 창에서 이루어져요.</td></tr>
+<tr><td>진행자 화면</td><td>진행자만. 큰 화면을 켠 <b>그 노트북</b></td><td>지금 문제의 정답과 다음 문제를 미리 보고, 큰 화면을 넘겨요.</td></tr>
+<tr><td><a href="#answers-link">정답지</a></td><td>진행자만. 자기 폰</td><td>모든 문제의 정답을 순서대로 봐요. 큰 화면을 움직이지는 못해요.</td></tr>
+<tr><td>팀장 폰</td><td>팀장. 자기 폰</td><td>큰 화면을 그대로 따라 봐요. 보기만 되고 팀 이름만 적을 수 있어요.</td></tr>
+</table></div>
+<p id="answers-link">폰 정답지 주소: <a href="./#answers">정답지 열기</a>. 미리 열어 보고 즐겨찾기에 넣어 두면 편해요.</p>
+
+<div class="warn"><b>MT가 진행되는 동안 다른 기기에서 큰 화면 주소를 열지 마세요</b>큰 화면이 두 곳에서 켜져 있으면 팀장 폰에 두 화면이 뒤섞여 나와요. 노트북을 잡지 않은 진행자는 <b>정답지만</b> 열어 주세요. 연습하느라 열어 둔 창도 당일에는 꼭 닫아 주세요.</div>
+
+<h2 id="roles">3. 둘이 나눠 맡기</h2>
+<p>꼭 이렇게 해야 하는 건 아니지만, 이렇게 나누면 손이 꼬이지 않아요.</p>
+<div class="scroll"><table>
+<tr><th>역할</th><th>하는 일</th></tr>
+<tr><td>노트북 담당</td><td>화면 넘기기, 노래 틀기, 정답 공개, 점수 누르기</td></tr>
+<tr><td>마이크 담당</td><td>문제 읽기, 손 든 팀 부르기, 맞았는지 판정하기. 폰으로 정답지를 봐요.</td></tr>
+</table></div>
+<p>마이크 담당이 “2팀 정답, 3점!”처럼 <b>팀과 점수를 같이</b> 말해 주면 노트북 담당이 바로 누를 수 있어요.</p>
+
+<h2 id="before">4. MT 전에 준비하기</h2>
+<p>아래 설정은 <b>그 노트북의 그 브라우저에만</b> 저장돼요. 당일에 쓸 노트북에서 해 주세요.</p>
+<h3>노래 미리 들어 보기</h3>
+<p>큰 화면 위쪽 <b>노래 준비</b>를 누르면 25곡이 나와요.</p>
+<ol><li>곡마다 <b>▶ 3초</b>를 눌러 소리가 나는지 들어요.</li><li>앞부분이 조용하면 <b>시작</b> 숫자를 늘려요. 5라고 적으면 5초 지점부터 나와요.</li><li>영상이 안 나오면 유튜브에서 다른 영상을 찾아 주소를 그 줄의 칸에 붙여 넣어요.</li><li>다 했으면 맨 아래 <b>닫기</b>를 눌러요. 바꾼 값은 바로 저장돼요.</li></ol>
+<p><b>처음 값으로 되돌리기</b>는 바꾼 것을 모두 지워요. <b>바꾼 값 복사</b>는 바꾼 내용을 글로 복사해서 카톡 등으로 보낼 수 있게 해 줘요.</p>
+<figure><img src="img/guide/songs.jpg" loading="lazy" width="1280" height="720" alt="노래 준비 창"><figcaption>노래 준비 창. 곡 이름이 그대로 보이니 참가자가 없을 때 열어 주세요.</figcaption></figure>
+<h3>팀 정하기</h3>
+<p>위쪽 <b>팀 설정</b>에서 팀 개수(2~8팀)를 고르고 이름을 적은 뒤 <b>저장</b>을 눌러요. 이름은 14글자까지예요. 팀장이 폰에서 직접 적게 할 거라면 개수만 맞춰 두면 돼요.</p>
+<figure><img src="img/guide/teams.jpg" loading="lazy" width="1280" height="720" alt="팀 설정 창"><figcaption>팀 설정 창. 왼쪽 빨간 글씨 단추가 “점수 모두 0으로”예요.</figcaption></figure>
+<div class="warn"><b>연습한 뒤에는 점수를 지워 주세요</b>점수는 창을 닫아도 남아요. <b>팀 설정 → 점수 모두 0으로</b>를 누르고, “한 번 더 누르면 지워져요”로 바뀌면 3초 안에 한 번 더 눌러요. 그다음 <b>처음 화면</b>을 눌러 두세요. 다음에 열면 마지막에 보던 화면부터 나오거든요.</div>
+
+<h2 id="setup">5. 당일 화면 켜기</h2>
+<ol>
+<li>노트북을 인터넷에 연결하고, 빔(TV)과 스피커를 꽂아요.</li>
+<li>윈도우 노트북이면 <kbd>윈도우 키</kbd>+<kbd>P</kbd>를 눌러 <b>확장</b>을 골라요. <b>복제</b>로 하면 진행자 화면의 정답이 빔에도 보여요.</li>
+<li>노트북에서 <a href="./">큰 화면</a>을 열고 위쪽 <b>진행자 화면</b>을 눌러요. 새 창이 하나 떠요.</li>
+<li>큰 화면 창은 빔 쪽으로 끌어다 놓고 <b>전체 화면</b>을 눌러요. 진행자 창은 노트북에 남겨요.</li>
+<li>노래를 하나 틀어 소리가 <b>스피커</b>로 나오는지 들어 봐요.</li>
+</ol>
+<figure><img src="img/guide/presenter.jpg" loading="lazy" width="960" height="760" alt="진행자 화면"><figcaption>진행자 화면. 위에서부터 지금 문제, 정답, 조종 단추, 다음 문제와 그 정답이에요.</figcaption></figure>
+<h3>진행자 화면으로 할 수 있는 것과 없는 것</h3>
+<ul><li><b>돼요:</b> 이전·다음으로 넘기기, 큰 화면에 정답 공개하기, 정답과 다음 문제 미리 보기</li>
+<li><b>안 돼요:</b> 점수 주기, 노래 틀기, 모자이크 선명하게 하기, 몸으로 말해요 시작하기. 이건 마우스를 빔 쪽으로 옮겨 <b>큰 화면에서 직접</b> 눌러요.</li></ul>
+<p>진행자 화면은 큰 화면과 같은 노트북, 같은 브라우저에서 열어야 같이 움직여요. 새 창이 안 뜨면 브라우저가 팝업을 막은 것이니 허용해 주세요.</p>
+
+<h2 id="control">6. 넘기기와 정답 보기</h2>
+<div class="scroll"><table>
+<tr><th>하고 싶은 일</th><th>큰 화면 창에서</th><th>진행자 창에서</th></tr>
+<tr><td>다음 화면</td><td><kbd>→</kbd> 또는 <kbd>스페이스</kbd>, 오른쪽 아래 ▶</td><td><kbd>→</kbd> 또는 다음 ▶</td></tr>
+<tr><td>이전 화면</td><td><kbd>←</kbd>, 오른쪽 아래 ◀</td><td><kbd>←</kbd> 또는 ◀ 이전</td></tr>
+<tr><td>정답 보기</td><td><kbd>Enter</kbd> 또는 정답 보기</td><td>큰 화면에 정답 공개</td></tr>
+</table></div>
+<ul><li>화면을 넘길 때 정답을 안 봐도 그냥 넘어가요. <b>정답을 보여 주고 넘기는 것</b>을 잊지 마세요.</li><li>이전으로 돌아가면 정답은 다시 가려져 있어요. 점수는 그대로예요.</li><li>왼쪽 위에 “1부 롤 퀴즈 · 3 / 15”처럼 번호가 나와요. 정답지 번호와 같으니 이걸로 맞춰 보면 돼요.</li></ul>
+
+<h2 id="score">7. 점수 주기</h2>
+<figure><img src="img/guide/scorebar.jpg" loading="lazy" width="1280" height="75" alt="화면 아래 점수판"><figcaption>큰 화면 맨 아래 점수판. 큰 숫자는 이번 부 점수, 팀 이름 아래 작은 글씨는 전체 합계예요.</figcaption></figure>
+<ul><li>맞힌 팀의 <b>+</b>를 누르면 점수가 올라가고, 잘못 눌렀으면 <b>−</b>로 빼요.</li><li><b>한 번에 ○점</b>에서 1, 2, 3, 5, 10점을 고르면 한 번 누를 때 그만큼 바뀌어요.</li><li>점수는 부마다 따로 모여요. 1부 점수를 고치려면 1부 화면으로 돌아가서 고쳐요.</li><li>첫 화면, 밸런스 게임, 시상식에서는 + 와 − 가 안 보여요. 정상이에요.</li></ul>
+<div class="warn"><b>“한 번에 ○점”을 바꾼 뒤에는 화면 빈 곳을 한 번 눌러요</b>그대로 <kbd>→</kbd>를 누르면 화면은 안 넘어가고 점수 숫자만 바뀌어 버려요.</div>
+<p>문제마다 몇 점을 줄지는 진행자가 정해요. 노래 듣기만 화면에 점수 예시가 나와요. 시작 전에 둘이 미리 정해 두세요.</p>
+
+<h2 id="parts">8. 부별 진행 방법</h2>
+<h3>1부. 챔피언 이름 대기 (8문제)</h3>
+<p>“한 글자 챔피언 5개를 말하라!”처럼 조건에 맞는 챔피언 <b>5개</b>를 대는 문제예요. 정답이 5개보다 많은 문제도 있으니 마이크 담당은 정답지를 보며 하나씩 세 주세요. “평타 모션이 주먹” 문제는 화면의 정답이 예시라서, 다른 답도 진행자가 맞다고 하면 정답이에요.</p>
+<figure><img src="img/guide/list-a.jpg" loading="lazy" width="1280" height="720" alt="정답을 공개한 이름 대기 문제"><figcaption>정답을 공개하면 챔피언 얼굴과 이름이 나와요.</figcaption></figure>
+<h3>1부. 모자이크 (3문제)</h3>
+<p>흐린 그림을 보고 챔피언을 맞혀요. 아무도 모르면 <b>더 선명하게</b>를 눌러요. 1단계에서 시작해 5단계까지 선명해져요. 빨리 맞힐수록 점수를 많이 주면 재미있어요.</p>
+<figure><img src="img/guide/mosaic.jpg" loading="lazy" width="1280" height="720" alt="모자이크 문제"></figure>
+<h3>1부. 스킬 이름 (4문제)</h3>
+<p>스킬 이름을 크게 읽어 주면, 그 스킬을 쓰는 챔피언을 맞혀요.</p>
+<figure><img src="img/guide/skill.jpg" loading="lazy" width="1280" height="720" alt="스킬 이름 문제의 정답 화면"></figure>
+<h3>2부. 노래 듣고 맞히기 (K-pop 15곡, 게임 BGM 10곡)</h3>
+<ol><li>큰 화면에서 <b>0.5초</b>를 눌러요. 딱 그만큼만 들려요.</li><li>아무도 모르면 <b>1초 → 3초 → 5초 → 10초</b>로 늘려요. 언제나 처음부터 다시 나오고, 같은 단추를 또 눌러도 돼요.</li><li>맞히면 점수를 줘요. 화면의 예시는 0.5초 5점, 1초 4점, 3초 3점, 5초 2점, 10초 1점이에요.</li><li><b>정답 보기</b>를 누르면 노래가 처음부터 이어서 나오고 오른쪽 아래에 영상이 떠요. 다음으로 넘기면 멈춰요.</li></ol>
+<p>K-pop은 <b>가수와 제목</b>, 게임 BGM은 <b>게임 이름</b>을 맞혀요.</p>
+<figure><img src="img/guide/song.jpg" loading="lazy" width="1280" height="720" alt="노래 문제에서 3초를 재생하는 모습"><figcaption>3초를 틀고 있는 모습. 막대가 움직이면 소리가 나오는 중이에요.</figcaption></figure>
+<p>화면이 작으면 영상이 정답 글자 끝을 가릴 수 있어요. 정답은 마이크로도 꼭 말해 주세요.</p>
+<h3>2부. 가사 보고 맞히기 (5문제)</h3>
+<p>K-pop 듣기 3곡마다 하나씩 끼어 나와요. 노래는 나오지 않아요. 가사를 읽어 주고 가수와 제목을 맞혀요.</p>
+<figure><img src="img/guide/lyric.jpg" loading="lazy" width="1280" height="720" alt="가사 문제"></figure>
+<h3>쉬어가기. 교사 밸런스 게임 (8개)</h3>
+<p>정답도 점수도 없어요. “하나, 둘, 셋!” 하면 왼쪽이나 오른쪽에 손을 들게 하고, 왜 골랐는지 한두 명에게 물어보세요.</p>
+<figure><img src="img/guide/balance.jpg" loading="lazy" width="1280" height="720" alt="밸런스 게임"></figure>
+<h3>3부. 몸으로 말해요 (팀마다 60초)</h3>
+<ol><li>맞히는 사람은 화면을 등지고, 설명하는 사람만 화면을 봐요.</li><li>큰 화면에서 <b>이번에 할 팀 이름</b>을 눌러요.</li><li><b>시작</b>을 누르면 60초가 줄어들고 제시어가 나와요.</li><li>맞히면 <b>정답! (+1)</b>, 어려우면 <b>패스</b>를 눌러요. 점수는 그 팀에 바로 1점씩 들어가니 따로 + 를 누르지 않아요.</li><li>시간이 끝나면 <b>다음 팀 이름을 먼저 누르고</b> “다음 팀 시작”을 눌러요.</li></ol>
+<figure><img src="img/guide/body.jpg" loading="lazy" width="1280" height="720" alt="몸으로 말해요 진행 중"></figure>
+<div class="warn"><b>꼭 기억할 것 세 가지</b><ul><li><b>팀은 저절로 바뀌지 않아요.</b> 팀 이름을 안 누르고 시작하면 앞 팀에 점수가 들어가요. 그랬다면 점수판의 − 와 + 로 옮겨 주세요.</li><li><b>팀장 폰에도 제시어가 보여요.</b> 3부 전에 “폰을 모두 뒤집어 주세요”라고 말해 주세요.</li><li><b>60초 도중에 다른 화면으로 넘기면</b> 시간이 멈추고 처음으로 돌아가요. 이미 얻은 점수는 남아요.</li></ul></div>
+<h3>4부. 오락실 퀴즈 (5문제)</h3>
+<p>동아리에 대한 문제예요. 답이 정해지지 않은 문제가 셋 있으니 미리 준비해 주세요.</p>
+<ul><li><b>영어 닉네임 멤버 3명</b>, <b>현재 인원</b>: 그 자리에서 단톡방을 열어 확인해요.</li><li><b>4명 이상 참가했던 게임 5개</b>: 진행자가 듣고 판정해요. 어떤 게임을 인정할지 둘이 미리 이야기해 두세요.</li></ul>
+<figure><img src="img/guide/club.jpg" loading="lazy" width="1280" height="720" alt="오락실 퀴즈 정답 화면"></figure>
+
+<h2 id="final">9. 시상식</h2>
+<p>1·2·3·4부 점수를 자동으로 모두 더해요. <b>다음 순위 발표</b>를 누를 때마다 꼴찌 팀부터 한 팀씩 나오고, 1등이 나오면 색종이가 날려요. 누르기 전에 뜸을 들이면 더 재미있어요. 점수가 같으면 같은 등수가 되고, 공동 우승도 돼요.</p>
+<p>아래 점수판에는 합계가 이미 보여요. 점수를 고칠 게 있으면 시상식에 들어오기 전에 해당 부로 돌아가서 고쳐요.</p>
+<figure><img src="img/guide/final.jpg" loading="lazy" width="1280" height="720" alt="시상식에서 우승 팀이 나온 모습"><figcaption>팀 이름 옆 괄호는 1부, 2부, 3부, 4부 점수예요.</figcaption></figure>
+
+<h2 id="phone">10. 팀장 폰 연결 (안 해도 돼요)</h2>
+<p>화면이 멀어서 잘 안 보일 때 좋아요. 연결하지 않아도 퀴즈는 똑같이 진행돼요.</p>
+<ol><li>큰 화면 위쪽 <b>팀장 폰 연결</b>을 누르면 QR이 나와요.</li><li>팀장이 폰 카메라로 QR을 찍어 열어요.</li><li>폰에서 <b>우리 팀 번호</b>를 고르고 팀 이름을 적은 뒤 <b>저장하고 보기</b>를 눌러요. 큰 화면 점수판 이름이 바로 바뀌어요.</li><li>이제 폰이 큰 화면을 따라 움직여요. 이름을 다시 바꾸려면 폰 오른쪽 위 <b>팀 이름</b>을 눌러요.</li></ol>
+<figure><img src="img/guide/phone-qr.jpg" loading="lazy" width="1280" height="720" alt="팀장 폰 연결 QR 창"></figure>
+<div class="phones"><figure><img src="img/guide/phone-join.jpg" loading="lazy" width="780" height="1560" alt="폰에서 팀을 고르는 화면"><figcaption>팀 번호와 이름 정하기</figcaption></figure><figure><img src="img/guide/phone-view.jpg" loading="lazy" width="780" height="1560" alt="폰으로 문제를 보는 화면"><figcaption>큰 화면 따라 보기</figcaption></figure></div>
+<ul><li>폰에서는 노래 소리와 영상이 나오지 않아요.</li><li>QR은 팀마다 팀장 한 명만 찍게 해 주세요. 누구든 들어오면 팀 이름을 바꿀 수 있어요.</li></ul>
+
+<h2 id="trouble">11. 막힐 때</h2>
+<div class="scroll"><table>
+<tr><th>이런 일이 생기면</th><th>이렇게 해요</th></tr>
+<tr><td>노래가 안 나와요</td><td>인터넷과 노트북 소리, 소리가 나가는 스피커를 확인해요. 그 곡만 안 되면 <b>노래 준비</b>에서 다른 유튜브 주소로 바꾸거나 그냥 넘어가요.</td></tr>
+<tr><td>노래 앞에 광고나 조용한 부분이 나와요</td><td>조용하면 노래 준비에서 시작 초를 늘려요. 광고가 나오면 끝난 뒤 초 단추를 다시 눌러요.</td></tr>
+<tr><td><kbd>→</kbd>를 눌러도 안 넘어가요</td><td>큰 화면의 빈 곳을 한 번 누르고 다시 해요. 열린 창(팀 설정 등)이 있으면 닫아요.</td></tr>
+<tr><td>진행자 화면이 안 따라와요</td><td>두 창이 같은 노트북, 같은 브라우저인지 봐요. 진행자 창을 닫고 큰 화면의 <b>진행자 화면</b>을 다시 눌러요.</td></tr>
+<tr><td>창을 실수로 닫았어요</td><td>같은 브라우저에서 주소를 다시 열면 보던 화면과 점수가 그대로 나와요.</td></tr>
+<tr><td>팀장 폰이 “기다리는 중”이에요</td><td>큰 화면이 켜져 있는지, 폰 인터넷이 되는지 확인하고 폰을 새로고침해요.</td></tr>
+<tr><td>팀장 폰 화면이 왔다 갔다 해요</td><td>다른 기기에 큰 화면이 하나 더 열려 있는 거예요. 진행하는 노트북만 남기고 모두 닫아요.</td></tr>
+<tr><td>점수를 다른 팀에 줬어요</td><td>그 부 화면에서 − 로 빼고 맞는 팀에 + 해요.</td></tr>
+</table></div>
+
+<h2 id="checklist">12. 시작 직전 체크</h2>
+<ul class="check">
+<li><label><input type="checkbox"><span>노트북 충전기를 꽂고 인터넷에 연결했다</span></label></li>
+<li><label><input type="checkbox"><span>빔 화면이 “확장”이고, 빔에 정답이 안 보인다</span></label></li>
+<li><label><input type="checkbox"><span>노래를 틀면 스피커로 크게 들린다</span></label></li>
+<li><label><input type="checkbox"><span>팀 개수가 맞고 점수가 모두 0이다</span></label></li>
+<li><label><input type="checkbox"><span>큰 화면이 “처음 화면”에 있다</span></label></li>
+<li><label><input type="checkbox"><span>다른 기기에 열어 둔 큰 화면을 모두 닫았다</span></label></li>
+<li><label><input type="checkbox"><span>마이크 담당 폰에 정답지가 열려 있다</span></label></li>
+<li><label><input type="checkbox"><span>문제마다 몇 점을 줄지 둘이 정했다</span></label></li>
+</ul>
+</main>
+<div class="tape"></div>
+</body>
+</html>

@@ -4,6 +4,8 @@
 
 **👉 [열기](https://berryst41.github.io/toy-store/%EC%98%A4%EB%9D%BD%EC%8B%A4-MT-%ED%80%B4%EC%A6%88/)**
 
+📖 **[진행자 설명서](https://berryst41.github.io/toy-store/%EC%98%A4%EB%9D%BD%EC%8B%A4-MT-%ED%80%B4%EC%A6%88/guide.html)** — 같이 진행할 사람이 처음 봐도 따라 할 수 있는 자세한 설명(정답이 보이니 참가자에게는 보내지 않기)
+
 ## 무엇이 들어 있나요?
 
 | 순서 | 퀴즈 | 문제 |
