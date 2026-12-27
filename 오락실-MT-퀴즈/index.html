@@ -37,7 +37,7 @@ body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);
 .sticker{background:var(--bg);border:6px solid #fff;outline:6px solid var(--pink);border-radius:28px}
 button{font-family:inherit;cursor:pointer;color:inherit}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-#app{height:100%;display:grid;grid-template-rows:auto auto 1fr auto auto}
+#app{height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto}
 
 /* 위쪽 줄 */
 #top{display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left,0px)) 10px max(16px,env(safe-area-inset-right,0px));}
@@ -150,6 +150,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #ytwrap.show{left:auto;top:auto;right:max(20px,env(safe-area-inset-right,0px));bottom:96px;width:min(440px,38vw);height:auto;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:4px solid #fff;outline:4px solid var(--pink);z-index:4}
 @media (max-width:700px){#ytwrap.show{width:calc(100vw - 32px);right:16px}}
 #ytwrap.show iframe{width:100%;height:100%}
+/* 노래 정답을 공개하면 문제 화면을 왼쪽으로 모아 영상과 겹치지 않게 */
+@media (min-width:701px){body:not(.mode-view) .slide.withvid{width:calc(100% - min(440px,38vw) - 44px);margin:auto auto auto 0}
+  body:not(.mode-view) .slide.withvid .t{font-size:clamp(30px,4.4vw,72px);line-height:1.25;text-wrap:balance}}
+@media (max-width:700px){body:not(.mode-view) .slide.withvid{margin-top:0;padding-bottom:calc((100vw - 32px)*.5625 + 40px)}}
+.withvid .points,.withvid .eq{display:none}
+@media (max-width:640px){.mode-view #top .logo{display:none}.mode-view .chip{--w:58px}.mode-view .answers{gap:10px}}
 .warn{color:var(--gold);font-size:15px;max-width:640px}
 
 /* 시상 */
@@ -638,7 +644,7 @@ function render(){
       const o=$('#out'); o.hidden=false;
       o.innerHTML = `<p class="t">${esc(x.a)} - ${esc(x.t)}</p><span class="year">${x.y}</span>`;
       $('#rev').hidden=true;
-      $('#ytwrap').classList.add('show');
+      $('#ytwrap').classList.add('show'); v.classList.add('withvid');
       playFull(x);
     };
     cleanup = stopAll;
