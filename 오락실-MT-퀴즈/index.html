@@ -57,6 +57,23 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .sub{color:var(--dim);font-size:clamp(15px,1.6vw,22px);margin:0;text-wrap:balance}
 .big{font-family:var(--display);font-size:clamp(48px,10vw,140px);line-height:1.05;margin:0;text-shadow:4px 4px 0 var(--pink)}
 .part-ttl{font-family:var(--body);font-weight:900;font-size:clamp(44px,min(9vw,14vh),124px);line-height:1.15;word-break:keep-all}
+.iwho{font-weight:900;font-size:clamp(17px,1.9vw,26px);color:#14151b;background:var(--cyan);border-radius:999px;padding:4px 20px}
+.ittl{font-size:clamp(28px,min(4.6vw,8vh),64px)}
+.iorder{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:14px;width:100%}
+.iorder li{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:18px 10px;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center}
+.iorder li.rest{border-style:dashed}
+.iorder small{color:var(--dim);font-size:clamp(14px,1.4vw,19px)}
+.iorder b{font-size:clamp(18px,1.9vw,27px);line-height:1.3}
+.iorder span{color:var(--gold);font-weight:700;font-size:clamp(15px,1.4vw,20px)}
+.ilist{list-style:none;margin:0;padding:0;display:grid;gap:clamp(8px,1.6vh,16px);text-align:left}
+.ilist li{display:flex;align-items:center;gap:18px;font-size:clamp(19px,min(2.5vw,4.4vh),36px);line-height:1.35}
+.ilist b{color:var(--gold)}
+.ik{flex:none;width:1.9em;height:1.9em;display:grid;place-items:center;background:var(--panel);border:2px solid var(--line);border-radius:12px;font-weight:900}
+.ijoin{display:flex;align-items:center;justify-content:center;gap:clamp(20px,4vw,56px);flex-wrap:wrap}
+.introqr{background:#fff;padding:16px;border-radius:16px}
+.onlyphone,.mode-view .introqr{display:none}
+.mode-view .onlyphone{display:block;margin:0}
+@media (max-width:640px){.iorder{grid-template-columns:1fr;gap:8px}.iorder li{padding:8px 12px}}
 .qcount{font-weight:900;font-size:clamp(24px,3.4vw,46px);line-height:1.2;color:#14151b;background:var(--gold);border-radius:14px;padding:8px 26px}
 .btn{font-family:var(--body);font-weight:700;font-size:clamp(18px,2vw,26px);padding:12px 26px;border-radius:14px;border:3px solid #fff;background:var(--pink);color:#fff;box-shadow:0 6px 0 #3f2a75}
 .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #3f2a75}
@@ -372,6 +389,20 @@ const PARTS = [
   {id:'body',    no:'3부',     title:'몸으로 말해요',    desc:'팀마다 60초! 제시어를 몸으로 설명하기'},
   {id:'club',    no:'4부',     title:'오락실 퀴즈',      desc:'우리 동아리, 얼마나 아세요?'},
 ];
+// 맨 처음 안내 화면 (say=진행자 창에 나오는 읽을 말)
+const INTRO = [
+  {id:'order', who:'모두에게', t:'오늘 이렇게 놀아요',
+   say:'안녕하세요! 오락실 MT 퀴즈쇼를 시작합니다. 오늘은 롤 퀴즈, 노래 맞히기, 몸으로 말해요, 오락실 퀴즈까지 네 가지로 겨뤄요. 중간에 점수 없이 쉬어 가는 밸런스 게임도 있어요. 점수는 끝까지 모아서 마지막에 한 번 시상합니다!'},
+  {id:'rule', who:'모두에게', t:'이렇게 맞혀요',
+   say:'답을 알면 손을 들어 주세요. 제가 부른 팀만 대답할 수 있어요. 틀리면 다른 팀에게 기회가 넘어갑니다. 팀끼리 의논은 얼마든지 괜찮지만, 검색은 안 돼요!',
+   items:[['✋','답을 알면 <b>손 들기</b>'],['🎤','진행자가 <b>부른 팀만</b> 대답하기'],['🔄','틀리면 <b>다른 팀</b>에게 기회'],['🙅','의논은 좋아요, <b>검색은 안 돼요</b>']]},
+  {id:'join', who:'팀장님에게', t:'팀장님, 폰을 꺼내 주세요',
+   say:'팀장님만 폰 카메라로 이 QR을 찍어 주세요. 우리 팀 번호를 고르고, 팀 이름을 적고, 저장하고 보기를 누르면 됩니다. 아래 점수판에 팀 이름이 바뀌었는지 확인해 주세요!',
+   items:[['1','폰 카메라로 <b>QR 찍기</b>'],['2','<b>우리 팀 번호</b> 고르기'],['3','<b>팀 이름</b> 적고 저장하기'],['4','아래 <b>점수판에 이름</b>이 나오면 끝!']]},
+  {id:'leader', who:'팀장님에게', t:'팀장님이 할 일',
+   say:'팀장님 폰에는 이 화면이 그대로 나와요. 멀리 있는 팀원에게 보여 주세요. 폰으로는 보기만 되니 답은 꼭 말로 해 주세요. 노래 소리는 스피커에서만 나와요. 그리고 몸으로 말해요를 할 때는 제시어가 폰에도 보이니까, 꼭 폰을 뒤집어 주세요!',
+   items:[['📱','폰 화면을 <b>팀원과 같이</b> 보기'],['💬','폰은 보기만! 답은 <b>말로</b> 하기'],['🔊','노래는 <b>스피커</b>로 듣기'],['🙈','<b>몸으로 말해요</b> 때는 폰 뒤집기']]},
+];
 const COLORS = ['#ffd21f','#3fe0cf','#ee3b3b','#7fd65a','#a98bff','#ff9a3e','#ff6fb5','#7dd3fc'];
 
 /* ==========================================================
@@ -379,6 +410,7 @@ const COLORS = ['#ffd21f','#3fe0cf','#ee3b3b','#7fd65a','#a98bff','#ff9a3e','#ff
    ========================================================== */
 const slides = [];
 slides.push({type:'cover'});
+INTRO.forEach((x,i)=>slides.push({...x, type:'intro', i}));
 for (const p of PARTS){
   slides.push({type:'part', part:p.id});
   if (p.id==='lol'){
@@ -472,6 +504,7 @@ function go(n){
 }
 
 function whereText(s){
+  if (s.type==='intro') return `시작 안내 · ${s.i+1} / ${INTRO.length}`;
   const p = PARTS.find(p=>p.id===s.part);
   if (!p) return s.type==='final' ? '최종 결과' : '오락실 MT 퀴즈쇼';
   const same = slides.filter(x=>x.part===s.part && ['list','mosaic','skill','song','lyric','balance','body','club'].includes(x.type));
@@ -512,6 +545,16 @@ function render(){
       <div class="menu">${PARTS.map(p=>`<button data-p="${p.id}"><small>${p.no}${p.noScore?' · 점수 없음':''}</small><b>${p.title}</b><small>${p.desc}</small></button>`).join('')}</div>
       <p class="note">→ 키나 스페이스로 다음, ← 키로 이전. 시작 전에 <b>팀 설정</b>에서 팀 이름을 정하세요.</p>`;
     v.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>go(slides.findIndex(x=>x.type==='part'&&x.part===b.dataset.p)));
+  }
+
+  else if (s.type==='intro'){
+    const list = s.items ? `<ul class="ilist">${s.items.map(([k,x])=>`<li><span class="ik">${k}</span><span>${x}</span></li>`).join('')}</ul>` : '';
+    let body = list;
+    if (s.id==='order') body = `<ol class="iorder">${PARTS.map(p=>`<li${p.noScore?' class="rest"':''}><small>${p.no}</small><b>${p.title}</b><span>${p.noScore?'점수 없음':countText({type:'part',part:p.id})}</span></li>`).join('')}</ol>
+      <p class="sub">🏆 점수를 모두 더해 <b style="color:var(--gold)">마지막에 한 번</b> 시상해요!</p>`;
+    if (s.id==='join') body = `<div class="ijoin"><div class="introqr" id="introQr"></div><p class="onlyphone textans">연결됐어요!</p>${list}</div>`;
+    v.innerHTML = `<div class="iwho">${s.who}</div><h1 class="q ittl">${s.t}</h1>${body}`;
+    if (s.id==='join'){ const q=$('#introQr'); try{ new QRCode(q,{text:viewUrl(), width:300, height:300}) }catch(e){ q.textContent='위쪽 "팀장 폰 연결"을 눌러 주세요' } }
   }
 
   else if (s.type==='part'){
@@ -820,6 +863,7 @@ document.addEventListener('keydown',e=>{
    ========================================================== */
 const strip = h => String(h).replace(/<[^>]+>/g,'');
 function qText(s){
+  if (s.type==='intro') return `[${s.who}] ${s.t}`;
   if (s.type==='list') return strip(s.q);
   if (s.type==='mosaic') return `모자이크 ${s.n}번 — 이 챔피언은 누구?`;
   if (s.type==='skill') return `스킬 이름: 「${s.skill}」`;
@@ -833,6 +877,7 @@ function qText(s){
   return s.type==='final' ? '최종 순위' : '처음 화면';
 }
 function aText(s){
+  if (s.type==='intro') return s.say;
   if (s.type==='list') return s.ans.map(a=>a[1].replace(/ /g,"\u00a0")).join(', ');
   if (s.type==='mosaic') return s.name;
   if (s.type==='skill') return `${s.name} (${s.key})`;
@@ -849,8 +894,8 @@ function renderHost(){
   const a=aText(s);
   stage.innerHTML = `<div class="host">
     <div class="box"><div class="lbl">NOW · ${esc(whereText(s))}</div><div class="hq">${esc(qText(s))}</div></div>
-    <div class="box" style="border-color:var(--gold)"><div class="lbl">정답 (진행자만 보세요)</div>
-      <div class="ha${s.type==='list'?' small':''}">${a?esc(a):'—'}</div>
+    <div class="box" style="border-color:var(--gold)"><div class="lbl">${s.type==='intro'?'이렇게 말해 주세요':'정답 (진행자만 보세요)'}</div>
+      <div class="ha${s.type==='list'||s.type==='intro'?' small':''}">${a?esc(a):'—'}</div>
       ${s.note?`<div class="nx" style="margin-top:6px">${esc(s.note)}</div>`:''}</div>
     <div class="row" style="justify-content:flex-start">
       <button class="btn ghost" id="hPrev">◀ 이전</button>

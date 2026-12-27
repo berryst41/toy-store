@@ -21,7 +21,7 @@ h3{font-size:20px;font-weight:700;margin:34px 0 6px}
 p{margin:10px 0}ul,ol{padding-left:1.4em;margin:10px 0}li{margin:6px 0}
 a{color:var(--pur)}
 .lead{font-size:19px;color:var(--dim)}
-figure{margin:18px 0}figure img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+blockquote{margin:14px 0;padding:14px 18px;background:var(--soft);border-radius:10px}figure{margin:18px 0}figure img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
 figcaption{font-size:14.5px;color:var(--dim);margin-top:6px}
 .phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;max-width:560px}
 .warn{background:var(--warn);border-radius:10px;padding:14px 18px;margin:18px 0}
@@ -47,12 +47,13 @@ kbd{font:700 14px/1 inherit;font-family:inherit;border:1px solid #9a9cad;border-
 <div class="warn"><b>참가자에게는 보내지 마세요</b>설명서 사진과 정답지 링크에 정답이 들어 있어요. 진행자끼리만 봐 주세요.</div>
 
 <nav aria-label="차례"><b>차례</b><ol>
-<li><a href="#what">어떤 퀴즈쇼인가요?</a></li><li><a href="#screens">화면은 네 가지예요</a></li><li><a href="#roles">둘이 나눠 맡기</a></li><li><a href="#before">MT 전에 준비하기</a></li><li><a href="#setup">당일 화면 켜기</a></li><li><a href="#control">넘기기와 정답 보기</a></li><li><a href="#score">점수 주기</a></li><li><a href="#parts">부별 진행 방법</a></li><li><a href="#final">시상식</a></li><li><a href="#phone">팀장 폰 연결</a></li><li><a href="#trouble">막힐 때</a></li><li><a href="#checklist">시작 직전 체크</a></li></ol></nav>
+<li><a href="#what">어떤 퀴즈쇼인가요?</a></li><li><a href="#screens">화면은 네 가지예요</a></li><li><a href="#roles">둘이 나눠 맡기</a></li><li><a href="#before">MT 전에 준비하기</a></li><li><a href="#setup">당일 화면 켜기</a></li><li><a href="#control">넘기기와 정답 보기</a></li><li><a href="#score">점수 주기</a></li><li><a href="#intro">시작 안내하기</a></li><li><a href="#parts">부별 진행 방법</a></li><li><a href="#final">시상식</a></li><li><a href="#phone">팀장 폰 연결</a></li><li><a href="#trouble">막힐 때</a></li><li><a href="#checklist">시작 직전 체크</a></li></ol></nav>
 
 <h2 id="what">1. 어떤 퀴즈쇼인가요?</h2>
 <p>큰 화면(빔이나 TV)에 띄워 놓고 팀끼리 겨루는 퀴즈예요. 설치할 것은 없고, 인터넷 주소만 열면 돼요. 문제는 정해진 순서대로 나와요.</p>
 <div class="scroll"><table>
 <tr><th>순서</th><th>하는 일</th><th>점수</th></tr>
+<tr><td>시작 안내</td><td>모두와 팀장에게 노는 방법 설명하기 (화면 4장)</td><td>없음</td></tr>
 <tr><td>1부 롤 퀴즈</td><td>15문제. 챔피언 이름 대기 8, 모자이크 3, 스킬 이름 4</td><td>있음</td></tr>
 <tr><td>2부 노래</td><td>29문제. K-pop 듣기 15, 가사 5, 게임 BGM 9</td><td>있음</td></tr>
 <tr><td>쉬어가기</td><td>교사 밸런스 게임 8개. 손 들고 이야기하기</td><td>없음</td></tr>
@@ -120,11 +121,28 @@ kbd{font:700 14px/1 inherit;font-family:inherit;border:1px solid #9a9cad;border-
 
 <h2 id="score">7. 점수 주기</h2>
 <figure><img src="img/guide/scorebar.jpg" loading="lazy" width="1280" height="75" alt="화면 아래 점수판"><figcaption>큰 화면 맨 아래 점수판. 큰 숫자는 이번 부 점수, 팀 이름 아래 작은 글씨는 전체 합계예요.</figcaption></figure>
-<ul><li>맞힌 팀의 <b>+</b>를 누르면 점수가 올라가고, 잘못 눌렀으면 <b>−</b>로 빼요.</li><li><b>한 번에 ○점</b>에서 1, 2, 3, 5, 10점을 고르면 한 번 누를 때 그만큼 바뀌어요.</li><li>점수는 부마다 따로 모여요. 1부 점수를 고치려면 1부 화면으로 돌아가서 고쳐요.</li><li>첫 화면, 밸런스 게임, 시상식에서는 + 와 − 가 안 보여요. 정상이에요.</li></ul>
+<ul><li>맞힌 팀의 <b>+</b>를 누르면 점수가 올라가고, 잘못 눌렀으면 <b>−</b>로 빼요.</li><li><b>한 번에 ○점</b>에서 1, 2, 3, 5, 10점을 고르면 한 번 누를 때 그만큼 바뀌어요.</li><li>점수는 부마다 따로 모여요. 1부 점수를 고치려면 1부 화면으로 돌아가서 고쳐요.</li><li>첫 화면, 시작 안내, 밸런스 게임, 시상식에서는 + 와 − 가 안 보여요. 정상이에요.</li></ul>
 <div class="warn"><b>“한 번에 ○점”을 바꾼 뒤에는 화면 빈 곳을 한 번 눌러요</b>그대로 <kbd>→</kbd>를 누르면 화면은 안 넘어가고 점수 숫자만 바뀌어 버려요.</div>
 <p>문제마다 몇 점을 줄지는 진행자가 정해요. 노래 듣기만 화면에 점수 예시가 나와요. 시작 전에 둘이 미리 정해 두세요.</p>
 
-<h2 id="parts">8. 부별 진행 방법</h2>
+<h2 id="intro">8. 시작 안내하기</h2>
+<p>첫 화면에서 <kbd>→</kbd>를 누르면 참가자에게 보여 줄 안내가 네 장 나와요. 앞의 두 장은 <b>모두에게</b>, 뒤의 두 장은 <b>팀장에게</b> 하는 말이에요. 진행자 화면에는 장마다 읽을 말이 “이렇게 말해 주세요” 칸에 나와요. 아래 글을 그대로 읽어도 되고 편한 말로 바꿔도 돼요.</p>
+<h3>1장. 오늘 이렇게 놀아요 (모두에게)</h3>
+<figure><img src="img/guide/intro-1.jpg" loading="lazy" width="1280" height="720" alt="오늘 이렇게 놀아요 안내 화면"></figure>
+<blockquote>안녕하세요! 오락실 MT 퀴즈쇼를 시작합니다. 오늘은 롤 퀴즈, 노래 맞히기, 몸으로 말해요, 오락실 퀴즈까지 네 가지로 겨뤄요. 중간에 점수 없이 쉬어 가는 밸런스 게임도 있어요. 점수는 끝까지 모아서 마지막에 한 번 시상합니다!</blockquote>
+<h3>2장. 이렇게 맞혀요 (모두에게)</h3>
+<figure><img src="img/guide/intro-2.jpg" loading="lazy" width="1280" height="720" alt="이렇게 맞혀요 안내 화면"></figure>
+<blockquote>답을 알면 손을 들어 주세요. 제가 부른 팀만 대답할 수 있어요. 틀리면 다른 팀에게 기회가 넘어갑니다. 팀끼리 의논은 얼마든지 괜찮지만, 검색은 안 돼요!</blockquote>
+<h3>3장. 팀장님, 폰을 꺼내 주세요 (팀장님에게)</h3>
+<figure><img src="img/guide/intro-3.jpg" loading="lazy" width="1280" height="720" alt="팀장님, 폰을 꺼내 주세요 안내 화면"></figure>
+<blockquote>팀장님만 폰 카메라로 이 QR을 찍어 주세요. 우리 팀 번호를 고르고, 팀 이름을 적고, 저장하고 보기를 누르면 됩니다. 아래 점수판에 팀 이름이 바뀌었는지 확인해 주세요!</blockquote>
+<p>모든 팀의 이름이 아래 점수판에 들어올 때까지 기다렸다가 넘어가요. 폰을 쓰지 않는다면 3장과 4장은 그냥 넘기면 돼요.</p>
+<h3>4장. 팀장님이 할 일 (팀장님에게)</h3>
+<figure><img src="img/guide/intro-4.jpg" loading="lazy" width="1280" height="720" alt="팀장님이 할 일 안내 화면"></figure>
+<blockquote>팀장님 폰에는 이 화면이 그대로 나와요. 멀리 있는 팀원에게 보여 주세요. 폰으로는 보기만 되니 답은 꼭 말로 해 주세요. 노래 소리는 스피커에서만 나와요. 그리고 몸으로 말해요를 할 때는 제시어가 폰에도 보이니까, 꼭 폰을 뒤집어 주세요!</blockquote>
+<p>안내가 끝나면 “1부 롤 퀴즈” 시작 화면이 나와요. 안내를 건너뛰려면 첫 화면에서 “1부 롤 퀴즈” 칸을 눌러요.</p>
+
+<h2 id="parts">9. 부별 진행 방법</h2>
 <p>부가 시작될 때마다 노란 칸에 <b>총 몇 문제인지</b> 나와요. 모자이크, 스킬 이름, 게임 BGM이 시작될 때도 그 라운드의 문제 수가 나오니 읽어 주고 시작하세요.</p>
 <figure><img src="img/guide/part.jpg" loading="lazy" width="1280" height="720" alt="1부 시작 화면에 총 15문제라고 나온 모습"></figure>
 <h3>1부. 챔피언 이름 대기 (8문제)</h3>
@@ -157,19 +175,19 @@ kbd{font:700 14px/1 inherit;font-family:inherit;border:1px solid #9a9cad;border-
 <ul><li><b>영어 닉네임 멤버 3명</b>, <b>현재 인원</b>: 그 자리에서 단톡방을 열어 확인해요.</li><li><b>4명 이상 참가했던 게임 5개</b>: 진행자가 듣고 판정해요. 어떤 게임을 인정할지 둘이 미리 이야기해 두세요.</li></ul>
 <figure><img src="img/guide/club.jpg" loading="lazy" width="1280" height="720" alt="오락실 퀴즈 정답 화면"></figure>
 
-<h2 id="final">9. 시상식</h2>
+<h2 id="final">10. 시상식</h2>
 <p>1·2·3·4부 점수를 자동으로 모두 더해요. <b>다음 순위 발표</b>를 누를 때마다 꼴찌 팀부터 한 팀씩 나오고, 1등이 나오면 색종이가 날려요. 누르기 전에 뜸을 들이면 더 재미있어요. 점수가 같으면 같은 등수가 되고, 공동 우승도 돼요.</p>
 <p>아래 점수판에는 합계가 이미 보여요. 점수를 고칠 게 있으면 시상식에 들어오기 전에 해당 부로 돌아가서 고쳐요.</p>
 <figure><img src="img/guide/final.jpg" loading="lazy" width="1280" height="720" alt="시상식에서 우승 팀이 나온 모습"><figcaption>팀 이름 옆 괄호는 1부, 2부, 3부, 4부 점수예요.</figcaption></figure>
 
-<h2 id="phone">10. 팀장 폰 연결 (안 해도 돼요)</h2>
+<h2 id="phone">11. 팀장 폰 연결 (안 해도 돼요)</h2>
 <p>화면이 멀어서 잘 안 보일 때 좋아요. 연결하지 않아도 퀴즈는 똑같이 진행돼요.</p>
-<ol><li>큰 화면 위쪽 <b>팀장 폰 연결</b>을 누르면 QR이 나와요.</li><li>팀장이 폰 카메라로 QR을 찍어 열어요.</li><li>폰에서 <b>우리 팀 번호</b>를 고르고 팀 이름을 적은 뒤 <b>저장하고 보기</b>를 눌러요. 큰 화면 점수판 이름이 바로 바뀌어요.</li><li>이제 폰이 큰 화면을 따라 움직여요. 이름을 다시 바꾸려면 폰 오른쪽 위 <b>팀 이름</b>을 눌러요.</li></ol>
+<ol><li>시작 안내 3장에 QR이 나와요. 중간에 다시 필요하면 큰 화면 위쪽 <b>팀장 폰 연결</b>을 눌러요.</li><li>팀장이 폰 카메라로 QR을 찍어 열어요.</li><li>폰에서 <b>우리 팀 번호</b>를 고르고 팀 이름을 적은 뒤 <b>저장하고 보기</b>를 눌러요. 큰 화면 점수판 이름이 바로 바뀌어요.</li><li>이제 폰이 큰 화면을 따라 움직여요. 이름을 다시 바꾸려면 폰 오른쪽 위 <b>팀 이름</b>을 눌러요.</li></ol>
 <figure><img src="img/guide/phone-qr.jpg" loading="lazy" width="1280" height="720" alt="팀장 폰 연결 QR 창"></figure>
 <div class="phones"><figure><img src="img/guide/phone-join.jpg" loading="lazy" width="780" height="1560" alt="폰에서 팀을 고르는 화면"><figcaption>팀 번호와 이름 정하기</figcaption></figure><figure><img src="img/guide/phone-view.jpg" loading="lazy" width="780" height="1560" alt="폰으로 문제를 보는 화면"><figcaption>큰 화면 따라 보기</figcaption></figure></div>
 <ul><li>폰에서는 노래 소리와 영상이 나오지 않아요.</li><li>QR은 팀마다 팀장 한 명만 찍게 해 주세요. 누구든 들어오면 팀 이름을 바꿀 수 있어요.</li></ul>
 
-<h2 id="trouble">11. 막힐 때</h2>
+<h2 id="trouble">12. 막힐 때</h2>
 <div class="scroll"><table>
 <tr><th>이런 일이 생기면</th><th>이렇게 해요</th></tr>
 <tr><td>노래가 안 나와요</td><td>인터넷과 노트북 소리, 소리가 나가는 스피커를 확인해요. 그 곡만 안 되면 <b>노래 준비</b>에서 다른 유튜브 주소로 바꾸거나 그냥 넘어가요.</td></tr>
@@ -182,7 +200,7 @@ kbd{font:700 14px/1 inherit;font-family:inherit;border:1px solid #9a9cad;border-
 <tr><td>점수를 다른 팀에 줬어요</td><td>그 부 화면에서 − 로 빼고 맞는 팀에 + 해요.</td></tr>
 </table></div>
 
-<h2 id="checklist">12. 시작 직전 체크</h2>
+<h2 id="checklist">13. 시작 직전 체크</h2>
 <ul class="check">
 <li><label><input type="checkbox"><span>노트북 충전기를 꽂고 인터넷에 연결했다</span></label></li>
 <li><label><input type="checkbox"><span>빔 화면이 “확장”이고, 빔에 정답이 안 보인다</span></label></li>
