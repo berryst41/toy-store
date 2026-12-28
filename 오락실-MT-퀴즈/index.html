@@ -138,8 +138,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:center;width:min(1100px,100%)}
 .opt{font-family:var(--display);font-weight:400;font-size:clamp(26px,4vw,56px);line-height:1.25;padding:clamp(20px,4vh,48px) 20px;border-radius:24px;border:6px solid #fff;text-wrap:balance}
 .opt.a{background:var(--red)}.opt.b{background:#2f6fe0}
+.opt{color:#fff;height:100%;min-height:clamp(130px,28vh,340px);width:100%}
+button.opt:hover{border-color:var(--gold)}
+.cupwin{font-size:clamp(40px,min(7.5vw,13vh),112px);line-height:1.2;text-wrap:balance}
 .vsmark{font-family:var(--pixel);font-size:clamp(20px,3vw,40px);color:var(--gold)}
-@media (max-width:640px){.vs{grid-template-columns:1fr}}
+@media (max-width:640px){.vs{grid-template-columns:1fr}.opt{min-height:0}}
 .bodyboard{display:flex;flex-direction:column;align-items:center;gap:8px;background:#fff;color:#14151b;border:6px solid var(--pink);border-radius:24px;padding:18px 30px;width:min(760px,100%);box-shadow:8px 8px 0 #000}
 .clock{font-family:var(--pixel);font-size:clamp(28px,4vw,48px);color:var(--red)}
 .bword{font-family:var(--display);font-size:clamp(40px,7vw,96px);line-height:1.15;text-wrap:balance}
@@ -196,7 +199,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 .dlg .acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .danger{color:#ff8a8a}
 /* 팀장 폰 (보기 전용) */
-body.mode-view #stage button, body.mode-view #stage .menu{display:none!important}
+body.mode-view #stage button:not(.opt), body.mode-view #stage .menu{display:none!important}
 body.mode-view #stage{pointer-events:none}
 body.mode-view #stage .slide{animation:none}
 .viewbar{display:flex;gap:8px;align-items:center;overflow-x:auto}
@@ -303,14 +306,8 @@ const LOL = [
     ans:[['Rell','렐'],['Mel','멜'],['Shen','쉔'],['Jhin','진'],['Quinn','퀸']] },
   { type:'list', q:'<em>"라"</em>로 끝나는 챔피언 5개를 말하라!', hint:'정답은 모두 8개. 5개만 대면 성공!',
     ans:[['Nilah','닐라'],['Lissandra','리산드라'],['Samira','사미라'],['Syndra','신드라'],['Aurora','오로라'],['Yunara','유나라'],['Zyra','자이라'],['Fiora','피오라']] },
-  { type:'list', q:'이름이 <em>네 글자</em>인 챔피언 5개를 말하라!', hint:'띄어쓰기 없는 네 글자. 정답은 26개!', small:true,
-    ans:[['Gangplank','갱플랭크'],['Gragas','그라가스'],['Nautilus','노틸러스'],['Darius','다리우스'],['Diana','다이애나'],['Draven','드레이븐'],['Lissandra','리산드라'],['Maokai','마오카이'],['Malphite','말파이트'],['Volibear','볼리베어'],['Briar','브라이어'],['Sylas','사일러스'],['Sejuani','세주아니'],['Aatrox','아트록스'],['Alistar','알리스타'],['Anivia','애니비아'],['Orianna','오리아나'],['Irelia','이렐리아'],['Ezreal','이즈리얼'],['Illaoi','일라오이'],['Katarina','카타리나'],['Kalista','칼리스타'],['Caitlyn','케이틀린'],['Kindred','킨드레드'],['Morgana','모르가나'],['Fiddlesticks','피들스틱']] },
-  { type:'list', q:'평타 모션이 <em>주먹</em>인 챔피언 5개를 말하라!', hint:'애매한 건 진행자가 판정!',
-    ans:[['Vi','바이'],['Sett','세트'],['LeeSin','리 신'],['Udyr','우디르'],['Blitzcrank','블리츠크랭크'],['Alistar','알리스타'],['Galio','갈리오'],['Malphite','말파이트']], note:'대표 정답 예시예요. 그 밖에도 진행자가 맞다고 하면 정답!' },
   { type:'list', q:'<em>요들</em> 챔피언 5개를 말하라!', hint:'작고 귀여운 요들족! 정답은 15개', small:true,
     ans:[['Teemo','티모'],['Tristana','트리스타나'],['Heimerdinger','하이머딩거'],['Corki','코르키'],['Lulu','룰루'],['Veigar','베이가'],['Kennen','케넨'],['Rumble','럼블'],['Fizz','피즈'],['Poppy','뽀삐'],['Ziggs','직스'],['Gnar','나르'],['Kled','클레드'],['Vex','벡스'],['Amumu','아무무']] },
-  { type:'list', q:'<em>공허</em> 챔피언 5개를 말하라!', hint:'공허에서 온 챔피언들. 정답은 9개',
-    ans:[['Belveth','벨베스'],['Chogath','초가스'],['Kassadin','카사딘'],['Kaisa','카이사'],['Khazix','카직스'],['KogMaw','코그모'],['RekSai','렉사이'],['Velkoz','벨코즈'],['Malzahar','말자하']] },
   { type:'list', q:'이름에 <em>띄어쓰기</em>가 있는 챔피언 5개를 말하라!', hint:'예: 리 신. 정답은 11개',
     ans:[['Nunu','누누와 윌럼프'],['Renata','레나타 글라스크'],['LeeSin','리 신'],['MasterYi','마스터 이'],['DrMundo','문도 박사'],['MissFortune','미스 포츈'],['XinZhao','신 짜오'],['AurelionSol','아우렐리온 솔'],['JarvanIV','자르반 4세'],['TahmKench','탐 켄치'],['TwistedFate','트위스티드 페이트']] },
   { type:'list', q:'<em>"스"</em>로 끝나는 챔피언 5개를 말하라!', hint:'정답은 무려 21개!', small:true,
@@ -319,41 +316,27 @@ const LOL = [
   ...[['Ahri','아리'],['Garen','가렌'],['Yasuo','야스오']]
      .map(([id,name],i)=>({type:'mosaic',id,name,n:i+1})),
   // 스킬 이름 듣고 맞히기
-  ...[['Ezreal','이즈리얼','R','정조준 일격'],['Blitzcrank','블리츠크랭크','Q','로켓 손'],['LeeSin','리 신','R','용의 분노'],['Malphite','말파이트','R','멈출 수 없는 힘']]
+  ...[['LeeSin','리 신','R','용의 분노'],['Malphite','말파이트','R','멈출 수 없는 힘']]
      .map(([id,name,key,skill],i)=>({type:'skill',id,name,key,skill,n:i+1})),
 ];
 
 // 2부. 노래 맞히기 (v=유튜브 영상, s=전주가 시작되는 초. 앞의 조용한 부분·뮤직비디오 드라마 장면은 건너뜀)
 const SONGS = [
-  {t:'Gee', a:'소녀시대', y:2009, v:'jCtDYdgvn7s', s:0.4},
-  {t:'캔디', a:'H.O.T.', y:1996, v:'It8zmcO3AOA', s:0.7},
-  {t:'APT.', a:'로제 & 브루노 마스', y:2024, v:'ekr2nIex040', s:0.35},
-  {t:'강남스타일', a:'싸이', y:2012, v:'9bZkp7q19f0', s:4},
-  {t:'거짓말', a:'god', y:2000, v:'I3FHA_qASro', s:32.85},
-  {t:'Hype Boy', a:'뉴진스', y:2022, v:'11cta61wi0g', s:0.15},
-  {t:'Tell Me', a:'원더걸스', y:2007, v:'tRWMe5tATqs', s:0.4},
-  {t:'DNA', a:'방탄소년단', y:2017, v:'MBdVXkSdhwU', s:27.75},
   {t:'BANG BANG', a:'아이브', y:2026, v:'9qkpcLK422o', s:0.05},
   {t:'난 알아요', a:'서태지와 아이들', y:1992, v:'32KE_WdNDAA', s:0.15},
   {t:'으르렁', a:'EXO', y:2013, v:'I3dezFzsNss', s:0.1},
   {t:'No.1', a:'보아', y:2002, v:'ceZc-5p3g1w', s:5.2},
-  {t:'Golden', a:'헌트릭스 (케이팝 데몬 헌터스)', y:2025, v:'yebNIHKAC4A', s:3.45},
-  {t:'잘못된 만남', a:'김건모', y:1995, v:'29kdLgJN_Ds', s:0.55},
   {t:'뚜두뚜두', a:'블랙핑크', y:2018, v:'IHNzOHi8sJs', s:1.9},
   // 게임 BGM (game:true) — 정답은 "게임 이름 - 곡"
   {game:true, a:'슈퍼 마리오 브라더스', t:'지상 BGM', y:1985, v:'iy3qq7zc4EY', s:0.05},
-  {game:true, a:'테트리스', t:'코로베이니키', y:1989, v:'z3ZiVn5L9vM', s:3.1},
-  {game:true, a:'포켓몬스터 레드·그린', t:'야생 포켓몬 전투', y:1996, v:'eAYqeRVe2fA', s:0.05},
   {game:true, a:'메이플스토리', t:'로그인 테마', y:2003, v:'x6evumQ2cgA', s:0.8},
-  {game:true, a:'카트라이더', t:'로비 테마', y:2004, v:'9BXvIFEy-JI', s:1.15},
   {game:true, a:'크레이지 아케이드', t:'로비 테마', y:2001, v:'uAq7-HS-L8I', s:0.85},
   {game:true, a:'스타크래프트', t:'테란 테마', y:1998, v:'mD4GbGmvNRc', s:0.05},
   {game:true, a:'모여봐요 동물의 숲', t:'메인 테마', y:2020, v:'VmbVwZDtpCs', s:0.25},
-  {game:true, a:'포트리스 2 블루', t:'메인 BGM', y:1999, v:'RFE4Kf4RXfM', s:3.5},
 ];
 const SECS = [0.5, 1, 3, 5, 10];
 
-// 가사 보고 맞히기 (K-pop 듣기 문제 3개마다 하나씩 섞여 나와요)
+// 가사 보고 맞히기 (K-pop 듣기 문제와 하나씩 번갈아 나와요)
 const LYRICS = [
   {l:'너 없는 지금도 눈부신 하늘과', a:'버즈', t:'가시', y:2005},
   {l:'이 밤 그날의 반딧불을\n당신의 창 가까이 보낼게요', a:'아이유', t:'밤편지', y:2017},
@@ -371,34 +354,35 @@ const CLUB = [
   {q:'여태까지 오락실에서 <em>4명 이상</em> 참가했던 게임 5개를 대라!', a:'진행자가 판정!'},
 ];
 
-// 쉬어가기: 교사 버전 밸런스 게임 (점수 없음)
-const BALANCE = [
-  ['방학 1주일 더','성과급 2배'],
-  ['평생 1학년 담임','평생 6학년 담임'],
-  ['출근 1시간 일찍','퇴근 1시간 늦게'],
-  ['학부모 상담 10명 연속','학부모 공개수업 1번 더'],
-  ['체육대회 담당','학예회 담당'],
-  ['1년 내내 교감 선생님 옆자리','1년 내내 에어컨 없는 교실'],
-  ['공문 10개 처리','단원평가 채점 60장'],
-  ['아이들이 내 티어를 알고 있음','아이들이 내 게임 아이디를 알고 있음'],
+// 뒤풀이: 이상형 월드컵 (점수 없음). 후보 수는 4·8·16·32개 중 하나여야 해요. 대진은 할 때마다 섞여요
+const CUP_TITLE = '교사 최악의 상황';
+const CUP = [
+  '평생 1학년 담임','평생 6학년 담임',
+  '출근 1시간 일찍','퇴근 1시간 늦게',
+  '학부모 상담 10명 연속','학부모 공개수업 1번 더',
+  '체육대회 담당','학예회 담당',
+  '1년 내내 교감 선생님 옆자리','1년 내내 에어컨 없는 교실',
+  '공문 10개 처리','단원평가 채점 60장',
+  '아이들이 내 티어를 알고 있음','아이들이 내 게임 아이디를 알고 있음',
+  '방학 1주일 줄어듦','성과급 반 토막',
 ];
 
 // 3부. 몸으로 말해요 제시어 (한 판 60초)
 const BODY_WORDS = ['슈퍼 마리오','피카츄','팩맨','테트리스','카트라이더','앵그리버드','두더지 잡기','인형 뽑기','펀치 기계','펌프','농구','다트','볼링','당구','탁구','낚시','가위바위보','제기차기','팽이치기','딱지치기','줄넘기','줄다리기','공기놀이','윷놀이','숨바꼭질','무궁화 꽃이 피었습니다','닭싸움','팔씨름','참참참','림보','코끼리 코','젠가','칠판','급식','채점','청소','피구','리코더','지각','출석 부르기','발표','시험','가위질','지휘자','체조','축구','야구','배구','골프','스키','스케이트','수영','양궁','태권도','씨름','역도','훌라후프','그네','시소','미끄럼틀','비눗방울','종이비행기','요요','주사위','좀비','로봇','닌자','마술사','공룡','총싸움'];
 
 // 시상 이름
-// 시상은 맨 마지막에 한 번, 전체 점수 합계로 해요
+// 시상은 4부가 끝난 뒤 한 번, 전체 점수 합계로 해요
 const PARTS = [
-  {id:'lol',     no:'1부',     title:'롤 퀴즈',          desc:'챔피언 이름 8 · 모자이크 3 · 스킬 이름 4'},
-  {id:'song',    no:'2부',     title:'노래 맞히기',      desc:'K-pop 20문제(듣기 15 · 가사 5) + 게임 BGM 9문제'},
-  {id:'balance', no:'쉬어가기', title:'교사 밸런스 게임', desc:'둘 중 하나만 고른다면? 점수 없이 손 들기', noScore:true},
+  {id:'lol',     no:'1부',     title:'롤 퀴즈',          desc:'챔피언 이름 5 · 모자이크 3 · 스킬 이름 2'},
+  {id:'song',    no:'2부',     title:'노래 맞히기',      desc:'K-pop 10문제(전주 5 · 가사 5) + 게임 BGM 5문제'},
   {id:'body',    no:'3부',     title:'몸으로 말해요',    desc:'팀마다 60초! 제시어를 몸으로 설명하기'},
   {id:'club',    no:'4부',     title:'오락실 퀴즈',      desc:'우리 동아리, 얼마나 아세요?'},
+  {id:'cup',     no:'뒤풀이',  title:'이상형 월드컵',    desc:CUP_TITLE+' 1위는? 점수 없이 손 들어 뽑기', noScore:true}, // 시상식 다음에 나와요
 ];
 // 맨 처음 안내 화면 (say=진행자 창에 나오는 읽을 말)
 const INTRO = [
   {id:'order', who:'모두에게', t:'오늘 이렇게 놀아요',
-   say:'안녕하세요! 오락실 MT 퀴즈쇼를 시작합니다. 오늘은 롤 퀴즈, 노래 맞히기, 몸으로 말해요, 오락실 퀴즈까지 네 가지로 겨뤄요. 중간에 점수 없이 쉬어 가는 밸런스 게임도 있어요. 점수는 끝까지 모아서 마지막에 한 번 시상합니다!'},
+   say:'안녕하세요! 오락실 MT 퀴즈쇼를 시작합니다. 오늘은 롤 퀴즈, 노래 맞히기, 몸으로 말해요, 오락실 퀴즈까지 네 가지로 겨뤄요. 점수는 4부까지 모아서 한 번에 시상하고, 시상식이 끝나면 점수 없이 다 같이 이상형 월드컵으로 마무리합니다!'},
   {id:'rule', who:'모두에게', t:'이렇게 맞혀요',
    say:'답을 알면 손을 들어 주세요. 제가 부른 팀만 대답할 수 있어요. 틀리면 다른 팀에게 기회가 넘어갑니다. 팀끼리 의논은 얼마든지 괜찮지만, 검색은 안 돼요!',
    items:[['✋','답을 알면 <b>손 들기</b>'],['🎤','진행자가 <b>부른 팀만</b> 대답하기'],['🔄','틀리면 <b>다른 팀</b>에게 기회'],['🙅','의논은 좋아요, <b>검색은 안 돼요</b>']]},
@@ -418,6 +402,7 @@ const slides = [];
 slides.push({type:'cover'});
 INTRO.forEach((x,i)=>slides.push({...x, type:'intro', i}));
 for (const p of PARTS){
+  if (p.id==='cup') slides.push({type:'final'}); // 시상식 → 뒤풀이 월드컵
   slides.push({type:'part', part:p.id});
   if (p.id==='lol'){
     LOL.forEach((x,i)=>{
@@ -428,15 +413,14 @@ for (const p of PARTS){
   }
   if (p.id==='song'){
     let k=0;
-    SONGS.forEach((x,i)=>{ if(x.game) return; slides.push({type:'song', part:'song', i}); k++; if (k%3===0 && LYRICS[k/3-1]) slides.push({type:'lyric', part:'song', i:k/3-1}); });
+    SONGS.forEach((x,i)=>{ if(x.game) return; slides.push({type:'song', part:'song', i}); if (LYRICS[k]) slides.push({type:'lyric', part:'song', i:k}); k++; });
     slides.push({type:'subpart', part:'song', t:'게임 BGM 맞히기', d:'이번엔 게임 음악! 무슨 게임인지 맞혀 주세요'});
     SONGS.forEach((x,i)=>{ if(x.game) slides.push({type:'song', part:'song', i}); });
   }
-  if (p.id==='balance') BALANCE.forEach((x,i)=>slides.push({type:'balance', part:'balance', i}));
+  if (p.id==='cup') slides.push({type:'cup', part:'cup'});
   if (p.id==='body') slides.push({type:'body', part:'body'});
   if (p.id==='club') CLUB.forEach((x,i)=>slides.push({type:'club', part:'club', i}));
 }
-slides.push({type:'final'});
 
 /* ==========================================================
    저장 (이 컴퓨터에만)
@@ -448,8 +432,34 @@ const store = {
 let teams = store.get('teams', [{name:'1팀'},{name:'2팀'},{name:'3팀'},{name:'4팀'}]);
 let scores = store.get('scores', {}); // scores[part][teamIndex]
 let step = store.get('step', 1);
-let songOver = store.get('songs3', {}); // {index:{v,s}}
+let songOver = store.get('songs4', {}); // {index:{v,s}}
 let cur = Math.min(store.get('cur',0), slides.length-1);
+
+// 이상형 월드컵: order=섞은 대진, picks=지금까지 고른 쪽(0 왼쪽, 1 오른쪽). 나머지는 여기서 계산해요
+function newCup(){ const o=CUP.map((_,i)=>i); for(let i=o.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [o[i],o[j]]=[o[j],o[i]] } store.set('cup',{order:o,picks:[]}) }
+function cupState(){
+  const c = store.get('cup', null);
+  if (!c || !Array.isArray(c.order) || !Array.isArray(c.picks) || c.order.length!==CUP.length) return null;
+  let round=c.order, k=0;
+  while (round.length>1){
+    const next=[], n=round.length/2;
+    for (let m=0;m<n;m++){
+      if (k>=c.picks.length) return {name:n===1?'결승':n===2?'준결승':round.length+'강', m:m+1, n, a:CUP[round[2*m]], b:CUP[round[2*m+1]], picked:k};
+      next.push(round[2*m+c.picks[k++]]);
+    }
+    round=next;
+  }
+  return {win:CUP[round[0]], picked:k};
+}
+if (!MODE && !cupState()) newCup();
+function cupDo(what){
+  if (slides[cur].type!=='cup') return;
+  const st=cupState(), c=store.get('cup',null);
+  if (what==='undo'){ c.picks.pop(); store.set('cup',c) }
+  else if (what==='new') newCup();
+  else if (!st.win){ c.picks.push(what); store.set('cup',c) }
+  render(); chan && chan.postMessage({cur});
+}
 
 const song = i => ({...SONGS[i], ...(songOver[i]||{})});
 const partScore = (part,ti) => (scores[part]?.[ti]||0);
@@ -513,13 +523,14 @@ function whereText(s){
   if (s.type==='intro') return `시작 안내 · ${s.i+1} / ${INTRO.length}`;
   const p = PARTS.find(p=>p.id===s.part);
   if (!p) return s.type==='final' ? '최종 결과' : '오락실 MT 퀴즈쇼';
-  const same = slides.filter(x=>x.part===s.part && ['list','mosaic','skill','song','lyric','balance','body','club'].includes(x.type));
+  const same = slides.filter(x=>x.part===s.part && ['list','mosaic','skill','song','lyric','body','club'].includes(x.type));
   const k = same.indexOf(s);
   return `${p.no} ${p.title}` + (k>=0 ? ` · ${k+1} / ${same.length}` : '');
 }
 
 // 부·라운드 시작 화면에 보여 줄 문제 수 (문제를 바꾸면 저절로 맞춰짐)
 function countText(s){
+  if (s.part==='cup') return CUP.length+'강 토너먼트';
   if (s.part==='body') return '팀마다 60초 한 판씩';
   let n=0;
   if (s.type==='part') n = slides.filter(x=>x.part===s.part && QUIZ.includes(x.type)).length;
@@ -557,7 +568,7 @@ function render(){
     const list = s.items ? `<ul class="ilist">${s.items.map(([k,x])=>`<li><span class="ik">${k}</span><span>${x}</span></li>`).join('')}</ul>` : '';
     let body = list;
     if (s.id==='order') body = `<ol class="iorder">${PARTS.map(p=>`<li${p.noScore?' class="rest"':''}><small>${p.no}</small><b>${p.title}</b><span>${p.noScore?'점수 없음':countText({type:'part',part:p.id})}</span></li>`).join('')}</ol>
-      <p class="sub">🏆 점수를 모두 더해 <b style="color:var(--gold)">마지막에 한 번</b> 시상해요!</p>`;
+      <p class="sub">🏆 4부까지 점수를 모두 더해 <b style="color:var(--gold)">한 번에</b> 시상하고, 월드컵으로 마무리해요!</p>`;
     if (s.id==='join') body = `<div class="ijoin"><div class="introqr" id="introQr"></div><p class="onlyphone textans">연결됐어요!</p>${list}</div>`;
     v.innerHTML = `<div class="iwho">${s.who}</div><h1 class="q ittl">${s.t}</h1>${body}`;
     if (s.id==='join'){ const q=$('#introQr'); try{ new QRCode(q,{text:viewUrl(), width:300, height:300}) }catch(e){ q.textContent='위쪽 "팀장 폰 연결"을 눌러 주세요' } }
@@ -569,7 +580,7 @@ function render(){
       <h1 class="big part-ttl">${p.no}<br>${p.title}</h1>
       <div class="qcount">${countText(s)}</div>
       <p class="sub">${p.desc}</p>
-      <div class="trophy">${p.noScore?'점수 없이 쉬어 가요':'🏆 점수는 맨 마지막 시상식에서 합쳐요'}</div>`;
+      <div class="trophy">${p.noScore?'점수 없이 다 같이 즐겨요':'🏆 점수는 맨 마지막 시상식에서 합쳐요'}</div>`;
   }
 
   else if (s.type==='subpart'){
@@ -660,12 +671,24 @@ function render(){
     $('#rev').onclick=()=>{ const o=$('#out'); o.hidden=false; o.innerHTML=`<p class="t">${esc(x.a)} - ${esc(x.t)}</p><span class="year">${x.y}</span>`; $('#rev').hidden=true };
   }
 
-  else if (s.type==='balance'){
-    const [A,B] = BALANCE[s.i];
-    v.innerHTML = `<div class="eyebrow">BALANCE ${s.i+1} / ${BALANCE.length} · 점수 없음</div>
-      <h1 class="q" style="font-size:clamp(26px,3.6vw,48px)">둘 중 하나만 고른다면?</h1>
-      <div class="vs"><div class="opt a">${esc(A)}</div><div class="vsmark">VS</div><div class="opt b">${esc(B)}</div></div>
-      <p class="sub">하나 둘 셋 하면 손 들기!</p>`;
+  else if (s.type==='cup'){
+    const c = cupState();
+    if (c.win){
+      v.innerHTML = `<div class="trophy">👑 이상형 월드컵 우승</div>
+        <h1 class="q" style="font-size:clamp(26px,3.6vw,48px)">오락실이 뽑은 ${CUP_TITLE} 1위</h1>
+        <p class="winner cupwin">${esc(c.win)}</p>
+        <div class="row"><button class="btn ghost" id="cupUndo">되돌리기</button><button class="btn gold" id="cupNew">다시 섞어서 하기</button></div>`;
+      $('#cupNew').onclick=()=>cupDo('new');
+      confetti();
+    } else {
+      v.innerHTML = `<div class="qcount">${c.name}${c.n>1?` ${c.m} / ${c.n}`:''}</div>
+        <h1 class="q" style="font-size:clamp(26px,3.6vw,48px)">${CUP_TITLE} · 더 싫은 쪽은?</h1>
+        <div class="vs"><button class="opt a" id="cupA">${esc(c.a)}</button><div class="vsmark">VS</div><button class="opt b" id="cupB">${esc(c.b)}</button></div>
+        <p class="sub">하나 둘 셋 하면 손 들기! 많이 나온 쪽이 올라가요.</p>
+        <div class="row"><button class="btn ghost" id="cupUndo"${c.picked?'':' disabled'}>되돌리기</button></div>`;
+      $('#cupA').onclick=()=>cupDo(0); $('#cupB').onclick=()=>cupDo(1);
+    }
+    $('#cupUndo').onclick=()=>cupDo('undo');
   }
 
   else if (s.type==='body'){
@@ -800,7 +823,7 @@ $('#formTeams').onsubmit=()=>{
 let resetArm=false;
 $('#resetScores').onclick=e=>{
   if(!resetArm){ resetArm=true; e.target.textContent='한 번 더 누르면 지워져요'; setTimeout(()=>{resetArm=false;e.target.textContent='점수 모두 0으로'},3000); return }
-  scores={}; store.set('scores',scores); store.set('bodyLeft4',null); store.set('bodyPass4',[]); resetArm=false; e.target.textContent='점수 모두 0으로'; render();
+  scores={}; store.set('scores',scores); store.set('bodyLeft4',null); store.set('bodyPass4',[]); newCup(); chan&&chan.postMessage({cur}); resetArm=false; e.target.textContent='점수 모두 0으로'; render();
 };
 
 /* ==========================================================
@@ -822,7 +845,7 @@ function openSongs(){
     const save=()=>{
       const v=vidFrom($('#sv'+i).value)||SONGS[i].v, s=Math.max(0,Number($('#ss'+i).value)||0);
       if (v===SONGS[i].v && s===SONGS[i].s) delete songOver[i]; else songOver[i]={v,s};
-      store.set('songs3',songOver);
+      store.set('songs4',songOver);
     };
     r.querySelector('#ss'+i).onchange=save; r.querySelector('#sv'+i).onchange=save;
     r.querySelector('.mini').onclick=()=>{ save(); playClip(song(i),3,()=>{}) };
@@ -831,7 +854,7 @@ function openSongs(){
   $('#dlgSongs').showModal();
 }
 $('#songsClose').onclick=()=>{ stopAll(); $('#dlgSongs').close(); render() };
-$('#songsReset').onclick=()=>{ songOver={}; store.set('songs3',songOver); openSongs() };
+$('#songsReset').onclick=()=>{ songOver={}; store.set('songs4',songOver); openSongs() };
 $('#songsCopy').onclick=e=>{
   const txt = Object.keys(songOver).length ? Object.entries(songOver).map(([i,o])=>`${Number(i)+1}번 ${SONGS[i].a} - ${SONGS[i].t}: 영상 ${o.v}, 시작 ${o.s}초`).join('\n') : '바꾼 값이 없어요';
   const ok=()=>{ e.target.textContent='복사했어요'; setTimeout(()=>e.target.textContent='바꾼 값 복사',2000) };
@@ -874,7 +897,7 @@ function qText(s){
   if (s.type==='mosaic') return `모자이크 ${s.n}번 — 이 챔피언은 누구?`;
   if (s.type==='skill') return `스킬 이름: 「${s.skill}」`;
   if (s.type==='song') return SONGS[s.i].game?'게임 BGM 듣고 맞히기':'K-pop 듣고 맞히기';
-  if (s.type==='balance') return `밸런스: ${BALANCE[s.i][0]} vs ${BALANCE[s.i][1]}`;
+  if (s.type==='cup'){ const c=cupState(); return `${CUP_TITLE} 월드컵`+(!c?'':c.win?` 우승: ${c.win}`:` ${c.name}${c.n>1?` ${c.m}/${c.n}`:''}: ${c.a} vs ${c.b}`) }
   if (s.type==='body') return '몸으로 말해요 (제시어는 큰 화면에 나와요)';
   if (s.type==='lyric') return `가사: ${LYRICS[s.i].l}`;
   if (s.type==='club') return strip(CLUB[s.i].q);
@@ -892,25 +915,29 @@ function aText(s){
   if (s.type==='club'){ const a=CLUB[s.i].a; return (!a||a==='???')?'정답 미정':a }
   return '';
 }
-const QUIZ = ['list','mosaic','skill','song','lyric','balance','body','club'];
+const QUIZ = ['list','mosaic','skill','song','lyric','body','club','cup'];
 let chan=null; try{ chan = new BroadcastChannel('oraksil-mt') }catch(e){}
 
 function renderHost(){
   const s=slides[cur], nxt=slides.slice(cur+1).find(x=>QUIZ.includes(x.type));
-  const a=aText(s);
+  const a=aText(s), cup=s.type==='cup'?cupState():null;
   stage.innerHTML = `<div class="host">
     <div class="box"><div class="lbl">NOW · ${esc(whereText(s))}</div><div class="hq">${esc(qText(s))}</div></div>
-    <div class="box" style="border-color:var(--gold)"><div class="lbl">${s.type==='intro'?'이렇게 말해 주세요':'정답 (진행자만 보세요)'}</div>
+    ${cup?`<div class="box" style="border-color:var(--gold)"><div class="lbl">손이 많이 올라간 쪽 누르기</div><div class="row" style="justify-content:flex-start">
+      ${cup.win?'':`<button class="btn" id="hA" style="background:var(--red)">${esc(cup.a)}</button><button class="btn" id="hB" style="background:#2f6fe0">${esc(cup.b)}</button>`}
+      <button class="btn ghost" id="hUndo"${cup.picked?'':' disabled'}>되돌리기</button></div></div>`:''}
+    <div class="box" style="border-color:var(--gold)"${cup?' hidden':''}><div class="lbl">${s.type==='intro'?'이렇게 말해 주세요':'정답 (진행자만 보세요)'}</div>
       <div class="ha${s.type==='list'||s.type==='intro'?' small':''}">${a?esc(a):'—'}</div>
       ${s.note?`<div class="nx" style="margin-top:6px">${esc(s.note)}</div>`:''}</div>
     <div class="row" style="justify-content:flex-start">
       <button class="btn ghost" id="hPrev">◀ 이전</button>
-      <button class="btn" id="hRev">큰 화면에 정답 공개</button>
+      <button class="btn" id="hRev"${cup?' hidden':''}>큰 화면에 정답 공개</button>
       <button class="btn cyan" id="hNext">다음 ▶</button>
     </div>
     <div class="box"><div class="lbl">다음 문제</div><div class="nx">${nxt?esc(whereText(nxt)+'\n'+qText(nxt)+'\n→ '+aText(nxt)):'없음'}</div></div>
     <p class="note">이 창은 노트북 화면에 두고, 큰 화면(빔)에는 퀴즈 창을 띄우세요. 여기서 누르는 단추는 큰 화면을 움직여요. 폰으로 볼 땐 <a href="#answers" target="_blank" style="color:var(--cyan)">정답지</a>를 여세요(주소 끝에 #answers).</p>
   </div>`;
+  [['#hA',0],['#hB',1],['#hUndo','undo']].forEach(([id,w])=>{ const b=$(id); if(b) b.onclick=()=>chan&&chan.postMessage({cmd:'cup',w}) });
   $('#hPrev').onclick=()=>chan&&chan.postMessage({cmd:'go',n:cur-1});
   $('#hNext').onclick=()=>chan&&chan.postMessage({cmd:'go',n:cur+1});
   $('#hRev').onclick=()=>chan&&chan.postMessage({cmd:'reveal'});
@@ -921,6 +948,7 @@ function renderSheet(){
   document.body.classList.add('mode-sheet');
   let html='<div class="sheet"><h1 class="q" style="font-size:34px">오락실 MT 퀴즈 정답지</h1><p class="note">출제자용이에요. 번호는 큰 화면 위쪽에 보이는 번호와 같아요.</p>';
   for (const p of PARTS){
+    if (p.id==='cup'){ html+=`<h2>${p.no} ${p.title} (${countText({type:'part',part:p.id})})</h2><p class="note">정답은 없어요. ${CUP_TITLE} 후보: ${CUP.map(esc).join(' · ')}</p>`; continue }
     const qs=slides.filter(x=>x.part===p.id && QUIZ.includes(x.type));
     html+=`<h2>${p.no} ${p.title} (${qs.length}문제)</h2>`;
     qs.forEach((x,k)=>{ html+=`<div class="it"><span class="no">${k+1}</span><span class="qq">${esc(qText(x))}</span><span class="aa">${esc(aText(x))}</span></div>` });
@@ -1046,6 +1074,7 @@ if (MODE==='view'){
 } else {
   if (chan) chan.onmessage=e=>{
     if (e.data.cmd==='go') go(e.data.n);
+    if (e.data.cmd==='cup') cupDo(e.data.w);
     if (e.data.cmd==='reveal'){ const r=$('#rev'); if(r&&!r.hidden) r.click() }
   };
   render();
