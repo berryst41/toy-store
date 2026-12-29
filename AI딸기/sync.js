@@ -17,6 +17,7 @@ window.VSync = (() => {
     if (/42P01|PGRST205/.test(e?.code || '')) { off = true; return; } // 표가 아직 없음
     noteErr(where, e);
   };
+  const fmark = f => f.np ? 'p' + f.np : 1; // 파일을 어디까지 맞췄나: 1 = 원본만, p3 = 쪽 그림 3장까지 (v0.42.0)
   const newId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const mine = async st => (await IDB.all(st).catch(() => []) || []).filter(x => x.uid === user.id);
 
@@ -56,8 +57,9 @@ window.VSync = (() => {
     if (r.kind === 'file') {
       const me = await IDB.get('files', id).catch(() => null);
       if (r.deleted) { if (me) await IDB.del('files', id); mark(null); return !!me; }
-      if (!me) await IDB.put('files', { id, uid: user.id, at: d.at, name: d.name, type: d.type || '', size: d.size || 0, convo: d.convo || '', blob: null });
-      mark(1); return !me;
+      if (!me) await IDB.put('files', { id, uid: user.id, at: d.at, name: d.name, type: d.type || '', size: d.size || 0, convo: d.convo || '', blob: null, ...(d.np ? { np: d.np, pt: d.pt || d.np } : {}) });
+      else if (d.np && !me.np) await IDB.put('files', { ...me, np: d.np, pt: d.pt || d.np }); // 다른 기기에서 쪽 그림을 만들었어요
+      mark(fmark(d)); return !me;
     }
     if (r.kind === 'brief') {
       const day = id.slice(2), st = briefStore(), was = st[day];
@@ -102,7 +104,7 @@ window.VSync = (() => {
     const del = S().del;
     if (del.length) {
       for (let i = 0; i < del.length; i += 100) if (!await up(del.slice(i, i + 100).map(x => ({ id: x.id, kind: x.kind, data: {}, deleted: true })))) return false;
-      const fs = del.filter(x => x.kind === 'file').map(x => `${uid}/${x.id}`);
+      const fs = del.filter(x => x.kind === 'file').flatMap(x => [`${uid}/${x.id}`, ...Array.from({ length: x.np || 0 }, (_, i) => `${uid}/${x.id}_p${i + 1}`)]);
       if (fs.length && !noFiles) { const { error } = await sb.storage.from(BK).remove(fs); if (error) { fail('📦 파일 지우기', error); return false; } }
       save(s => { const ids = new Set(del.map(x => x.id)); s.del = s.del.filter(x => !ids.has(x.id)); ids.forEach(i => delete s.h[i]); });
     }
@@ -115,13 +117,15 @@ window.VSync = (() => {
       save(s => { s.h[c.id] = c.up; });
     }
     // ④ 사진·파일: 알맹이 먼저, 이름표는 그다음
-    if (!noFiles) for (const f of (await mine('files')).filter(f => f.blob && !S().h[f.id])) {
+    if (!noFiles) for (const f of (await mine('files')).filter(f => (f.blob || f.pages) && S().h[f.id] !== fmark(f))) {
       if (!still()) return false;
-      const { error } = await sb.storage.from(BK).upload(`${uid}/${f.id}`, f.blob, { upsert: true, contentType: f.type || 'application/octet-stream' });
+      let error = null;
+      if (!S().h[f.id]) ({ error } = await sb.storage.from(BK).upload(`${uid}/${f.id}`, f.blob, { upsert: true, contentType: f.type || 'application/octet-stream' }));
+      for (let i = 0; i < (f.np || 0) && !error; i++) if (f.pages?.[i]) ({ error } = await sb.storage.from(BK).upload(`${uid}/${f.id}_p${i + 1}`, f.pages[i], { upsert: true, contentType: f.pages[i].type })); // 📄 쪽 그림
       if (error) { if (/bucket not found/i.test(error.message || '')) noFiles = true; else fail('📦 파일 올리기', error); break; }
       if (S().del.some(x => x.id === f.id)) continue; // 올리는 사이에 지움
-      if (!await up([{ id: f.id, kind: 'file', data: { at: f.at, name: f.name, type: f.type, size: f.size, convo: f.convo || '' } }])) return false;
-      save(s => { s.h[f.id] = 1; });
+      if (!await up([{ id: f.id, kind: 'file', data: { at: f.at, name: f.name, type: f.type, size: f.size, convo: f.convo || '', ...(f.np ? { np: f.np, pt: f.pt || f.np } : {}) } }])) return false;
+      save(s => { s.h[f.id] = fmark(f); });
     }
     return true;
   }
@@ -133,13 +137,13 @@ window.VSync = (() => {
   const wait = ms => on() ? Promise.race([pull(), new Promise(r => setTimeout(r, ms, false))]) : Promise.resolve(false);
 
   // 지우기: 이 기기에서 지우고, 서버에 알려서 다른 기기에서도 지워요
-  function del(kind, id) { if (!saving()) return; save(s => { s.del = [...s.del.filter(x => x.id !== id), { id, kind }]; }); soon(300); }
+  function del(kind, id, np = 0) { if (!saving()) return; save(s => { s.del = [...s.del.filter(x => x.id !== id), { id, kind, ...(np ? { np } : {}) }]; }); soon(300); }
   // 📦 보관함 모두 비우기 (모든 기기). 인터넷이 안 되면 false
   async function wipeAll() {
     if (!on() || !navigator.onLine) return false;
     await run(() => doPull());
     if (!on()) return false;
-    const list = [...(await mine('convos')).map(x => ({ id: x.id, kind: 'convo' })), ...(await mine('files')).map(x => ({ id: x.id, kind: 'file' })), ...smalls().filter(x => x.id !== 'm_prices').map(x => ({ id: x.id, kind: x.kind }))];
+    const list = [...(await mine('convos')).map(x => ({ id: x.id, kind: 'convo' })), ...(await mine('files')).map(x => ({ id: x.id, kind: 'file', ...(x.np ? { np: x.np } : {}) })), ...smalls().filter(x => x.id !== 'm_prices').map(x => ({ id: x.id, kind: x.kind }))];
     save(s => { const ids = new Set(list.map(x => x.id)); s.del = [...s.del.filter(x => !ids.has(x.id)), ...list]; });
     for (const x of list) if (x.kind === 'convo' || x.kind === 'file') await IDB.del(x.kind === 'convo' ? 'convos' : 'files', x.id).catch(() => {});
     ['ddalgi.briefs', 'ddalgi.orders', 'ddalgi.taskConvo'].forEach(k => localStorage.removeItem(k));
@@ -156,11 +160,16 @@ window.VSync = (() => {
     const blob = r.type && data.type !== r.type ? data.slice(0, data.size, r.type) : data;
     await IDB.put('files', { ...r, blob }).catch(() => {}); return blob;
   }
+  // 📄 다른 기기에서 만든 쪽 그림 한 장 받기 (i는 0부터)
+  async function fetchPage(id, i) {
+    if (!on() || noFiles) return null;
+    const { data, error } = await sb.storage.from(BK).download(`${user.id}/${id}_p${i + 1}`); return error ? null : data;
+  }
   const synced = id => !!S().h[id];
 
   document.addEventListener('visibilitychange', () => { if (on()) document.hidden ? (flushConvo(), soon(0)) : sync(); });
   addEventListener('focus', () => { if (on()) pull(15000); });
   addEventListener('online', () => { if (on()) sync(); });
   if (sb && !DEMO) sb.auth.onAuthStateChange((ev, ses) => { if (ses?.user) setTimeout(() => { off = false; if (on()) sync(); }, 1500); });
-  return { get on() { return on(); }, pull, sync, soon, wait, del, wipeAll, pending, fetchFile, synced };
+  return { get on() { return on(); }, pull, sync, soon, wait, del, wipeAll, pending, fetchFile, fetchPage, synced };
 })();

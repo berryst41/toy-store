@@ -481,20 +481,21 @@ function wireInput() {
   pickImg('#fPhoto'); pickImg('#fCam');
   // H6: 다른 앱에서 「공유하기 → 딸기」로 받은 사진·PDF도 ＋로 보낸 것처럼 (school.js scToChat이 불러요)
   window.dgTakeFile = async x => { const id = await saveFile(x), img = /^image\//.test(x.type);
-    await fromMe(img ? `<img class="shot" src="${URL.createObjectURL(x)}" ${id ? `data-file="${id}" ` : ''}alt="공유받은 사진">` : `📄 ${esc(x.name)} <small style="opacity:.7">(${kb(x.size)})</small>`,
+    await fromMe(img ? `<img class="shot" src="${URL.createObjectURL(x)}" ${id ? `data-file="${id}" ` : ''}alt="공유받은 사진">` : docTag(x, id),
       `📤 공유로 받았어요. ${id ? `📦 보관함 ${img ? '📷 사진' : '📄 문서'}에 넣어 뒀어요.` : '로그인하면 보관함에 모아 둘게요 🍓'}`); };
   // 📄 파일 여러 개를 한 번에 — ＋ 메뉴 「파일」과 끌어다 놓기가 같이 써요 (v0.40.0)
   const sendFiles = async list => {
-    const BIG = 20 * 1024 * 1024, tok = token; let kept = 0, big = 0;
+    const BIG = 20 * 1024 * 1024, tok = token, ids = []; let kept = 0, big = 0;
     phone.classList.remove('pm-open'); awayFromEnd = false;
     for (const x of list) {
       const id = await saveFile(x); if (tok !== token) return; // 올리는 사이 다른 화면으로 갔으면 그만
-      if (id) kept++; else if (x.size > BIG) big++;
+      ids.push(id); if (id) kept++; else if (x.size > BIG) big++;
       const ref = id ? `data-file="${id}" ` : '';
-      add('me', /^image\//.test(x.type) ? `<img class="shot" src="${URL.createObjectURL(x)}" ${ref}alt="보낸 사진">` : `📄 ${esc(x.name)} <small style="opacity:.7">(${kb(x.size)})</small>`);
+      add('me', /^image\//.test(x.type) ? `<img class="shot" src="${URL.createObjectURL(x)}" ${ref}alt="보낸 사진">` : docTag(x, id));
     }
     const n = list.length, left = n - kept - big, what = n > 1 ? `파일 ${n}개를` : '파일을', out = [`${what} 받았어요.`];
     if (kept) out.push(`📦 보관함에 ${kept < n ? kept + '개를 ' : ''}넣어 뒀어요.`);
+    if (list.some((x, i) => ids[i] && window.DocView?.can(x))) out.push('문서를 누르면 바로 볼 수 있어요 👀');
     if (big) out.push(`${n > 1 ? big + '개는 ' : ''}20MB보다 커서 보관함엔 못 넣었어요.`);
     if (left) out.push(saving() ? `${n > 1 ? left + '개는 ' : ''}보관함에 넣지 못했어요. 다시 보내 주세요.` : '로그인하면 보관함에 모아 둘게요 📦');
     await botSays(tok, out.join(' '));
@@ -1614,8 +1615,10 @@ function newChat() { chatLive = false; dropChat(); show(1, { fresh: true }); }
 async function saveFile(f) {
   if (!saving() || f.size > 20 * 1024 * 1024) return '';
   const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  try { await IDB.put('files', { id, uid: user.id, at: Date.now(), name: f.name || (f.type.startsWith('image/') ? '사진' : '파일'), type: f.type || '', size: f.size, blob: f, convo: convoId() }); window.VSync?.soon(1000); return id; } catch (e) { return ''; }
+  try { await IDB.put('files', { id, uid: user.id, at: Date.now(), name: f.name || (f.type.startsWith('image/') ? '사진' : '파일'), type: f.type || '', size: f.size, blob: f, convo: convoId() }); window.VSync?.soon(1000); if (window.DocView?.can(f)) DocView.queue(id); return id; } catch (e) { return ''; } // 📄 문서는 뒤에서 쪽 그림으로 바꿔 둬요(doc.js)
 }
+// 대화에 보이는 📄 문서 이름 (볼 수 있는 문서면 누르는 단추로)
+const docTag = (f, id) => { const t = `📄 ${esc(f.name)} <small style="opacity:.7">(${kb(f.size)})</small>`; return id && window.DocView?.can(f) ? `<span class="doc-a" role="button" tabindex="0" data-doc="${id}">${t}</span>` : t; };
 const blobUrls = {};
 async function fileUrl(id) { if (blobUrls[id]) return blobUrls[id]; const r = await IDB.get('files', id).catch(() => null), b = r && (r.blob || await window.VSync?.fetchFile(id).catch(() => null)); return b ? (blobUrls[id] = URL.createObjectURL(b)) : ''; } // 다른 기기에서 넣은 것은 볼 때 받아요
 async function fillImgs(root) { for (const i of root.querySelectorAll('img[data-file]')) { const u = await fileUrl(i.dataset.file); if (u) i.src = u; else i.alt = '(지웠거나 못 받은 사진)'; } }
@@ -1692,7 +1695,7 @@ function drawVault(all, f, sample) {
   m.innerHTML = html; fillImgs(m);
 }
 // 하나를 눌렀을 때
-async function openVaultItem(x) {
+async function openVaultItem(x, raw) {
   buzz();
   if (x.sample) return toast('로그인하면 누르자마자 그 대화로 가요');
   if (x.convo && (x.k === 'chat' || x.k === 'receipt' || x.k === 'book')) return openConvo(x.convo);
@@ -1708,6 +1711,7 @@ async function openVaultItem(x) {
     return sheet(`<div class="sh-h">${x.emo} <b>${esc(x.title)}</b></div>${x.t.shot ? `<img class="shot" src="${x.t.shot}" alt="일꾼 화면">` : ''}
       <p>${esc(r.summary || '끝났어요')}</p><div class="btns"><button class="btn white" data-close="1">닫기</button>${r.url ? `<a class="btn berry" href="${esc(r.url)}" target="_blank" rel="noopener">페이지 열기</a>` : ''}</div>`);
   }
+  if (x.k === 'doc' && !raw && window.DocView?.can(x.f)) return DocView.open(x.f.id, () => openVaultItem(x, true)); // 문서는 바로 보기, ⋯를 누르면 저장·지우기
   if (x.k === 'photo' || x.k === 'doc') {
     const u = await fileUrl(x.f.id);
     const el = sheet(`<div class="sh-h">${x.emo} <b>${esc(x.title)}</b><span class="tag" style="margin-left:auto">${x.sub}</span></div>
@@ -1717,7 +1721,7 @@ async function openVaultItem(x) {
       if (e.target.closest('[data-vconvo]')) { $('.sh-scrim')?.remove(); openConvo(x.convo); }
       const d = e.target.closest('[data-vdel]'); if (!d) return;
       if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = '한 번 더 누르면 지워요'; return; }
-      await IDB.del('files', x.f.id).catch(() => {}); window.VSync?.del('file', x.f.id); $('.sh-scrim')?.remove(); toast('지웠어요'); show(7);
+      const np = (await IDB.get('files', x.f.id).catch(() => null))?.np || 0; await IDB.del('files', x.f.id).catch(() => {}); window.VSync?.del('file', x.f.id, np); $('.sh-scrim')?.remove(); toast('지웠어요'); show(7);
     };
   }
 }
