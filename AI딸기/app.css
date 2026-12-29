@@ -613,3 +613,16 @@ html.school[data-theme=dark] .tab.on{background:#1e3350;color:#74b4ff}
 .dv-p.dv-no::before{content:'이 쪽을 받지 못했어요';display:block;padding:40px 0;text-align:center;color:#666;font-size:14px}
 .dv-wait{display:grid;gap:8px;justify-items:center;text-align:center;padding:70px 20px;font-size:16px}
 .dv-wait small{opacity:.7;font-size:14px}
+
+/* ☑️ 보관함에서 골라 지우기 (v0.43.0) */
+.vpick{display:block;margin-top:8px}
+.vck{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--gray);display:grid;place-items:center;color:transparent;font-style:normal;font-size:13px;background:var(--card)}
+.vck.lock{border-color:transparent;color:inherit;background:none}
+[aria-checked=true]>.vck{background:var(--berry);border-color:var(--berry);color:#fff}
+.vit[aria-checked=true]{outline:2px solid var(--berry);outline-offset:-2px}
+.vit[aria-disabled=true]{opacity:.6}
+.vph{position:relative}.vph>.vck{position:absolute;top:8px;right:8px}
+.vph[aria-checked=true]{outline:3px solid var(--berry);outline-offset:-3px}
+.vsel .pop,.vsel .vph{animation:none}
+.vbar{display:grid;gap:6px}.vbar small{text-align:center;color:var(--gray);font-size:var(--fs-cap)}
+.vbar .btns{display:flex;gap:8px;margin:0}.vbar .btn{padding:0 6px;white-space:nowrap}.vbar .berry{flex:1.5}

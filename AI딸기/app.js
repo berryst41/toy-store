@@ -1857,19 +1857,44 @@ const emptyBasket = () => `<div class="vempty pop"><div class="vb-art"><div clas
   <b>아직 맡긴 일이 없어요</b><small>딸기에게 일을 맡기면 브리핑·대화·지켜보기·영수증·사진이 여기 모여요</small>
   <button class="btn berry press" data-vgo="chat">💬 딸기에게 부탁하러 가기</button></div>`;
 
-function drawVault(all, f, sample) {
+// ☑️ 골라서 지우기 (v0.43.0). 고른 것은 열쇠(vkey)로 기억해서, 다른 기기 것을 받아 다시 그려도 그대로예요
+const vkey = x => x.k + ':' + (x.f?.id || x.o?.id || x.t?.id || x.day || x.convo || '');
+const vlock = x => x.k === 'chat' && isMainId(x.convo); // 메인 대화는 늘 이어지는 대화라 못 골라요
+async function vaultDel(all, gone) {
+  await SAVEQ; await keepXp(all, gone).catch(() => {});
+  const bad = [];
+  for (const x of gone) try {
+    if (vlock(x)) continue;
+    if (x.k === 'chat') {
+      Object.keys(CHATS).forEach(k => { if (CHATS[k].convo?.id === x.convo) delete CHATS[k]; }); // 잠깐 두고 온 대화면 그것도 치워요(다시 저장되지 않게)
+      await IDB.del('convos', x.convo); window.VSync?.del('convo', x.convo);
+    } else if (x.k === 'photo' || x.k === 'doc') {
+      const np = (await IDB.get('files', x.f.id).catch(() => null))?.np || 0; await IDB.del('files', x.f.id); window.VSync?.del('file', x.f.id, np);
+    } else if (x.k === 'brief') {
+      const st = briefStore(); delete st[x.day]; localStorage.setItem(BKEY, JSON.stringify(st)); window.VSync?.del('brief', 'b_' + x.day);
+    } else if (x.k === 'receipt') {
+      keep('ddalgi.orders', store('ddalgi.orders', []).filter(o => o.id !== x.o.id)); window.VSync?.del('order', x.o.id);
+    } else if (x.k === 'book') { // 지켜보기 기록은 서버에만 있어요
+      const { error } = await sb.from('ai_tasks').delete().eq('id', x.t.id); if (error) throw error;
+    }
+  } catch (e) { console.warn('[딸기] 보관함 지우기', e); bad.push(x); }
+  pruneBack(); return bad;
+}
+// sel: 고르는 중이면 고른 열쇠들(Set), 아니면 null
+function drawVault(all, f, sample, sel) {
   const list = f === 'all' ? all : all.filter(x => x.k === f);
   const m = main();
-  const head = `<div class="ex-h pop"><b>보관함</b><small>${sample ? '로그인하면 딸기가 한 일이 모여요 · 지금은 예시예요' : '딸기가 만든 것 모음 · 누르면 그 일을 했던 대화로 가요'}</small></div>`;
+  const head = `<div class="ex-h pop"><b>보관함</b><small>${sample ? '로그인하면 딸기가 한 일이 모여요 · 지금은 예시예요' : sel ? '지울 것을 눌러서 골라요 · 메인 대화는 지우지 않아요' : '딸기가 만든 것 모음 · 누르면 그 일을 했던 대화로 가요'}</small>${!sample && !sel && list.some(x => !vlock(x)) ? '<button class="chip vpick" data-vs="on">☑️ 골라서 지우기</button>' : ''}</div>`;
+  const mark = x => sel ? `<i class="vck${vlock(x) ? ' lock' : ''}" aria-hidden="true">${vlock(x) ? '🔒' : ic('check', 14, 3)}</i>` : '', on = x => sel ? ` role="checkbox" aria-checked="${sel.has(vkey(x))}"${vlock(x) ? ' aria-disabled="true"' : ''} tabindex="0"` : '';
   if (!all.length) { m.innerHTML = head + emptyBasket(); setState('think'); return; }
   if (!list.length) { m.innerHTML = head + `<div class="shot-wait">${VKIND[f]}${josa(VKIND[f], '은', '는')} 아직 없어요</div>`; return; }
   let html = head, last = '';
   if (f === 'photo') { // 사진은 바둑판으로
-    html += '<div class="vgrid">' + list.map((x, i) => `<button class="vph press" data-i="${all.indexOf(x)}" style="animation-delay:${i * 40}ms">${x.sample ? `<span>${x.art}</span>` : `<img data-file="${x.f.id}" alt="${esc(x.title)}">`}</button>`).join('') + '</div>';
+    html += '<div class="vgrid">' + list.map((x, i) => `<button class="vph press" data-i="${all.indexOf(x)}"${on(x)} style="animation-delay:${i * 40}ms">${x.sample ? `<span>${x.art}</span>` : `<img data-file="${x.f.id}" alt="${esc(x.title)}">`}${mark(x)}</button>`).join('') + '</div>';
   } else list.forEach((x, i) => {
     const dh = dayHead(x.at); if (dh !== last) { html += `<div class="vday">${dh}</div>`; last = dh; }
     const t = new Date(x.at), hm = `${t.getHours()}:${p2(t.getMinutes())}`;
-    html += `<div class="vit pop" data-i="${all.indexOf(x)}" style="animation-delay:${Math.min(i, 10) * 40}ms"><span class="emo">${x.k === 'photo' && !x.sample ? `<img data-file="${x.f.id}" alt="">` : x.emo}</span><div><b>${esc(x.title)}</b><p>${esc(x.sub)}</p></div><small>${hm}</small></div>`;
+    html += `<div class="vit pop" data-i="${all.indexOf(x)}"${on(x)} style="animation-delay:${Math.min(i, 10) * 40}ms">${mark(x)}<span class="emo">${x.k === 'photo' && !x.sample ? `<img data-file="${x.f.id}" alt="">` : x.emo}</span><div><b>${esc(x.title)}</b><p>${esc(x.sub)}</p></div><small>${hm}</small></div>`;
   });
   m.innerHTML = html; fillImgs(m);
 }
@@ -2008,6 +2033,14 @@ async function xpAll(items, prof) {
     if (data) { const sv = data.settings || {}, dd = sv.ddalgi || {}; await sb.from('ai_profile').update({ settings: { ...sv, ddalgi: { ...dd, xpT: Math.max(best, +dd.xpT || 0) } } }).eq('user_id', user.id); }
   } catch (e) {}
   return best + xpOf(items.filter(x => x.k === 'book')); // 지켜보기는 서버 일에서 세요
+}
+
+// 보관함에서 지우기 전에 지금 점수를 적어 둬요 — 지켜보기는 서버 일에서 세니, 지우는 만큼 바탕 점수에 옮겨요 (v0.43.0)
+async function keepXp(all, gone) {
+  const read = async () => (await sb.from('ai_profile').select('settings').maybeSingle()).data?.settings;
+  const total = await xpAll(all, await read() || {}), g = xpOf(gone.filter(x => x.k === 'book')); if (!g) return;
+  const sv = await read(); if (!sv) return; const dd = sv.ddalgi || {}, want = total - xpOf(all.filter(x => x.k === 'book')) + g;
+  await sb.from('ai_profile').update({ settings: { ...sv, ddalgi: { ...dd, xpT: Math.max(want, +dd.xpT || 0) } } }).eq('user_id', user.id);
 }
 
 // 예약해 둔 일·진행 중인 일·기억 읽기 (AI 비서와 같은 자리)
@@ -2494,11 +2527,40 @@ const SCREENS = {
     const real = !DEMO && await whoAmI();
     let all = real ? await vaultItems().catch(() => []) : VSAMPLE();
     if (tok !== token) return;
-    let f = 'all';
-    drawVault(all, f, !real); if (all.length) setState('wave');
-    if (real) window.VSync?.pull(0).then(async ch => { if (!ch || tok !== token) return; const nw = await vaultItems().catch(() => null); if (nw && tok === token) { all = nw; drawVault(all, f, false); } });
-    $('#vfil').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; buzz(); f = b.dataset.f; $('#vfil').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); drawVault(all, f, !real); };
-    main().onclick = e => { const el = e.target.closest('[data-i]'); if (el) openVaultItem(all[+el.dataset.i]); };
+    let f = 'all', sel = null, sure = false, busy = false; // sel: 골라서 지우는 중이면 고른 것들
+    const shown = () => all.filter(x => (f === 'all' || x.k === f) && !vlock(x)), picked = () => shown().filter(x => sel.has(vkey(x)));
+    const draw = () => { const y = main().scrollTop; drawVault(all, f, !real, sel); main().classList.toggle('vsel', !!sel); main().scrollTop = y; bar(); };
+    const bar = () => { // 아래 지우기 줄
+      let b = $('#vbar'); if (!sel) { b?.remove(); return; }
+      if (!b) { $('.foot').insertAdjacentHTML('afterbegin', '<div class="vbar" id="vbar"></div>'); b = $('#vbar'); }
+      const p = picked(), n = p.length, every = n > 0 && n === shown().length;
+      b.innerHTML = `${n && p.some(x => x.k === 'photo' || x.k === 'doc') ? '<small>지운 사진·문서는 대화 속에서도 안 보여요</small>' : ''}<div class="btns"><button class="btn white" data-vs="off">그만</button><button class="btn white" data-vs="all">${every ? '모두 풀기' : '모두 고르기'}</button><button class="btn berry" data-vs="del" ${n && !busy ? '' : 'disabled'}>${busy ? '지우는 중...' : sure ? `정말 지우기 (${n}개)` : `🗑️ ${n}개 지우기`}</button></div>`;
+    };
+    const pickAct = async k => {
+      if (busy) return; buzz();
+      if (k === 'on') { sel = new Set(); sure = false; return draw(); }
+      if (k === 'off') { sel = null; return draw(); }
+      if (k === 'all') { const l = shown(), every = picked().length === l.length; sel = new Set(every ? [] : l.map(vkey)); sure = false; return draw(); }
+      const gone = picked(); if (k !== 'del' || !gone.length) return;
+      if (!sure) { sure = true; toast(window.VSync?.on ? '한 번 더 누르면 모든 기기에서 지워요' : '한 번 더 누르면 지워요'); return bar(); }
+      busy = true; bar(); const bad = await vaultDel(all, gone); busy = false; sure = false;
+      toast(bad.length ? `⚠️ ${bad.length}개는 못 지웠어요. 인터넷을 확인해 주세요` : `${gone.length}개를 지웠어요`);
+      if (tok !== token) return;
+      const nw = await vaultItems().catch(() => null); if (tok !== token) return;
+      if (nw) all = nw; sel = bad.length ? new Set(bad.map(vkey)) : null; draw();
+    };
+    draw(); if (all.length) setState('wave');
+    if (real) window.VSync?.pull(0).then(async ch => { if (!ch || tok !== token) return; const nw = await vaultItems().catch(() => null); if (nw && tok === token && !busy) { all = nw; sure = false; draw(); } });
+    $('#vfil').onclick = e => { const b = e.target.closest('[data-f]'); if (!b || busy) return; buzz(); f = b.dataset.f; if (sel) sel = new Set(); sure = false; $('#vfil').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); draw(); main().scrollTop = 0; }; // 칸을 바꾸면 고른 것을 풀어요(안 보이는 걸 지우지 않게)
+    $('.foot').addEventListener('click', e => { const b = e.target.closest('[data-vs]'); if (b) pickAct(b.dataset.vs); });
+    const hit = e => {
+      const v = e.target.closest('[data-vs]'); if (v) return pickAct(v.dataset.vs);
+      const el = e.target.closest('[data-i]'); if (!el) return; const x = all[+el.dataset.i]; if (!sel) return openVaultItem(x);
+      if (busy) return; buzz(); if (vlock(x)) return toast('💬 메인 대화는 늘 이어지는 대화라 지우지 않아요');
+      const k = vkey(x), was = sel.has(k); was ? sel.delete(k) : sel.add(k); el.setAttribute('aria-checked', String(!was)); sure = false; bar();
+    };
+    main().onclick = hit;
+    main().onkeydown = e => { if (sel && (e.key === ' ' || e.key === 'Enter') && e.target.matches('.vit')) { e.preventDefault(); hit(e); } };
     if (DEMO) { for (const k of ['photo', 'receipt', 'all']) { await sleep(1300); if (tok !== token) return; $(`#vfil [data-f=${k}]`).click(); } }
     await sleep(1500);
   } },
