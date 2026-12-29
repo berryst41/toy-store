@@ -235,7 +235,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .vb-basket{position:absolute;left:5px;bottom:0;filter:drop-shadow(0 4px 6px rgba(0,0,0,.12))}
 @keyframes peek{0%,100%{transform:translateX(-50%) translateY(14px) rotate(0)}30%{transform:translateX(-50%) translateY(2px) rotate(-8deg)}60%{transform:translateX(-50%) translateY(10px) rotate(6deg)}}
 .rp-note{text-align:center;font-size:var(--fs-xs);color:var(--gray);background:var(--pink50);border-radius:12px;padding:7px 10px;margin:4px 10px 10px}
-.replay button,.replay input,.replay a.btn{pointer-events:none}.replay .btns,.replay .chip{opacity:.55}
+.replay input,.replay .brief button{pointer-events:none}.replay .btns,.replay .chip{opacity:.55}
 .replay .brief.live button{pointer-events:auto}.replay .brief.live .chip{opacity:1} /* 다시 살린 오늘 브리핑 */
 .vbrief b{font-size:var(--fs-t)}.vbrief .vb-h{font-weight:700;font-size:var(--fs-cap);margin:12px 0 4px;color:var(--berry)}
 .csheet .shot{width:100%;border-radius:12px;margin:6px 0}
