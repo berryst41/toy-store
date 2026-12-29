@@ -46,12 +46,22 @@ window.VSync = (() => {
     if (r.kind === 'convo') {
       if (!r.deleted && s.h[id] === d.up) return false;
       const me = await IDB.get('convos', id).catch(() => null);
+      const more = { ...(d.bday ? { bday: d.bday } : {}), ...(d.gone ? { gone: d.gone } : {}), ...(d.cut ? { cut: d.cut } : {}), ag: d.ag || [], ai: d.ai || [] };
+      if (isMainId(id) && !r.deleted && me && me.uid === user.id && me.up !== d.up) { // 💬 메인 대화는 갈라 놓지 않고 두 기기 말을 합쳐요 (v0.41.0)
+        const you = { ...me, at: d.at, up: d.up, n: d.n || 0, ...more, html: r.html || '' }, all = joinMain(me, you), keys = h => new Set([...parseBox(h).children].map(x => x.dataset.t));
+        const yk = keys(you.html), extra = [...keys(all.html)].some(t => !yk.has(t)) || (all.gone || []).some(t => !(you.gone || []).includes(t)) || (s.h[id] !== me.up && me.up > d.up);
+        await IDB.put('convos', extra ? { ...all, up: Date.now() } : you); mark(d.up); return true; // 내 말이 더 있으면 합친 것을 다시 올려요
+      }
+      if (isMainId(id) && r.deleted) { // 메인은 늘 같은 자리를 쓰니, 비운 뒤 새로 시작한 대화까지 지우지 않게 (비우기 전 것만 지워요)
+        mark(null); if (!me || me.uid !== user.id || me.at > +new Date(r.updated_at)) return false;
+        await IDB.del('convos', id); return true;
+      }
       if (me && me.uid === user.id && s.h[id] !== me.up && me.up !== d.up) { // 두 기기에서 따로 이어 말함 → 내 것은 새 대화로 남겨요
         const nid = newId(); await IDB.put('convos', { ...me, id: nid });
         if (CONVO?.id === id) CONVO.id = nid;
       }
       if (r.deleted) { await IDB.del('convos', id); mark(null); return !!me; }
-      await IDB.put('convos', { id, uid: user.id, at: d.at, up: d.up, title: d.title || '대화', screen: d.screen, mode: d.mode || '', n: d.n || 0, html: r.html || '' });
+      await IDB.put('convos', { id, uid: user.id, at: d.at, up: d.up, title: d.title || '대화', screen: d.screen, mode: d.mode || '', n: d.n || 0, ...more, html: r.html || '' });
       mark(d.up); return true;
     }
     if (r.kind === 'file') {
@@ -92,7 +102,7 @@ window.VSync = (() => {
       for (const r of data || []) { if (await apply(r)) changed = true; if (r.updated_at > last) last = r.updated_at; }
       if ((data || []).length < 100) break;
     }
-    save(s => { s.at = last; }); lastPull = Date.now(); return changed;
+    save(s => { s.at = last; }); lastPull = Date.now(); if (changed) mainFresh(); return changed;
   }
 
   // ── 올리기 ──
@@ -113,7 +123,7 @@ window.VSync = (() => {
     if (small.length) { if (!still() || !await up(small.map(({ _h, ...r }) => r))) return false; save(s => small.forEach(r => { s.h[r.id] = r._h; })); }
     // ③ 대화 (하나씩 — 길 수 있어서)
     for (const c of (await mine('convos')).filter(c => S().h[c.id] !== c.up)) {
-      if (!still() || !await up([{ id: c.id, kind: 'convo', data: { at: c.at, up: c.up, title: c.title, screen: c.screen, mode: c.mode || '', n: c.n || 0 }, html: cleanHtml(c.html) }])) return false;
+      if (!still() || !await up([{ id: c.id, kind: 'convo', data: { at: c.at, up: c.up, title: c.title, screen: c.screen, mode: c.mode || '', n: c.n || 0, ...(c.bday ? { bday: c.bday } : {}), ...(c.gone?.length ? { gone: c.gone } : {}), ...(c.cut ? { cut: c.cut } : {}), ag: c.ag || [], ai: c.ai || [] }, html: cleanHtml(c.html) }])) return false;
       save(s => { s.h[c.id] = c.up; });
     }
     // ④ 사진·파일: 알맹이 먼저, 이름표는 그다음
@@ -138,12 +148,12 @@ window.VSync = (() => {
 
   // 지우기: 이 기기에서 지우고, 서버에 알려서 다른 기기에서도 지워요
   function del(kind, id, np = 0) { if (!saving()) return; save(s => { s.del = [...s.del.filter(x => x.id !== id), { id, kind, ...(np ? { np } : {}) }]; }); soon(300); }
-  // 📦 보관함 모두 비우기 (모든 기기). 인터넷이 안 되면 false
+  // 📦 보관함 모두 비우기 (모든 기기, 메인 대화는 남겨요). 인터넷이 안 되면 false
   async function wipeAll() {
     if (!on() || !navigator.onLine) return false;
     await run(() => doPull());
     if (!on()) return false;
-    const list = [...(await mine('convos')).map(x => ({ id: x.id, kind: 'convo' })), ...(await mine('files')).map(x => ({ id: x.id, kind: 'file', ...(x.np ? { np: x.np } : {}) })), ...smalls().filter(x => x.id !== 'm_prices').map(x => ({ id: x.id, kind: x.kind }))];
+    const list = [...(await mine('convos')).filter(x => !keepOnWipe(x)).map(x => ({ id: x.id, kind: 'convo' })), ...(await mine('files')).filter(x => !keepOnWipe(x)).map(x => ({ id: x.id, kind: 'file', ...(x.np ? { np: x.np } : {}) })), ...smalls().filter(x => x.id !== 'm_prices').map(x => ({ id: x.id, kind: x.kind }))];
     save(s => { const ids = new Set(list.map(x => x.id)); s.del = [...s.del.filter(x => !ids.has(x.id)), ...list]; });
     for (const x of list) if (x.kind === 'convo' || x.kind === 'file') await IDB.del(x.kind === 'convo' ? 'convos' : 'files', x.id).catch(() => {});
     ['ddalgi.briefs', 'ddalgi.orders', 'ddalgi.taskConvo'].forEach(k => localStorage.removeItem(k));

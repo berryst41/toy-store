@@ -1,5 +1,5 @@
 // ⚠️ 만든 파일이에요 — 손으로 고치지 말고 AI딸기/tools/ 의 build-school.js · school-bridge.js · school-tab.js · kyomu.js 를 고친 뒤
-//    toy-store 폴더에서 `node AI딸기/tools/build-school.js` 로 다시 만들어요. (만든 날 2026-12-23)
+//    toy-store 폴더에서 `node AI딸기/tools/build-school.js` 로 다시 만들어요. (만든 날 2026-12-29)
 // 🏫 AI 딸기 「학교」 탭 = AI 비서 school.js + class.js 를 그대로 옮겨 붙인 것 (H5)
 (() => {
 document.head.insertAdjacentHTML('beforeend', `<style id="scCss">#scRoot .attrow{flex-wrap:wrap}
@@ -3667,7 +3667,7 @@ function modeRender() {
     <div class="hint">구글 계정·폰 캘린더가 어느 모드 것인지 정해요. 아침 브리핑(서버)도 이걸 보고 나눠요.</div>
     <div id="useList"></div>
     <h2>💬 대화방도 따로</h2>
-    <div class="hint">🏫 학교 모드와 🏠 일상 모드의 대화는 따로 이어져요. 모드를 바꾸면 💬 대화가 새로 시작되고, ☰ 지난 대화에도 지금 모드 것만 보여요. 학교 모드에선 딸기가 시간표·급식·출결·노트를 알고 대답해요.</div>`;
+    <div class="hint">🏫 학교 모드와 🏠 일상 모드의 대화는 따로 이어져요. 모드를 바꾸면 💬 그 모드의 메인 대화로 바뀌고, ☰ 지난 대화에도 지금 모드 것만 보여요. 학교 모드에선 딸기가 시간표·급식·출결·노트를 알고 대답해요.</div>`;
     maWire();
     $('modeFlip').onclick = () => { if (typeof buzz === 'function') buzz(); flipMode(); };
   }
