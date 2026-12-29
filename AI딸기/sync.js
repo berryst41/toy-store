@@ -144,12 +144,12 @@ window.VSync = (() => {
 
   // 지우기: 이 기기에서 지우고, 서버에 알려서 다른 기기에서도 지워요
   function del(kind, id) { if (!saving()) return; save(s => { s.del = [...s.del.filter(x => x.id !== id), { id, kind }]; }); soon(300); }
-  // 📦 보관함 모두 비우기 (모든 기기). 인터넷이 안 되면 false
+  // 📦 보관함 모두 비우기 (모든 기기, 메인 대화는 남겨요). 인터넷이 안 되면 false
   async function wipeAll() {
     if (!on() || !navigator.onLine) return false;
     await run(() => doPull());
     if (!on()) return false;
-    const list = [...(await mine('convos')).map(x => ({ id: x.id, kind: 'convo' })), ...(await mine('files')).map(x => ({ id: x.id, kind: 'file' })), ...smalls().filter(x => x.id !== 'm_prices').map(x => ({ id: x.id, kind: x.kind }))];
+    const list = [...(await mine('convos')).filter(x => !keepOnWipe(x)).map(x => ({ id: x.id, kind: 'convo' })), ...(await mine('files')).filter(x => !keepOnWipe(x)).map(x => ({ id: x.id, kind: 'file' })), ...smalls().filter(x => x.id !== 'm_prices').map(x => ({ id: x.id, kind: x.kind }))];
     save(s => { const ids = new Set(list.map(x => x.id)); s.del = [...s.del.filter(x => !ids.has(x.id)), ...list]; });
     for (const x of list) if (x.kind === 'convo' || x.kind === 'file') await IDB.del(x.kind === 'convo' ? 'convos' : 'files', x.id).catch(() => {});
     ['ddalgi.briefs', 'ddalgi.orders', 'ddalgi.taskConvo'].forEach(k => localStorage.removeItem(k));

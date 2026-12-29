@@ -1590,6 +1590,9 @@ function goMain() {
 function useHist(c) { window.AG_HIST = c.ag ||= []; AI_HIST = c.ai ||= []; }
 const mainId = mode => `main_${mode || 'x'}_${user?.id?.slice(0, 8)}`; // 어느 기기에서나 같은 자리
 const isMainId = id => /^main_/.test(id || '');
+// 보관함 비우기에서 남기는 것 (사용자 요청 2026-12-29): 메인 대화, 길어서 옮겨 둔 메인 대화 앞부분(past_), 거기에 보낸 사진·파일
+const keepOnWipe = x => /^(main|past)_/.test(x.id || '') || isMainId(x.convo);
+const dropSides = () => { Object.keys(CHATS).forEach(k => { if (CHATS[k].convo?.side) delete CHATS[k]; }); pruneBack(); };
 const parseBox = html => { const d = new DOMParser().parseFromString('<div>' + (html || '') + '</div>', 'text/html').body.firstChild; return d; }; // 그림을 미리 받지 않게 따로 읽어요
 const briefDay = x => x.classList.contains('brief') ? x.querySelector('.bf-h b')?.textContent || '' : '';
 // 같은 날짜 줄은 한 번만 (div.day가 이어서 두 번 나오면 뒤엣것을 빼요)
@@ -2114,16 +2117,16 @@ async function openSet(k, D, redraw) {
     el.querySelector('#wipe').onclick = async e => {
       if (window.VSync?.on) { // v0.35.0: 다른 기기에서도 함께 지워져요
         $('.sh-scrim')?.remove();
-        if (!await guard({ title: '보관함 모두 비우기', rows: [['지우는 것', '대화록 · 사진 · 파일 · 브리핑 · 주문 기록'], ['남는 것', '할 일 · 일정 · 기억 · 학급 자료']], warn: 'PC와 폰 모두에서 지워지고 되돌릴 수 없어요.', danger: true, ok: '꾹 눌러 지우기' })) return;
-        clearTimeout(convoT); convoT = 0; CONVO = null; Object.keys(CHATS).forEach(k => delete CHATS[k]); await SAVEQ;
-        toast(await VSync.wipeAll() ? '보관함을 모두 비웠어요' : '⚠️ 다 지우지 못했어요. 인터넷이 되면 다시 눌러 주세요'); redraw(true); return;
+        if (!await guard({ title: '보관함 모두 비우기', rows: [['지우는 것', '지난 대화 · 사진 · 파일 · 브리핑 · 주문 기록'], ['남는 것', '💬 메인 대화(보낸 사진·파일도) · 할 일 · 일정 · 기억 · 학급 자료']], warn: 'PC와 폰 모두에서 지워지고 되돌릴 수 없어요.', danger: true, ok: '꾹 눌러 지우기' })) return;
+        clearTimeout(convoT); convoT = 0; CONVO = null; dropSides(); await SAVEQ;
+        toast(await VSync.wipeAll() ? '보관함을 비웠어요. 메인 대화는 그대로예요' : '⚠️ 다 지우지 못했어요. 인터넷이 되면 다시 눌러 주세요'); redraw(true); return;
       }
       const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 비워요'; return; }
-      if (saving()) { for (const st of ['convos', 'files']) for (const x of await IDB.all(st).catch(() => [])) if (x.uid === user.id) await IDB.del(st, x.id).catch(() => {}); }
-      Object.keys(CHATS).forEach(k => delete CHATS[k]); pruneBack(); // 두고 온 대화도 함께 비워요
+      if (saving()) { for (const st of ['convos', 'files']) for (const x of await IDB.all(st).catch(() => [])) if (x.uid === user.id && !keepOnWipe(x)) await IDB.del(st, x.id).catch(() => {}); }
+      dropSides(); // 두고 온 곁가지 대화도 함께 비워요
       ['ddalgi.briefs', 'ddalgi.orders', TCKEY].forEach(k => localStorage.removeItem(k));
       await window.Store?.clear().catch(() => {}); if (user) window.Store?.start(); // H1: 이 기기에 받아 둔 자료도 비우고 서버에서 다시 받아요
-      $('.sh-scrim')?.remove(); toast('이 기기 보관함을 비웠어요'); redraw(true);
+      $('.sh-scrim')?.remove(); toast('이 기기 보관함을 비웠어요. 메인 대화는 그대로예요'); redraw(true);
     };
   }
   if (k === 'del') {
