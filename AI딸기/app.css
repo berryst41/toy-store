@@ -592,3 +592,7 @@ html.school[data-theme=dark] .tab.on{background:#1e3350;color:#74b4ff}
 .td-fold-in{background:var(--card);border-radius:14px;padding:4px 12px;opacity:.65}
 /* 🎚️ 목소리 모양 고르기 (v0.28.3) */
 .vgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 10px}.vgrid button{text-align:left;padding:9px 11px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--text);display:flex;flex-direction:column;gap:2px}.vgrid button b{font-size:var(--fs-body)}.vgrid button small{font-size:var(--fs-xs);color:var(--gray)}.vgrid button.on{border-color:var(--berry);background:var(--soft,#fff4f6)}.vgrid button.on b{color:var(--berry)}
+
+/* 🖱️ 파일을 끌고 들어오면 보이는 안내 (v0.40.0) */
+.phone.dropping::after{content:'📄 여기에 놓으면 바로 첨부돼요';position:absolute;inset:10px;z-index:90;display:grid;place-items:center;text-align:center;
+  border:3px dashed var(--berry);border-radius:24px;background:color-mix(in srgb,var(--card) 88%,transparent);color:var(--berry);font-size:18px;font-weight:700;pointer-events:none}
